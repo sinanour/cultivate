@@ -96,8 +96,8 @@ export class ParticipantRoutes {
             this.authMiddleware.authenticate(),
             this.authorizationMiddleware.requireEditor(),
             ValidationMiddleware.validateParams(z.object({
-                id: z.string().uuid('Invalid ID format'),
-                historyId: z.string().uuid('Invalid history ID format'),
+                id: z.string().guid('Invalid ID format'),
+                historyId: z.string().guid('Invalid history ID format'),
             })),
             ValidationMiddleware.validateBody(ParticipantAddressHistoryUpdateSchema),
             this.updateAddressHistory.bind(this)
@@ -108,8 +108,8 @@ export class ParticipantRoutes {
             this.authMiddleware.authenticate(),
             this.authorizationMiddleware.requireEditor(),
             ValidationMiddleware.validateParams(z.object({
-                id: z.string().uuid('Invalid ID format'),
-                historyId: z.string().uuid('Invalid history ID format'),
+                id: z.string().guid('Invalid ID format'),
+                historyId: z.string().guid('Invalid history ID format'),
             })),
             this.deleteAddressHistory.bind(this)
         );

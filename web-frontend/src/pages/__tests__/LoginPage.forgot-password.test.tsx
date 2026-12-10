@@ -57,6 +57,7 @@ describe('LoginPage - Forgot Password Link', () => {
     
     // When disabled, it's rendered as a span (not a clickable link)
     expect(forgotPasswordText.tagName).toBe('SPAN');
+    expect(forgotPasswordText.closest('a')).toBeNull();
     expect(forgotPasswordText.style.cursor).toBe('default');
   });
 });

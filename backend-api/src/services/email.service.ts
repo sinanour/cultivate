@@ -1,14 +1,14 @@
-import nodemailer from 'nodemailer';
+import { createTransport, type Transporter } from 'nodemailer';
 
 /**
  * EmailService handles all email sending operations
  * Uses Nodemailer with SMTP configuration from environment variables
  */
 export class EmailService {
-    private transporter: nodemailer.Transporter;
+    private transporter: Transporter;
 
     constructor() {
-        this.transporter = nodemailer.createTransport({
+        this.transporter = createTransport({
             host: process.env.SMTP_HOST,
             port: parseInt(process.env.SMTP_PORT || '587'),
             secure: process.env.SMTP_SECURE === 'true', // true for 465, false for other ports

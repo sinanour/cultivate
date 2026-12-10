@@ -16,12 +16,12 @@ import { AppError } from '../types/errors.types';
 
 // Validation schemas
 const MergeRequestSchema = z.object({
-  sourceId: z.string().uuid('Source ID must be a valid UUID'),
-  reconciledFields: z.record(z.any()).optional(),
+  sourceId: z.string().guid('Source ID must be a valid UUID'),
+  reconciledFields: z.record(z.string(), z.any()).optional(),
 });
 
 const UuidParamSchema = z.object({
-  destinationId: z.string().uuid('Destination ID must be a valid UUID'),
+  destinationId: z.string().guid('Destination ID must be a valid UUID'),
 });
 
 /**

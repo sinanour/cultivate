@@ -54,7 +54,8 @@ describe('LoginPage - Forgot Password Modal', () => {
     // Wait for the link to be enabled
     await waitFor(() => {
       const forgotPasswordLink = screen.getByText('Forgot Password?');
-      expect(forgotPasswordLink.tagName).toBe('A');
+      // Cloudscape renders the link text inside a <span> within the <a>
+      expect(forgotPasswordLink.closest('a')).not.toBeNull();
     });
 
     // Click the forgot password link

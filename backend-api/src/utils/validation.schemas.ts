@@ -42,12 +42,12 @@ export const ActivityCategoryUpdateSchema = z.object({
 // Activity Type schemas
 export const ActivityTypeCreateSchema = z.object({
   name: z.string().min(1, 'Name is required').max(100, 'Name must be at most 100 characters'),
-  activityCategoryId: z.string().uuid('Invalid activity category ID format'),
+  activityCategoryId: z.string().guid('Invalid activity category ID format'),
 });
 
 export const ActivityTypeUpdateSchema = z.object({
   name: z.string().min(1, 'Name is required').max(100, 'Name must be at most 100 characters').optional(),
-  activityCategoryId: z.string().uuid('Invalid activity category ID format').optional(),
+  activityCategoryId: z.string().guid('Invalid activity category ID format').optional(),
   version: z.number().int().positive().optional(),
 });
 
@@ -72,7 +72,7 @@ export const PopulationUpdateSchema = z.object({
 });
 
 export const ParticipantPopulationCreateSchema = z.object({
-  populationId: z.string().uuid('Invalid population ID format'),
+  populationId: z.string().guid('Invalid population ID format'),
 });
 
 // User schemas
@@ -81,10 +81,10 @@ export const UserCreateSchema = z.object({
   email: z.string().email('Invalid email format'),
   password: z.string().min(8, 'Password must be at least 8 characters'),
   role: z.enum(['ADMINISTRATOR', 'EDITOR', 'READ_ONLY', 'PII_RESTRICTED'], {
-    errorMap: () => ({ message: 'Role must be ADMINISTRATOR, EDITOR, READ_ONLY, or PII_RESTRICTED' }),
+    error: 'Role must be ADMINISTRATOR, EDITOR, READ_ONLY, or PII_RESTRICTED',
   }),
   authorizationRules: z.array(z.object({
-    geographicAreaId: z.string().uuid(),
+    geographicAreaId: z.string().guid(),
     ruleType: z.enum(['ALLOW', 'DENY']),
   })).optional(),
 });
@@ -94,7 +94,7 @@ export const UserUpdateSchema = z.object({
   email: z.string().email('Invalid email format').optional(),
   password: z.string().min(8, 'Password must be at least 8 characters').optional(),
   role: z.enum(['ADMINISTRATOR', 'EDITOR', 'READ_ONLY', 'PII_RESTRICTED'], {
-    errorMap: () => ({ message: 'Role must be ADMINISTRATOR, EDITOR, READ_ONLY, or PII_RESTRICTED' }),
+    error: 'Role must be ADMINISTRATOR, EDITOR, READ_ONLY, or PII_RESTRICTED',
   }).optional(),
 });
 
@@ -129,7 +129,7 @@ export const ParticipantCreateSchema = z.object({
   ),
   dateOfRegistration: z.string().datetime('Invalid date of registration format').optional(),
   nickname: z.string().max(100, 'Nickname must be at most 100 characters').optional(),
-  homeVenueId: z.string().uuid('Invalid venue ID format').optional(),
+  homeVenueId: z.string().guid('Invalid venue ID format').optional(),
 });
 
 export const ParticipantUpdateSchema = z.object({
@@ -146,7 +146,7 @@ export const ParticipantUpdateSchema = z.object({
   ]).optional(),
   dateOfRegistration: z.union([z.string().datetime('Invalid date of registration format'), z.null()]).optional(),
   nickname: z.union([z.string().max(100, 'Nickname must be at most 100 characters'), z.null()]).optional(),
-  homeVenueId: z.union([z.string().uuid('Invalid venue ID format'), z.null()]).optional(),
+  homeVenueId: z.union([z.string().guid('Invalid venue ID format'), z.null()]).optional(),
   version: z.number().int().positive().optional(),
 });
 
@@ -156,13 +156,13 @@ export const ParticipantUpdateSchema = z.object({
 export const GeographicAreaCreateSchema = z.object({
   name: z.string().min(1, 'Name is required').max(200, 'Name must be at most 200 characters'),
   areaType: z.nativeEnum(GeographicAreaType),
-  parentGeographicAreaId: z.string().uuid('Invalid parent ID format').optional(),
+  parentGeographicAreaId: z.string().guid('Invalid parent ID format').optional(),
 });
 
 export const GeographicAreaUpdateSchema = z.object({
   name: z.string().min(1, 'Name is required').max(200, 'Name must be at most 200 characters').optional(),
   areaType: z.nativeEnum(GeographicAreaType).optional(),
-  parentGeographicAreaId: z.union([z.string().uuid('Invalid parent ID format'), z.null()]).optional(),
+  parentGeographicAreaId: z.union([z.string().guid('Invalid parent ID format'), z.null()]).optional(),
   version: z.number().int().positive().optional(),
 });
 
@@ -170,7 +170,7 @@ export const GeographicAreaUpdateSchema = z.object({
 export const VenueCreateSchema = z.object({
   name: z.string().min(1, 'Name is required').max(200, 'Name must be at most 200 characters'),
   address: z.string().min(1, 'Address is required').max(500, 'Address must be at most 500 characters'),
-  geographicAreaId: z.string().uuid('Invalid geographic area ID format'),
+  geographicAreaId: z.string().guid('Invalid geographic area ID format'),
   latitude: z.number().min(-90, 'Latitude must be >= -90').max(90, 'Latitude must be <= 90').optional(),
   longitude: z.number().min(-180, 'Longitude must be >= -180').max(180, 'Longitude must be <= 180').optional(),
   venueType: z.nativeEnum(VenueType).optional(),
@@ -179,7 +179,7 @@ export const VenueCreateSchema = z.object({
 export const VenueUpdateSchema = z.object({
   name: z.string().min(1, 'Name is required').max(200, 'Name must be at most 200 characters').optional(),
   address: z.string().min(1, 'Address is required').max(500, 'Address must be at most 500 characters').optional(),
-  geographicAreaId: z.string().uuid('Invalid geographic area ID format').optional(),
+  geographicAreaId: z.string().guid('Invalid geographic area ID format').optional(),
   latitude: z.union([z.number().min(-90, 'Latitude must be >= -90').max(90, 'Latitude must be <= 90'), z.null()]).optional(),
   longitude: z.union([z.number().min(-180, 'Longitude must be >= -180').max(180, 'Longitude must be <= 180'), z.null()]).optional(),
   venueType: z.union([z.nativeEnum(VenueType), z.null()]).optional(),
@@ -191,18 +191,18 @@ export const VenueUpdateSchema = z.object({
 // Activity schemas
 export const ActivityCreateSchema = z.object({
   name: z.string().min(1, 'Name is required').max(200, 'Name must be at most 200 characters'),
-  activityTypeId: z.string().uuid('Invalid activity type ID format'),
+  activityTypeId: z.string().guid('Invalid activity type ID format'),
   startDate: z.string().datetime('Invalid start date format'),
   endDate: z.string().datetime('Invalid end date format').optional(),
   status: z.nativeEnum(ActivityStatus).optional(),
   additionalParticipantCount: z.number().int().positive('Additional participant count must be a positive integer').nullable().optional(),
   notes: z.string().max(2000, 'Notes must be at most 2000 characters').nullable().optional(),
-  venueIds: z.array(z.string().uuid('Invalid venue ID format')).optional(),
+  venueIds: z.array(z.string().guid('Invalid venue ID format')).optional(),
 });
 
 export const ActivityUpdateSchema = z.object({
   name: z.string().min(1, 'Name is required').max(200, 'Name must be at most 200 characters').optional(),
-  activityTypeId: z.string().uuid('Invalid activity type ID format').optional(),
+  activityTypeId: z.string().guid('Invalid activity type ID format').optional(),
   startDate: z.string().datetime('Invalid start date format').optional(),
   endDate: z.union([z.string().datetime('Invalid end date format'), z.null()]).optional(),
   status: z.nativeEnum(ActivityStatus).optional(),
@@ -216,17 +216,17 @@ export const ActivityUpdateSchema = z.object({
 export const ActivityQuerySchema = z.object({
   page: z.coerce.number().int().positive().optional().default(1),
   limit: z.coerce.number().int().min(1).max(100).optional().default(100),
-  geographicAreaId: z.string().uuid('Invalid geographic area ID format').optional(),
+  geographicAreaId: z.string().guid('Invalid geographic area ID format').optional(),
   // filter and fields are parsed by parseFilterParameters middleware
 });
 
 export const ActivityVenueAssociationSchema = z.object({
-  venueId: z.string().uuid('Invalid venue ID format'),
+  venueId: z.string().guid('Invalid venue ID format'),
   effectiveFrom: z.string().datetime('Invalid effectiveFrom date format').nullable().optional(),
 });
 
 export const ActivityVenueAssociationUpdateSchema = z.object({
-  venueId: z.string().uuid('Invalid venue ID format').optional(),
+  venueId: z.string().guid('Invalid venue ID format').optional(),
   effectiveFrom: z.string().datetime('Invalid effectiveFrom date format').nullable().optional(),
 }).refine(
   (data) => data.venueId !== undefined || data.effectiveFrom !== undefined,
@@ -244,15 +244,15 @@ const assignmentPeriodRefinementMessage = {
 };
 
 export const AssignmentCreateSchema = z.object({
-  participantId: z.string().uuid('Invalid participant ID format'),
-  roleId: z.string().uuid('Invalid role ID format'),
+  participantId: z.string().guid('Invalid participant ID format'),
+  roleId: z.string().guid('Invalid role ID format'),
   notes: z.string().max(1000, 'Notes must be at most 1000 characters').optional(),
   effectiveFrom: z.string().datetime('Invalid effectiveFrom date format').nullable().optional(),
   effectiveTo: z.string().datetime('Invalid effectiveTo date format').nullable().optional(),
 }).refine(assignmentPeriodRefinement, assignmentPeriodRefinementMessage);
 
 export const AssignmentUpdateSchema = z.object({
-  roleId: z.string().uuid('Invalid role ID format').optional(),
+  roleId: z.string().guid('Invalid role ID format').optional(),
   notes: z.union([z.string().max(1000, 'Notes must be at most 1000 characters'), z.null()]).optional(),
   effectiveFrom: z.string().datetime('Invalid effectiveFrom date format').nullable().optional(),
   effectiveTo: z.string().datetime('Invalid effectiveTo date format').nullable().optional(),
@@ -262,7 +262,7 @@ export const AssignmentUpdateSchema = z.object({
 export const EngagementQuerySchema = z.object({
   startDate: z.string().datetime('Invalid start date format').optional(),
   endDate: z.string().datetime('Invalid end date format').optional(),
-  parentGeographicAreaId: z.string().uuid('Invalid parent geographic area ID format').optional(),
+  parentGeographicAreaId: z.string().guid('Invalid parent geographic area ID format').optional(),
   activityCategoryIds: z.preprocess(
     (val) => {
       if (val === undefined || val === null) return undefined;
@@ -272,7 +272,7 @@ export const EngagementQuerySchema = z.object({
       const values = String(val).split(',').map(s => s.trim()).filter(s => s.length > 0);
       return values.length > 0 ? values : undefined;
     },
-    z.array(z.string().uuid('Invalid activity category ID format')).optional()
+    z.array(z.string().guid('Invalid activity category ID format')).optional()
   ),
   activityTypeIds: z.preprocess(
     (val) => {
@@ -283,7 +283,7 @@ export const EngagementQuerySchema = z.object({
       const values = String(val).split(',').map(s => s.trim()).filter(s => s.length > 0);
       return values.length > 0 ? values : undefined;
     },
-    z.array(z.string().uuid('Invalid activity type ID format')).optional()
+    z.array(z.string().guid('Invalid activity type ID format')).optional()
   ),
   geographicAreaIds: z.preprocess(
     (val) => {
@@ -294,7 +294,7 @@ export const EngagementQuerySchema = z.object({
       const values = String(val).split(',').map(s => s.trim()).filter(s => s.length > 0);
       return values.length > 0 ? values : undefined;
     },
-    z.array(z.string().uuid('Invalid geographic area ID format')).optional()
+    z.array(z.string().guid('Invalid geographic area ID format')).optional()
   ),
   venueIds: z.preprocess(
     (val) => {
@@ -305,7 +305,7 @@ export const EngagementQuerySchema = z.object({
       const values = String(val).split(',').map(s => s.trim()).filter(s => s.length > 0);
       return values.length > 0 ? values : undefined;
     },
-    z.array(z.string().uuid('Invalid venue ID format')).optional()
+    z.array(z.string().guid('Invalid venue ID format')).optional()
   ),
   populationIds: z.preprocess(
     (val) => {
@@ -316,7 +316,7 @@ export const EngagementQuerySchema = z.object({
       const values = String(val).split(',').map(s => s.trim()).filter(s => s.length > 0);
       return values.length > 0 ? values : undefined;
     },
-    z.array(z.string().uuid('Invalid population ID format')).optional()
+    z.array(z.string().guid('Invalid population ID format')).optional()
   ),
   groupBy: z.union([
     z.nativeEnum(GroupingDimension),
@@ -344,7 +344,7 @@ export const EngagementQueryOptimizedSchema = z.object({
       const values = String(val).split(',').map(s => s.trim()).filter(s => s.length > 0);
       return values.length > 0 ? values : undefined;
     },
-    z.array(z.string().uuid('Invalid activity category ID format')).optional()
+    z.array(z.string().guid('Invalid activity category ID format')).optional()
   ),
   activityTypeIds: z.preprocess(
     (val) => {
@@ -355,7 +355,7 @@ export const EngagementQueryOptimizedSchema = z.object({
       const values = String(val).split(',').map(s => s.trim()).filter(s => s.length > 0);
       return values.length > 0 ? values : undefined;
     },
-    z.array(z.string().uuid('Invalid activity type ID format')).optional()
+    z.array(z.string().guid('Invalid activity type ID format')).optional()
   ),
   geographicAreaIds: z.preprocess(
     (val) => {
@@ -366,7 +366,7 @@ export const EngagementQueryOptimizedSchema = z.object({
       const values = String(val).split(',').map(s => s.trim()).filter(s => s.length > 0);
       return values.length > 0 ? values : undefined;
     },
-    z.array(z.string().uuid('Invalid geographic area ID format')).optional()
+    z.array(z.string().guid('Invalid geographic area ID format')).optional()
   ),
   venueIds: z.preprocess(
     (val) => {
@@ -377,7 +377,7 @@ export const EngagementQueryOptimizedSchema = z.object({
       const values = String(val).split(',').map(s => s.trim()).filter(s => s.length > 0);
       return values.length > 0 ? values : undefined;
     },
-    z.array(z.string().uuid('Invalid venue ID format')).optional()
+    z.array(z.string().guid('Invalid venue ID format')).optional()
   ),
   populationIds: z.preprocess(
     (val) => {
@@ -388,7 +388,7 @@ export const EngagementQueryOptimizedSchema = z.object({
       const values = String(val).split(',').map(s => s.trim()).filter(s => s.length > 0);
       return values.length > 0 ? values : undefined;
     },
-    z.array(z.string().uuid('Invalid population ID format')).optional()
+    z.array(z.string().guid('Invalid population ID format')).optional()
   ),
   // For optimized endpoint: accept "type", "category", "geographicArea", "venue" string values
   groupBy: z.preprocess(
@@ -434,7 +434,7 @@ export const GrowthQuerySchema = z.object({
       const values = String(val).split(',').map(s => s.trim()).filter(s => s.length > 0);
       return values.length > 0 ? values : undefined;
     },
-    z.array(z.string().uuid('Invalid activity category ID format')).optional()
+    z.array(z.string().guid('Invalid activity category ID format')).optional()
   ),
   activityTypeIds: z.preprocess(
     (val) => {
@@ -445,7 +445,7 @@ export const GrowthQuerySchema = z.object({
       const values = String(val).split(',').map(s => s.trim()).filter(s => s.length > 0);
       return values.length > 0 ? values : undefined;
     },
-    z.array(z.string().uuid('Invalid activity type ID format')).optional()
+    z.array(z.string().guid('Invalid activity type ID format')).optional()
   ),
   geographicAreaIds: z.preprocess(
     (val) => {
@@ -456,7 +456,7 @@ export const GrowthQuerySchema = z.object({
       const values = String(val).split(',').map(s => s.trim()).filter(s => s.length > 0);
       return values.length > 0 ? values : undefined;
     },
-    z.array(z.string().uuid('Invalid geographic area ID format')).optional()
+    z.array(z.string().guid('Invalid geographic area ID format')).optional()
   ),
   venueIds: z.preprocess(
     (val) => {
@@ -467,7 +467,7 @@ export const GrowthQuerySchema = z.object({
       const values = String(val).split(',').map(s => s.trim()).filter(s => s.length > 0);
       return values.length > 0 ? values : undefined;
     },
-    z.array(z.string().uuid('Invalid venue ID format')).optional()
+    z.array(z.string().guid('Invalid venue ID format')).optional()
   ),
   populationIds: z.preprocess(
     (val) => {
@@ -478,7 +478,7 @@ export const GrowthQuerySchema = z.object({
       const values = String(val).split(',').map(s => s.trim()).filter(s => s.length > 0);
       return values.length > 0 ? values : undefined;
     },
-    z.array(z.string().uuid('Invalid population ID format')).optional()
+    z.array(z.string().guid('Invalid population ID format')).optional()
   ),
   groupBy: z.preprocess(
     (val) => {
@@ -492,7 +492,7 @@ export const GrowthQuerySchema = z.object({
       return val;
     },
     z.enum([GroupingDimension.ACTIVITY_TYPE, GroupingDimension.ACTIVITY_CATEGORY, GroupingDimension.AGE_COHORT] as const, {
-      errorMap: () => ({ message: 'groupBy must be "type", "category", or "ageCohort"' })
+      error: 'groupBy must be "type", "category", or "ageCohort"'
     }).optional()
   ),
 });
@@ -512,7 +512,7 @@ export const ActivityLifecycleQuerySchema = z.object({
       const values = String(val).split(',').map(s => s.trim()).filter(s => s.length > 0);
       return values.length > 0 ? values : undefined;
     },
-    z.array(z.string().uuid('Invalid geographic area ID format')).optional()
+    z.array(z.string().guid('Invalid geographic area ID format')).optional()
   ),
   activityCategoryIds: z.preprocess(
     (val) => {
@@ -523,7 +523,7 @@ export const ActivityLifecycleQuerySchema = z.object({
       const values = String(val).split(',').map(s => s.trim()).filter(s => s.length > 0);
       return values.length > 0 ? values : undefined;
     },
-    z.array(z.string().uuid('Invalid activity category ID format')).optional()
+    z.array(z.string().guid('Invalid activity category ID format')).optional()
   ),
   activityTypeIds: z.preprocess(
     (val) => {
@@ -534,7 +534,7 @@ export const ActivityLifecycleQuerySchema = z.object({
       const values = String(val).split(',').map(s => s.trim()).filter(s => s.length > 0);
       return values.length > 0 ? values : undefined;
     },
-    z.array(z.string().uuid('Invalid activity type ID format')).optional()
+    z.array(z.string().guid('Invalid activity type ID format')).optional()
   ),
   venueIds: z.preprocess(
     (val) => {
@@ -545,7 +545,7 @@ export const ActivityLifecycleQuerySchema = z.object({
       const values = String(val).split(',').map(s => s.trim()).filter(s => s.length > 0);
       return values.length > 0 ? values : undefined;
     },
-    z.array(z.string().uuid('Invalid venue ID format')).optional()
+    z.array(z.string().guid('Invalid venue ID format')).optional()
   ),
   populationIds: z.preprocess(
     (val) => {
@@ -556,7 +556,7 @@ export const ActivityLifecycleQuerySchema = z.object({
       const values = String(val).split(',').map(s => s.trim()).filter(s => s.length > 0);
       return values.length > 0 ? values : undefined;
     },
-    z.array(z.string().uuid('Invalid population ID format')).optional()
+    z.array(z.string().guid('Invalid population ID format')).optional()
   ),
 });
 
@@ -579,33 +579,33 @@ export const MapActivityMarkersQuerySchema = z.object({
   maxLon: z.coerce.number().min(-180).max(180).optional(),
   geographicAreaIds: z.preprocess(
     arrayPreprocessor,
-    z.array(z.string().uuid('Invalid geographic area ID format')).optional()
+    z.array(z.string().guid('Invalid geographic area ID format')).optional()
   ),
   activityCategoryIds: z.preprocess(
     arrayPreprocessor,
-    z.array(z.string().uuid('Invalid activity category ID format')).optional()
+    z.array(z.string().guid('Invalid activity category ID format')).optional()
   ),
   activityTypeIds: z.preprocess(
     arrayPreprocessor,
-    z.array(z.string().uuid('Invalid activity type ID format')).optional()
+    z.array(z.string().guid('Invalid activity type ID format')).optional()
   ),
   venueIds: z.preprocess(
     arrayPreprocessor,
-    z.array(z.string().uuid('Invalid venue ID format')).optional()
+    z.array(z.string().guid('Invalid venue ID format')).optional()
   ),
   populationIds: z.preprocess(
     arrayPreprocessor,
-    z.array(z.string().uuid('Invalid population ID format')).optional()
+    z.array(z.string().guid('Invalid population ID format')).optional()
   ),
   // NEW: Role and age cohort filters
   roleIds: z.preprocess(
     arrayPreprocessor,
-    z.array(z.string().uuid('Invalid role ID format')).optional()
+    z.array(z.string().guid('Invalid role ID format')).optional()
   ),
   ageCohorts: z.preprocess(
     arrayPreprocessor,
     z.array(z.enum(['Child', 'Junior Youth', 'Youth', 'Young Adult', 'Adult', 'Unknown'], {
-      errorMap: () => ({ message: 'Invalid age cohort. Must be one of: Child, Junior Youth, Youth, Young Adult, Adult, Unknown' })
+      error: 'Invalid age cohort. Must be one of: Child, Junior Youth, Youth, Young Adult, Adult, Unknown'
     })).optional()
   ),
   startDate: z.string().refine(
@@ -649,21 +649,21 @@ export const MapParticipantHomeMarkersQuerySchema = z.object({
   maxLon: z.coerce.number().min(-180).max(180).optional(),
   geographicAreaIds: z.preprocess(
     arrayPreprocessor,
-    z.array(z.string().uuid('Invalid geographic area ID format')).optional()
+    z.array(z.string().guid('Invalid geographic area ID format')).optional()
   ),
   populationIds: z.preprocess(
     arrayPreprocessor,
-    z.array(z.string().uuid('Invalid population ID format')).optional()
+    z.array(z.string().guid('Invalid population ID format')).optional()
   ),
   // NEW: Role and age cohort filters
   roleIds: z.preprocess(
     arrayPreprocessor,
-    z.array(z.string().uuid('Invalid role ID format')).optional()
+    z.array(z.string().guid('Invalid role ID format')).optional()
   ),
   ageCohorts: z.preprocess(
     arrayPreprocessor,
     z.array(z.enum(['Child', 'Junior Youth', 'Youth', 'Young Adult', 'Adult', 'Unknown'], {
-      errorMap: () => ({ message: 'Invalid age cohort. Must be one of: Child, Junior Youth, Youth, Young Adult, Adult, Unknown' })
+      error: 'Invalid age cohort. Must be one of: Child, Junior Youth, Youth, Young Adult, Adult, Unknown'
     })).optional()
   ),
   startDate: z.string().refine(
@@ -706,17 +706,17 @@ export const MapVenueMarkersQuerySchema = z.object({
   maxLon: z.coerce.number().min(-180).max(180).optional(),
   geographicAreaIds: z.preprocess(
     arrayPreprocessor,
-    z.array(z.string().uuid('Invalid geographic area ID format')).optional()
+    z.array(z.string().guid('Invalid geographic area ID format')).optional()
   ),
   // NEW: Accept but ignore role and age cohort filters
   roleIds: z.preprocess(
     arrayPreprocessor,
-    z.array(z.string().uuid('Invalid role ID format')).optional()
+    z.array(z.string().guid('Invalid role ID format')).optional()
   ),
   ageCohorts: z.preprocess(
     arrayPreprocessor,
     z.array(z.enum(['Child', 'Junior Youth', 'Youth', 'Young Adult', 'Adult', 'Unknown'], {
-      errorMap: () => ({ message: 'Invalid age cohort. Must be one of: Child, Junior Youth, Youth, Young Adult, Adult, Unknown' })
+      error: 'Invalid age cohort. Must be one of: Child, Junior Youth, Youth, Young Adult, Adult, Unknown'
     })).optional()
   ),
 }).refine(
@@ -747,7 +747,7 @@ export const SyncOperationSchema = z.object({
   operation: z.nativeEnum(SyncOperation),
   entityType: z.string().min(1, 'Entity type is required'),
   localId: z.string().optional(),
-  serverId: z.string().uuid('Invalid server ID format').optional(),
+  serverId: z.string().guid('Invalid server ID format').optional(),
   data: z.any().optional(),
   timestamp: z.string().datetime('Invalid timestamp format'),
 });
@@ -758,17 +758,17 @@ export const BatchSyncSchema = z.object({
 
 // UUID validation schema
 export const UuidParamSchema = z.object({
-    id: z.string().uuid('Invalid ID format'),
+    id: z.string().guid('Invalid ID format'),
 });
 
 // Participant Address History schemas
 export const ParticipantAddressHistoryCreateSchema = z.object({
-  venueId: z.string().uuid('Invalid venue ID format'),
+  venueId: z.string().guid('Invalid venue ID format'),
   effectiveFrom: z.string().datetime('Invalid effectiveFrom date format').nullable().optional(),
 });
 
 export const ParticipantAddressHistoryUpdateSchema = z.object({
-  venueId: z.string().uuid('Invalid venue ID format').optional(),
+  venueId: z.string().guid('Invalid venue ID format').optional(),
   effectiveFrom: z.string().datetime('Invalid effectiveFrom date format').nullable().optional(),
 });
 
@@ -813,7 +813,7 @@ export type ParticipantAddressHistoryUpdateInput = z.infer<typeof ParticipantAdd
 
 // CSV Import schemas
 export const ParticipantImportSchema = z.object({
-  id: z.string().uuid().optional(),
+  id: z.string().guid().optional(),
   name: z.string().min(1, 'Name is required').max(200),
   email: z.string().email('Invalid email format').optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
   phone: z.string().max(20).optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
@@ -824,19 +824,19 @@ export const ParticipantImportSchema = z.object({
 });
 
 export const VenueImportSchema = z.object({
-  id: z.string().uuid().optional(),
+  id: z.string().guid().optional(),
   name: z.string().min(1, 'Name is required').max(200),
   address: z.string().min(1, 'Address is required').max(500),
-  geographicAreaId: z.string().uuid('Invalid geographic area ID'),
+  geographicAreaId: z.string().guid('Invalid geographic area ID'),
   latitude: z.coerce.number().min(-90).max(90).optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
   longitude: z.coerce.number().min(-180).max(180).optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
   venueType: z.enum(['PUBLIC_BUILDING', 'PRIVATE_RESIDENCE']).optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
 });
 
 export const ActivityImportSchema = z.object({
-  id: z.string().uuid().optional(),
+  id: z.string().guid().optional(),
   name: z.string().min(1, 'Name is required').max(200),
-  activityTypeId: z.string().uuid('Invalid activity type ID'),
+  activityTypeId: z.string().guid('Invalid activity type ID'),
   startDate: z.string().min(1, 'Start date is required'),
   endDate: z.string().optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
   status: z.enum(['PLANNED', 'ACTIVE', 'COMPLETED', 'CANCELLED']).optional(),
@@ -855,10 +855,10 @@ export const ActivityImportSchema = z.object({
 });
 
 export const GeographicAreaImportSchema = z.object({
-  id: z.string().uuid().optional(),
+  id: z.string().guid().optional(),
   name: z.string().min(1, 'Name is required').max(200),
   areaType: z.nativeEnum(GeographicAreaType),
-  parentGeographicAreaId: z.string().uuid().optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
+  parentGeographicAreaId: z.string().guid().optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
 });
 
 export type ParticipantImportInput = z.infer<typeof ParticipantImportSchema>;

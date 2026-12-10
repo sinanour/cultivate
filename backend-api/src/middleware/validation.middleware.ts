@@ -1,12 +1,12 @@
 import { Request, Response, NextFunction } from 'express';
-import { ZodSchema, ZodError } from 'zod';
+import { ZodType, ZodError } from 'zod';
 import { ErrorCode, HttpStatus } from '../utils/constants';
 
 export class ValidationMiddleware {
   /**
    * Middleware to validate request body against a Zod schema
    */
-  static validateBody(schema: ZodSchema) {
+  static validateBody(schema: ZodType) {
     return (req: Request, res: Response, next: NextFunction) => {
       try {
         const parsed = schema.parse(req.body);
@@ -17,7 +17,7 @@ export class ValidationMiddleware {
           return res.status(HttpStatus.BAD_REQUEST).json({
             code: ErrorCode.VALIDATION_ERROR,
             message: 'Invalid request data',
-            details: error.errors.map((err) => ({
+            details: error.issues.map((err) => ({
               path: err.path.join('.'),
               message: err.message,
             })),
@@ -31,7 +31,7 @@ export class ValidationMiddleware {
   /**
    * Middleware to validate query parameters against a Zod schema
    */
-  static validateQuery(schema: ZodSchema) {
+  static validateQuery(schema: ZodType) {
     return (req: Request, res: Response, next: NextFunction) => {
       try {
         const parsed = schema.parse(req.query);
@@ -42,7 +42,7 @@ export class ValidationMiddleware {
           return res.status(HttpStatus.BAD_REQUEST).json({
             code: ErrorCode.VALIDATION_ERROR,
             message: 'Invalid query parameters',
-            details: error.errors.map((err) => ({
+            details: error.issues.map((err) => ({
               path: err.path.join('.'),
               message: err.message,
             })),
@@ -56,7 +56,7 @@ export class ValidationMiddleware {
   /**
    * Middleware to validate path parameters against a Zod schema
    */
-  static validateParams(schema: ZodSchema) {
+  static validateParams(schema: ZodType) {
     return (req: Request, res: Response, next: NextFunction) => {
       try {
         const parsed = schema.parse(req.params);
@@ -67,7 +67,7 @@ export class ValidationMiddleware {
           return res.status(HttpStatus.BAD_REQUEST).json({
             code: ErrorCode.VALIDATION_ERROR,
             message: 'Invalid path parameters',
-            details: error.errors.map((err) => ({
+            details: error.issues.map((err) => ({
               path: err.path.join('.'),
               message: err.message,
             })),

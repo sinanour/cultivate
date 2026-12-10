@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { AuthorizationRuleType } from '@prisma/client';
 
 const GeographicAuthorizationCreateSchema = z.object({
-    geographicAreaId: z.string().uuid(),
+    geographicAreaId: z.string().guid(),
     ruleType: z.nativeEnum(AuthorizationRuleType),
 });
 
@@ -90,7 +90,7 @@ export class GeographicAuthorizationRoutes {
                 return res.status(400).json({
                     code: 'VALIDATION_ERROR',
                     message: 'Invalid request data',
-                    details: validation.error.errors,
+                    details: validation.error.issues,
                 });
             }
 

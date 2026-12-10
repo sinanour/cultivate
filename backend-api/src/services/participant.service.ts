@@ -851,10 +851,10 @@ export class ParticipantService {
 
                 if (error instanceof Error) {
                     errorMessages.push(error.message);
-                } else if (typeof error === 'object' && error !== null && 'errors' in error) {
+                } else if (typeof error === 'object' && error !== null && 'issues' in error) {
                     // Zod validation error
                     const zodError = error as any;
-                    errorMessages.push(...zodError.errors.map((e: any) => e.message));
+                    errorMessages.push(...zodError.issues.map((e: any) => e.message));
                 } else {
                     errorMessages.push('Unknown error');
                 }
