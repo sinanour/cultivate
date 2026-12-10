@@ -145,6 +145,10 @@ export interface Assignment {
     participantId: string;
     roleId: string;
     notes?: string;
+    /** Date the participant joined (ISO 8601); null/undefined = activity start date */
+    effectiveFrom?: string | null;
+    /** Date the participant left (ISO 8601); null/undefined = activity end date (or ongoing) */
+    effectiveTo?: string | null;
     participant?: Participant;
     role?: ParticipantRole;
     activity?: Activity;

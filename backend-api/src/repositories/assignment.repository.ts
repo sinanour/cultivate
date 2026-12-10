@@ -5,12 +5,26 @@ export interface CreateAssignmentData {
   participantId: string;
   roleId: string;
   notes?: string;
+  effectiveFrom?: Date | null;
+  effectiveTo?: Date | null;
 }
 
 export interface UpdateAssignmentData {
   roleId?: string;
   notes?: string | null;
+  effectiveFrom?: Date | null;
+  effectiveTo?: Date | null;
 }
+
+const ASSIGNMENT_DETAIL_INCLUDE = {
+  participant: true,
+  role: true,
+  activity: {
+    include: {
+      activityType: true,
+    },
+  },
+} as const;
 
 export class AssignmentRepository {
   constructor(private prisma: PrismaClient) {}
@@ -32,7 +46,24 @@ export class AssignmentRepository {
         },
         role: true,
       },
-      orderBy: { createdAt: 'asc' },
+      orderBy: [
+        { participantId: 'asc' },
+        { effectiveFrom: { sort: 'asc', nulls: 'first' } },
+        { createdAt: 'asc' },
+      ],
+    });
+  }
+
+  async findById(id: string) {
+    return this.prisma.assignment.findUnique({ where: { id } });
+  }
+
+  /**
+   * All periods for a given participant + role on an activity (used for overlap validation).
+   */
+  async findPeriods(activityId: string, participantId: string, roleId: string): Promise<Assignment[]> {
+    return this.prisma.assignment.findMany({
+      where: { activityId, participantId, roleId },
     });
   }
 
@@ -51,33 +82,23 @@ export class AssignmentRepository {
     });
   }
 
-  async findDuplicate(
-    activityId: string,
-    participantId: string,
-    roleId: string
-  ): Promise<Assignment | null> {
-    return this.prisma.assignment.findFirst({
-      where: {
-        activityId,
-        participantId,
-        roleId,
-      },
-    });
-  }
-
   async create(data: CreateAssignmentData): Promise<Assignment> {
     return this.prisma.assignment.create({
       data,
-      include: {
-        participant: true,
-        role: true,
-        activity: {
-          include: {
-            activityType: true,
-          },
-        },
-      },
+      include: ASSIGNMENT_DETAIL_INCLUDE,
     });
+  }
+
+  async updateById(id: string, data: UpdateAssignmentData): Promise<Assignment> {
+    return this.prisma.assignment.update({
+      where: { id },
+      data,
+      include: ASSIGNMENT_DETAIL_INCLUDE,
+    });
+  }
+
+  async deleteById(id: string): Promise<void> {
+    await this.prisma.assignment.delete({ where: { id } });
   }
 
   async update(activityId: string, participantId: string, data: UpdateAssignmentData): Promise<Assignment> {
@@ -97,15 +118,7 @@ export class AssignmentRepository {
     return this.prisma.assignment.update({
       where: { id: existing.id },
       data,
-      include: {
-        participant: true,
-        role: true,
-        activity: {
-          include: {
-            activityType: true,
-          },
-        },
-      },
+      include: ASSIGNMENT_DETAIL_INCLUDE,
     });
   }
 

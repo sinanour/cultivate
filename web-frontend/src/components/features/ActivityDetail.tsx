@@ -13,7 +13,7 @@ import Alert from "@cloudscape-design/components/alert";
 import Badge from "@cloudscape-design/components/badge";
 import Modal from "@cloudscape-design/components/modal";
 import { ActivityService } from "../../services/api/activity.service";
-import type { Activity } from "../../types";
+import type { Activity, Assignment } from "../../types";
 import { AssignmentService } from "../../services/api/assignment.service";
 import { AssignmentForm } from "./AssignmentForm";
 import { ActivityVenueHistoryTable } from "./ActivityVenueHistoryTable";
@@ -22,6 +22,12 @@ import { usePermissions } from "../../hooks/usePermissions";
 import { useAuth } from "../../hooks/useAuth";
 import { ParticipantDisplay } from "../common/ParticipantDisplay";
 import { formatDate } from "../../utils/date.utils";
+import {
+  countCurrentParticipants,
+  formatJoinedDate,
+  formatLeftDate,
+  getActivityReferenceDate,
+} from "../../utils/assignment-period.utils";
 import { renderPopulationBadges } from "../../utils/population-badge.utils";
 import { ResponsiveButton } from "../common/ResponsiveButton";
 import { PullToRefreshWrapper } from "../common/PullToRefreshWrapper";
@@ -41,11 +47,7 @@ export function ActivityDetail() {
   const queryClient = useQueryClient();
 
   const [isAssignmentFormOpen, setIsAssignmentFormOpen] = useState(false);
-  const [editingAssignment, setEditingAssignment] = useState<{
-    participantId: string;
-    roleId: string;
-    notes: string | null;
-  } | null>(null);
+  const [editingAssignment, setEditingAssignment] = useState<Assignment | null>(null);
   const [isVenueFormOpen, setIsVenueFormOpen] = useState(false);
   const [editingVenueHistory, setEditingVenueHistory] = useState<{
     id: string;
@@ -117,8 +119,8 @@ export function ActivityDetail() {
   });
 
   const removeAssignmentMutation = useMutation({
-    mutationFn: (participantId: string) =>
-      AssignmentService.removeParticipant(id!, participantId),
+    mutationFn: (assignmentId: string) =>
+      AssignmentService.removeAssignmentById(id!, assignmentId),
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: ["activity-participants", id],
@@ -223,18 +225,14 @@ export function ActivityDetail() {
     }
   };
 
-  const handleRemoveAssignment = (participantId: string) => {
-    setConfirmRemoveAssignment(participantId);
+  const handleRemoveAssignment = (assignmentId: string) => {
+    setConfirmRemoveAssignment(assignmentId);
   };
 
-  const handleEditAssignment = (participantId: string) => {
-    const assignment = assignments.find((a) => a.participantId === participantId);
+  const handleEditAssignment = (assignmentId: string) => {
+    const assignment = assignments.find((a) => a.id === assignmentId);
     if (assignment) {
-      setEditingAssignment({
-        participantId: assignment.participantId,
-        roleId: assignment.roleId,
-        notes: assignment.notes || null,
-      });
+      setEditingAssignment(assignment);
     }
   };
 
@@ -473,10 +471,24 @@ export function ActivityDetail() {
               <Box variant="awsui-key-label">Participants</Box>
               <div>
                 {(() => {
-                  const individualCount = assignments.length;
+                  // Individuals whose participation period includes today
+                  // (clamped to the activity's start/end dates)
+                  const individualCount = countCurrentParticipants(
+                    assignments,
+                    activity,
+                  );
+                  const everCount = new Set(
+                    assignments.map((a) => a.participantId),
+                  ).size;
                   const additionalCount =
                     (activity as any).additionalParticipantCount ?? 0;
                   const totalCount = individualCount + additionalCount;
+                  const pastNote =
+                    everCount > individualCount ? (
+                      <Box variant="small" color="text-body-secondary">
+                        {everCount} over the activity's lifetime
+                      </Box>
+                    ) : null;
 
                   if (additionalCount > 0) {
                     return (
@@ -486,10 +498,16 @@ export function ActivityDetail() {
                         <div>
                           <strong>{totalCount} total</strong>
                         </div>
+                        {pastNote}
                       </SpaceBetween>
                     );
                   } else {
-                    return <div>{individualCount}</div>;
+                    return (
+                      <SpaceBetween direction="vertical" size="xxs">
+                        <div>{individualCount}</div>
+                        {pastNote}
+                      </SpaceBetween>
+                    );
                   }
                 })()}
               </div>
@@ -616,6 +634,24 @@ export function ActivityDetail() {
               cell: (item) => item.role?.name || "-",
             },
             {
+              id: "joined",
+              header: "Joined",
+              cell: (item) => formatJoinedDate(item),
+            },
+            {
+              id: "left",
+              header: "Left",
+              cell: (item) => {
+                const text = formatLeftDate(item, activity);
+                // Highlight participants who have already left the activity
+                const hasLeft =
+                  !!item.effectiveTo &&
+                  formatDate(item.effectiveTo) <
+                    getActivityReferenceDate(activity);
+                return hasLeft ? <Badge color="grey">{text}</Badge> : text;
+              },
+            },
+            {
               id: "actions",
               header: "Actions",
               minWidth: 160,
@@ -626,7 +662,7 @@ export function ActivityDetail() {
                     expandToViewport
                     mainAction={{
                       text: "Edit",
-                      onClick: () => handleEditAssignment(item.participantId),
+                      onClick: () => handleEditAssignment(item.id),
                     }}
                     items={[
                       {
@@ -635,7 +671,7 @@ export function ActivityDetail() {
                         iconName: "remove",
                       },
                     ]}
-                    onItemClick={() => handleRemoveAssignment(item.participantId)}
+                    onItemClick={() => handleRemoveAssignment(item.id)}
                     ariaLabel="Assignment actions"
                   />
                 ),
@@ -673,9 +709,9 @@ export function ActivityDetail() {
                 setEditingAssignment(null);
               }}
               editMode={editingAssignment !== null}
-              initialParticipantId={editingAssignment?.participantId}
-              initialRoleId={editingAssignment?.roleId}
-              initialNotes={editingAssignment?.notes}
+              initialAssignment={editingAssignment}
+              activityStartDate={activity.startDate}
+              activityEndDate={activity.endDate}
             />
           )}
         </Modal>
@@ -710,7 +746,7 @@ export function ActivityDetail() {
         <ConfirmationDialog
           visible={confirmRemoveAssignment !== null}
           title="Remove Assignment"
-          message="Remove this participant assignment?"
+          message="Remove this participant assignment? To record that the participant left the activity instead, edit the assignment and set a Left date."
           confirmLabel="Remove"
           cancelLabel="Cancel"
           variant="destructive"

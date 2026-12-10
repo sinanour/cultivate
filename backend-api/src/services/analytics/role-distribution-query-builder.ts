@@ -1,3 +1,5 @@
+import { sqlAssignmentActiveOn, sqlAssignmentOverlaps } from '../../utils/assignment-period.utils';
+
 export interface RoleDistributionFilters {
     startDate?: Date;
     endDate?: Date;
@@ -32,11 +34,11 @@ export class RoleDistributionQueryBuilder {
         let paramIndex = 1;
 
         // Build filtered_activities CTE
-        const filteredActivitiesCTE = this.buildFilteredActivitiesCTE(filters, parameters, paramIndex);
+        const { cte: filteredActivitiesCTE, dateRangeExprs } = this.buildFilteredActivitiesCTE(filters, parameters, paramIndex);
         paramIndex = parameters.length + 1;
 
         // Build role_counts CTE
-        const roleCountsCTE = this.buildRoleCountsCTE(filters, parameters, paramIndex);
+        const roleCountsCTE = this.buildRoleCountsCTE(filters, parameters, paramIndex, dateRangeExprs);
 
         // Build final SELECT
         const sql = `
@@ -60,7 +62,7 @@ ORDER BY rc.assignment_count DESC`;
         filters: RoleDistributionFilters,
         parameters: any[],
         startIndex: number
-    ): string {
+    ): { cte: string; dateRangeExprs?: { start: string; end: string } } {
         const { startDate, endDate, activityTypeIds, activityCategoryIds, geographicAreaIds, venueIds } = filters;
 
         // Determine which joins are needed
@@ -117,11 +119,13 @@ ORDER BY rc.assignment_count DESC`;
         }
 
         // Date filtering
+        let dateRangeExprs: { start: string; end: string } | undefined;
         if (startDate && endDate) {
             parameters.push(startDate);
             const startDateIndex = currentIndex++;
             parameters.push(endDate);
             const endDateIndex = currentIndex++;
+            dateRangeExprs = { start: `$${startDateIndex}`, end: `$${endDateIndex}` };
             conditions.push(`(
       DATE(a."startDate") <= DATE($${endDateIndex})
       AND (a."endDate" IS NULL OR DATE(a."endDate") >= DATE($${startDateIndex}))
@@ -141,7 +145,7 @@ ORDER BY rc.assignment_count DESC`;
         cte += `
   )`;
 
-        return cte;
+        return { cte, dateRangeExprs };
     }
 
     /**
@@ -150,22 +154,39 @@ ORDER BY rc.assignment_count DESC`;
     private buildRoleCountsCTE(
         filters: RoleDistributionFilters,
         parameters: any[],
-        startIndex: number
+        startIndex: number,
+        dateRangeExprs?: { start: string; end: string }
     ): string {
         const { populationIds } = filters;
+        let currentIndex = startIndex;
+
+        // Participation periods: only count assignments whose period overlaps the
+        // date range (or includes today when no range is given), mirroring the
+        // activity date filter applied in filtered_activities.
+        let periodCondition: string;
+        if (dateRangeExprs) {
+            periodCondition = sqlAssignmentOverlaps('asn', dateRangeExprs.start, dateRangeExprs.end);
+        } else {
+            periodCondition = sqlAssignmentActiveOn('asn', 'CURRENT_DATE');
+        }
 
         let cte = `role_counts_individual AS (
     SELECT 
       asn."roleId",
       COUNT(asn.id) as assignment_count
     FROM filtered_activities fa
-    JOIN assignments asn ON fa.id = asn."activityId"`;
+    JOIN assignments asn ON fa.id = asn."activityId"
+      AND ${periodCondition}`;
 
+        // EXISTS (not JOIN) so a participant in several matching populations is counted once
         if (populationIds && populationIds.length > 0) {
             parameters.push(populationIds);
             cte += `
-    JOIN participant_populations pp ON asn."participantId" = pp."participantId"
-    WHERE pp."populationId" = ANY($${startIndex})`;
+    WHERE EXISTS (
+      SELECT 1 FROM participant_populations pp
+      WHERE pp."participantId" = asn."participantId"
+        AND pp."populationId" = ANY($${currentIndex++})
+    )`;
         }
 
         cte += `

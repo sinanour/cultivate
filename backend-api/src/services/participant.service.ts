@@ -903,9 +903,24 @@ export class ParticipantService {
             assignmentCondition.roleId = { in: normalizedRoleIds };
         }
 
-        // Add activity date range filter
+        // Add activity date range filter. The participant's own participation period
+        // (effectiveFrom/effectiveTo, null = activity bounds) must also overlap the range.
         if (hasDateFilter) {
             assignmentCondition.activity = this.buildActivityDateFilter(activityStartDate, activityEndDate);
+            const periodConditions: any[] = [];
+            if (activityEndDate) {
+                periodConditions.push({
+                    OR: [{ effectiveFrom: null }, { effectiveFrom: { lte: new Date(activityEndDate) } }],
+                });
+            }
+            if (activityStartDate) {
+                periodConditions.push({
+                    OR: [{ effectiveTo: null }, { effectiveTo: { gte: new Date(activityStartDate) } }],
+                });
+            }
+            if (periodConditions.length > 0) {
+                assignmentCondition.AND = periodConditions;
+            }
         }
 
         return {

@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { sqlAssignmentOverlaps } from '../../utils/assignment-period.utils';
 
 export interface GeographicBreakdownFilters {
     startDate?: Date;
@@ -46,14 +47,22 @@ export class GeographicBreakdownQueryBuilder {
 
         // Build CTEs
         const areaDescendantsCTE = this.buildAreaDescendantsCTE(areaIds, areaToDescendantsMap);
-        const { cte: filteredActivitiesCTE, params: filterParams, nextIndex } = this.buildFilteredActivitiesCTE(
-            filters,
-            paramIndex
-        );
+        const {
+            cte: filteredActivitiesCTE,
+            params: filterParams,
+            nextIndex,
+            startDateExpr,
+            endDateExpr,
+            populationIdsExpr,
+        } = this.buildFilteredActivitiesCTE(filters, paramIndex);
         parameters.push(...filterParams);
         paramIndex = nextIndex;
 
-        const areaMetricsCTE = this.buildAreaMetricsCTE();
+        // Participation periods: only count assignments whose period overlaps the date range
+        // (reusing the date parameters already bound for the activity filter)
+        const assignmentPeriodCondition = sqlAssignmentOverlaps('asn', startDateExpr, endDateExpr);
+
+        const areaMetricsCTE = this.buildAreaMetricsCTE(assignmentPeriodCondition, populationIdsExpr);
         const paginationClause = this.buildPaginationClause(pagination);
 
         // Combine into final query
@@ -132,7 +141,14 @@ ${values.join(',\n')}
     private buildFilteredActivitiesCTE(
         filters: GeographicBreakdownFilters,
         startParamIndex: number
-    ): { cte: string; params: any[]; nextIndex: number } {
+    ): {
+        cte: string;
+        params: any[];
+        nextIndex: number;
+        startDateExpr?: string;
+        endDateExpr?: string;
+        populationIdsExpr?: string;
+    } {
         const params: any[] = [];
         const conditions: string[] = [];
         let paramIndex = startParamIndex;
@@ -178,26 +194,34 @@ ${values.join(',\n')}
         }
 
         // Add date range filter
+        let startDateExpr: string | undefined;
+        let endDateExpr: string | undefined;
         if (filters.startDate && filters.endDate) {
+            endDateExpr = `$${paramIndex}`;
             conditions.push(`DATE(a."startDate") <= DATE($${paramIndex})`);
             params.push(filters.endDate);
             paramIndex++;
 
+            startDateExpr = `$${paramIndex}`;
             conditions.push(`(a."endDate" IS NULL OR DATE(a."endDate") >= DATE($${paramIndex}))`);
             params.push(filters.startDate);
             paramIndex++;
         } else if (filters.startDate) {
+            startDateExpr = `$${paramIndex}`;
             conditions.push(`DATE(a."startDate") >= DATE($${paramIndex})`);
             params.push(filters.startDate);
             paramIndex++;
         } else if (filters.endDate) {
+            endDateExpr = `$${paramIndex}`;
             conditions.push(`DATE(a."startDate") <= DATE($${paramIndex})`);
             params.push(filters.endDate);
             paramIndex++;
         }
 
         // Add population filter
+        let populationIdsExpr: string | undefined;
         if (filters.populationIds && filters.populationIds.length > 0) {
+            populationIdsExpr = `$${paramIndex}`;
             conditions.push(`EXISTS (
         SELECT 1 FROM assignments asn
         JOIN participant_populations pp ON asn."participantId" = pp."participantId"
@@ -217,28 +241,45 @@ ${values.join(',\n')}
         cte += `
   )`;
 
-        return { cte, params, nextIndex: paramIndex };
+        return { cte, params, nextIndex: paramIndex, startDateExpr, endDateExpr, populationIdsExpr };
     }
 
     /**
      * Builds the area_metrics CTE with GROUP BY and HAVING clause.
      * Aggregates metrics per area and filters out zero-metric areas.
      */
-    private buildAreaMetricsCTE(): string {
+    private buildAreaMetricsCTE(assignmentPeriodCondition: string, populationIdsExpr?: string): string {
+        // Assignments are pre-filtered (participation period, population membership via
+        // EXISTS so multiple memberships cannot duplicate rows) and numbered per activity
+        // so additionalParticipantCount is added once per activity, not once per assignment.
+        const populationCondition = populationIdsExpr
+            ? `
+        AND EXISTS (
+          SELECT 1 FROM participant_populations pp
+          WHERE pp."participantId" = asn."participantId"
+            AND pp."populationId" = ANY(${populationIdsExpr})
+        )`
+            : '';
+
         return `area_metrics AS (
-    SELECT 
+    SELECT
       ad.area_id as "geographicAreaId",
       COUNT(DISTINCT fa.id) as "activityCount",
       COUNT(DISTINCT asn."participantId") as "participantCount",
-      (COUNT(asn.id) + COALESCE(SUM(fa."additionalParticipantCount"), 0)) as "participationCount"
+      (COUNT(asn.id) + COALESCE(SUM(fa."additionalParticipantCount") FILTER (WHERE asn.rn IS NULL OR asn.rn = 1), 0)) as "participationCount"
     FROM area_descendants ad
-    LEFT JOIN filtered_activities fa 
+    LEFT JOIN filtered_activities fa
       ON fa."geographicAreaId" = ANY(ad.descendant_ids)
-    LEFT JOIN assignments asn ON fa.id = asn."activityId"
+    LEFT JOIN (
+      SELECT asn.*, ROW_NUMBER() OVER (PARTITION BY asn."activityId" ORDER BY asn.id) AS rn
+      FROM assignments asn
+      WHERE asn."activityId" IN (SELECT id FROM filtered_activities)
+        AND ${assignmentPeriodCondition}${populationCondition}
+    ) asn ON fa.id = asn."activityId"
     GROUP BY ad.area_id
-    HAVING 
-      COUNT(DISTINCT fa.id) > 0 
-      OR COUNT(DISTINCT asn."participantId") > 0 
+    HAVING
+      COUNT(DISTINCT fa.id) > 0
+      OR COUNT(DISTINCT asn."participantId") > 0
       OR COUNT(asn.id) > 0
       OR COALESCE(SUM(fa."additionalParticipantCount"), 0) > 0
   )`;

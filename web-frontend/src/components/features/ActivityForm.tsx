@@ -26,6 +26,13 @@ import { VenueService } from '../../services/api/venue.service';
 import { ParticipantService } from '../../services/api/participant.service';
 import { ParticipantRoleService } from '../../services/api/participant-role.service';
 import { AssignmentService } from '../../services/api/assignment.service';
+import { AssignmentPeriodFields } from './AssignmentPeriodFields';
+import {
+  validateAssignmentPeriod,
+  toApiDate,
+  formatJoinedDate,
+  formatLeftDate,
+} from '../../utils/assignment-period.utils';
 import { VersionConflictModal } from '../common/VersionConflictModal';
 import { useVersionConflict } from '../../hooks/useVersionConflict';
 import { getEntityVersion } from '../../utils/version-conflict.utils';
@@ -85,7 +92,15 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
   const [newParticipantId, setNewParticipantId] = useState('');
   const [newRoleId, setNewRoleId] = useState('');
   const [newNotes, setNewNotes] = useState('');
-  const [assignmentFormErrors, setAssignmentFormErrors] = useState<{ participant?: string; role?: string; duplicate?: string }>({});
+  const [newEffectiveFrom, setNewEffectiveFrom] = useState('');
+  const [newEffectiveTo, setNewEffectiveTo] = useState('');
+  const [assignmentFormErrors, setAssignmentFormErrors] = useState<{
+    participant?: string;
+    role?: string;
+    duplicate?: string;
+    effectiveFrom?: string;
+    effectiveTo?: string;
+  }>({});
   const [isRefreshingParticipants, setIsRefreshingParticipants] = useState(false);
   const [isRefreshingRoles, setIsRefreshingRoles] = useState(false);
   const [isRefreshingActivityTypes, setIsRefreshingActivityTypes] = useState(false);
@@ -569,6 +584,8 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
     setNewParticipantId('');
     setNewRoleId('');
     setNewNotes('');
+    setNewEffectiveFrom('');
+    setNewEffectiveTo('');
     setAssignmentFormErrors({});
     setShowAssignmentForm(true);
   };
@@ -582,12 +599,14 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
       setNewParticipantId(assignment.participantId);
       setNewRoleId(assignment.roleId);
       setNewNotes(assignment.notes || '');
+      setNewEffectiveFrom(formatDate(assignment.effectiveFrom));
+      setNewEffectiveTo(formatDate(assignment.effectiveTo));
       setShowAssignmentForm(true);
       setAssignmentFormErrors({});
     }
   };
 
-  const handleDeleteAssignment = async (assignmentId: string, participantId: string, e?: any) => {
+  const handleDeleteAssignment = async (assignmentId: string, e?: any) => {
     e?.preventDefault?.();
     e?.stopPropagation?.();
     
@@ -598,7 +617,7 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
     }
     
     try {
-      await AssignmentService.removeParticipant(activity.id, participantId);
+      await AssignmentService.removeAssignmentById(activity.id, assignmentId);
       setAssignments(prev => prev.filter(a => a.id !== assignmentId));
     } catch (err) {
       setError('Failed to remove participant assignment');
@@ -606,7 +625,7 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
   };
 
   const validateAssignmentForm = (): boolean => {
-    const newErrors: { participant?: string; role?: string; duplicate?: string } = {};
+    const newErrors: typeof assignmentFormErrors = {};
 
     if (!newParticipantId) {
       newErrors.participant = 'Participant is required';
@@ -616,16 +635,22 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
       newErrors.role = 'Role is required';
     }
 
-    // Check for duplicate assignments (same participant + role)
-    if (newParticipantId && newRoleId) {
-      const isDuplicate = assignments.some(a => 
-        a.participantId === newParticipantId && a.roleId === newRoleId
-      );
-
-      if (isDuplicate) {
-        newErrors.duplicate = 'This participant is already assigned with this role';
-      }
-    }
+    // Validate the participation period: within activity dates and no overlapping
+    // period for the same participant + role (excluding the one being edited)
+    Object.assign(
+      newErrors,
+      validateAssignmentPeriod(
+        {
+          participantId: newParticipantId,
+          roleId: newRoleId,
+          effectiveFrom: newEffectiveFrom,
+          effectiveTo: newEffectiveTo,
+        },
+        assignments,
+        { startDate, endDate: isOngoing ? null : endDate },
+        editingAssignmentId
+      )
+    );
 
     setAssignmentFormErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -644,20 +669,22 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
       const assignment = assignments.find(a => a.id === editingAssignmentId);
       if (assignment) {
         try {
-          await AssignmentService.updateAssignment(
+          await AssignmentService.updateAssignmentById(
             activity.id,
-            assignment.participantId,
+            assignment.id,
             {
               roleId: newRoleId,
               notes: newNotes.trim() || null,
+              effectiveFrom: toApiDate(newEffectiveFrom),
+              effectiveTo: toApiDate(newEffectiveTo),
             }
           );
           const updated = await ActivityService.getActivityParticipants(activity.id);
           setAssignments(updated);
           setShowAssignmentForm(false);
           setEditingAssignmentId(null);
-        } catch (err) {
-          setError('Failed to update participant assignment');
+        } catch (err: any) {
+          setError(err?.message || 'Failed to update participant assignment');
         }
       }
     } else if (activity) {
@@ -667,13 +694,14 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
           activity.id,
           newParticipantId,
           newRoleId,
-          newNotes.trim() || undefined
+          newNotes.trim() || undefined,
+          { effectiveFrom: toApiDate(newEffectiveFrom), effectiveTo: toApiDate(newEffectiveTo) }
         );
         const updated = await ActivityService.getActivityParticipants(activity.id);
         setAssignments(updated);
         setShowAssignmentForm(false);
-      } catch (err) {
-        setError('Failed to add participant assignment');
+      } catch (err: any) {
+        setError(err?.message || 'Failed to add participant assignment');
       }
     } else if (editingAssignmentId) {
       // Update in pending list for new activity
@@ -688,7 +716,15 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
 
         setAssignments(prev => prev.map(a =>
           a.id === editingAssignmentId
-            ? { ...a, roleId: newRoleId, notes: newNotes.trim() || undefined, role, participant }
+            ? {
+                ...a,
+                roleId: newRoleId,
+                notes: newNotes.trim() || undefined,
+                effectiveFrom: toApiDate(newEffectiveFrom),
+                effectiveTo: toApiDate(newEffectiveTo),
+                role,
+                participant,
+              }
             : a
         ));
         setShowAssignmentForm(false);
@@ -714,6 +750,8 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
           participantId: newParticipantId,
           roleId: newRoleId,
           notes: newNotes.trim() || undefined,
+          effectiveFrom: toApiDate(newEffectiveFrom),
+          effectiveTo: toApiDate(newEffectiveTo),
           participant: participant,
           role: role,
           createdAt: new Date().toISOString(),
@@ -819,7 +857,8 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
             created.id,
             assignment.participantId,
             assignment.roleId,
-            assignment.notes
+            assignment.notes,
+            { effectiveFrom: assignment.effectiveFrom ?? null, effectiveTo: assignment.effectiveTo ?? null }
           );
         }
         
@@ -1239,6 +1278,22 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
                         />
                       </EntitySelectorWithActions>
                     </FormField>
+                    <AssignmentPeriodFields
+                      effectiveFrom={newEffectiveFrom}
+                      effectiveTo={newEffectiveTo}
+                      onEffectiveFromChange={(value) => {
+                        setNewEffectiveFrom(value);
+                        setAssignmentFormErrors({ ...assignmentFormErrors, effectiveFrom: undefined, duplicate: undefined });
+                      }}
+                      onEffectiveToChange={(value) => {
+                        setNewEffectiveTo(value);
+                        setAssignmentFormErrors({ ...assignmentFormErrors, effectiveTo: undefined, duplicate: undefined });
+                      }}
+                      activityStartDate={startDate}
+                      activityEndDate={isOngoing ? null : endDate}
+                      effectiveFromError={assignmentFormErrors.effectiveFrom}
+                      effectiveToError={assignmentFormErrors.effectiveTo}
+                    />
                     <FormField
                       label="Notes"
                       description="Optional notes about this assignment"
@@ -1327,6 +1382,16 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
                     cell: (item) => item.role?.name || 'Unknown',
                   },
                   {
+                    id: 'joined',
+                    header: 'Joined',
+                    cell: (item) => formatJoinedDate(item),
+                  },
+                  {
+                    id: 'left',
+                    header: 'Left',
+                    cell: (item) => formatLeftDate(item, { startDate, endDate: isOngoing ? null : endDate }),
+                  },
+                  {
                     id: 'notes',
                     header: 'Notes',
                     cell: (item) => item.notes || '-',
@@ -1350,7 +1415,7 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
                             iconName: "remove",
                           },
                         ]}
-                        onItemClick={() => handleDeleteAssignment(item.id, item.participantId)}
+                        onItemClick={() => handleDeleteAssignment(item.id)}
                         ariaLabel="Assignment actions"
                         disabled={isSubmitting}
                       />

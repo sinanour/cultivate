@@ -89,7 +89,9 @@ describe('Role Distribution Optimization', () => {
                     populationIds: ['pop-1', 'pop-2'],
                 });
 
-                expect(sql).toContain('JOIN participant_populations pp');
+                // EXISTS (not JOIN) so multiple matching memberships don't duplicate assignments
+                expect(sql).toContain('WHERE EXISTS (');
+                expect(sql).toContain('FROM participant_populations pp');
                 expect(sql).toContain('pp."populationId" = ANY($1)');
                 expect(parameters).toEqual([['pop-1', 'pop-2']]);
             });

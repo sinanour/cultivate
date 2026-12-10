@@ -407,6 +407,21 @@ export function ParticipantDetail() {
             },
           },
           {
+            id: 'participation',
+            header: 'Participation',
+            cell: (item) => {
+              // Participation period within the activity (null = activity start/end)
+              if (!item.effectiveFrom && !item.effectiveTo) return 'Entire activity';
+              const from = item.effectiveFrom ? formatDate(item.effectiveFrom) : formatDate(item.activity?.startDate);
+              const to = item.effectiveTo
+                ? formatDate(item.effectiveTo)
+                : item.activity?.endDate
+                  ? formatDate(item.activity.endDate)
+                  : 'Ongoing';
+              return `${from} - ${to}`;
+            },
+          },
+          {
             id: 'notes',
             header: 'Notes',
             cell: (item) => item.notes || '-',

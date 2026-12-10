@@ -71,11 +71,12 @@ describe('AssignmentService', () => {
             const activityId = 'activity-1';
             const input = { participantId: 'p1', roleId: 'role-1' };
             const mockAssignment = { id: '1', activityId, ...input, createdAt: new Date() };
+            const mockActivity = { id: activityId, name: 'Workshop', activityTypeId: 'type-1', startDate: new Date('2025-01-01'), endDate: null, status: 'ACTIVE', createdAt: new Date(), updatedAt: new Date() };
 
-            mockActivityRepo.exists = jest.fn().mockResolvedValue(true);
+            mockActivityRepo.findById = jest.fn().mockResolvedValue(mockActivity);
             mockParticipantRepo.exists = jest.fn().mockResolvedValue(true);
             mockRoleRepo.exists = jest.fn().mockResolvedValue(true);
-            mockAssignmentRepo.findDuplicate = jest.fn().mockResolvedValue(null);
+            mockAssignmentRepo.findPeriods = jest.fn().mockResolvedValue([]);
             mockAssignmentRepo.create = jest.fn().mockResolvedValue(mockAssignment);
 
             const result = await service.assignParticipant(activityId, input);
@@ -86,7 +87,7 @@ describe('AssignmentService', () => {
         it('should throw error for non-existent activity', async () => {
             const input = { participantId: 'p1', roleId: 'role-1' };
 
-            mockActivityRepo.exists = jest.fn().mockResolvedValue(false);
+            mockActivityRepo.findById = jest.fn().mockResolvedValue(null);
 
             await expect(service.assignParticipant('invalid-activity', input)).rejects.toThrow('Activity not found');
         });
@@ -94,7 +95,7 @@ describe('AssignmentService', () => {
         it('should throw error for non-existent participant', async () => {
             const input = { participantId: 'invalid-p', roleId: 'role-1' };
 
-            mockActivityRepo.exists = jest.fn().mockResolvedValue(true);
+            mockActivityRepo.findById = jest.fn().mockResolvedValue({ id: 'activity-1', startDate: new Date('2025-01-01'), endDate: null });
             mockParticipantRepo.exists = jest.fn().mockResolvedValue(false);
 
             await expect(service.assignParticipant('activity-1', input)).rejects.toThrow('Participant not found');
@@ -103,24 +104,131 @@ describe('AssignmentService', () => {
         it('should throw error for non-existent role', async () => {
             const input = { participantId: 'p1', roleId: 'invalid-role' };
 
-            mockActivityRepo.exists = jest.fn().mockResolvedValue(true);
+            mockActivityRepo.findById = jest.fn().mockResolvedValue({ id: 'activity-1', startDate: new Date('2025-01-01'), endDate: null });
             mockParticipantRepo.exists = jest.fn().mockResolvedValue(true);
             mockRoleRepo.exists = jest.fn().mockResolvedValue(false);
 
             await expect(service.assignParticipant('activity-1', input)).rejects.toThrow('Role not found');
         });
 
-        it('should throw error for duplicate assignment', async () => {
+        it('should throw error for duplicate assignment (both periods span the whole activity)', async () => {
             const activityId = 'activity-1';
             const input = { participantId: 'p1', roleId: 'role-1' };
-            const existingAssignment = { id: '1', activityId, ...input, createdAt: new Date() };
+            const existingAssignment = { id: '1', activityId, ...input, effectiveFrom: null, effectiveTo: null, createdAt: new Date() };
+            const mockActivity = { id: activityId, name: 'Workshop', activityTypeId: 'type-1', startDate: new Date('2025-01-01'), endDate: null, status: 'ACTIVE', createdAt: new Date(), updatedAt: new Date() };
 
-            mockActivityRepo.exists = jest.fn().mockResolvedValue(true);
+            mockActivityRepo.findById = jest.fn().mockResolvedValue(mockActivity);
             mockParticipantRepo.exists = jest.fn().mockResolvedValue(true);
             mockRoleRepo.exists = jest.fn().mockResolvedValue(true);
-            mockAssignmentRepo.findDuplicate = jest.fn().mockResolvedValue(existingAssignment);
+            mockAssignmentRepo.findPeriods = jest.fn().mockResolvedValue([existingAssignment]);
 
             await expect(service.assignParticipant(activityId, input)).rejects.toThrow('already assigned');
+        });
+    });
+
+    describe('participation periods', () => {
+        const activityId = 'activity-1';
+        const activity = { id: activityId, startDate: new Date('2025-01-01T00:00:00Z'), endDate: new Date('2025-12-31T00:00:00Z') };
+
+        beforeEach(() => {
+            mockActivityRepo.findById = jest.fn().mockResolvedValue(activity);
+            mockParticipantRepo.exists = jest.fn().mockResolvedValue(true);
+            mockRoleRepo.exists = jest.fn().mockResolvedValue(true);
+            mockAssignmentRepo.create = jest.fn().mockImplementation(async (data) => ({ id: 'new', ...data }));
+            mockAssignmentRepo.updateById = jest.fn().mockImplementation(async (id, data) => ({ id, ...data }));
+        });
+
+        it('stores null period bounds by default (whole activity duration)', async () => {
+            mockAssignmentRepo.findPeriods = jest.fn().mockResolvedValue([]);
+
+            await service.assignParticipant(activityId, { participantId: 'p1', roleId: 'role-1' });
+
+            expect(mockAssignmentRepo.create).toHaveBeenCalledWith(
+                expect.objectContaining({ effectiveFrom: null, effectiveTo: null })
+            );
+        });
+
+        it('allows rejoining in the same role for a non-overlapping period', async () => {
+            mockAssignmentRepo.findPeriods = jest.fn().mockResolvedValue([
+                { id: 'a1', effectiveFrom: null, effectiveTo: new Date('2025-03-31T00:00:00Z') },
+            ]);
+
+            await service.assignParticipant(activityId, {
+                participantId: 'p1',
+                roleId: 'role-1',
+                effectiveFrom: '2025-06-01T00:00:00.000Z',
+            });
+
+            expect(mockAssignmentRepo.create).toHaveBeenCalledWith(
+                expect.objectContaining({ effectiveFrom: new Date('2025-06-01T00:00:00Z'), effectiveTo: null })
+            );
+        });
+
+        it('rejects an overlapping period for the same participant and role', async () => {
+            mockAssignmentRepo.findPeriods = jest.fn().mockResolvedValue([
+                { id: 'a1', effectiveFrom: null, effectiveTo: new Date('2025-03-31T00:00:00Z') },
+            ]);
+
+            await expect(service.assignParticipant(activityId, {
+                participantId: 'p1',
+                roleId: 'role-1',
+                effectiveFrom: '2025-03-31T00:00:00.000Z',
+            })).rejects.toThrow('overlapping period');
+        });
+
+        it('rejects a joined date after the left date', async () => {
+            mockAssignmentRepo.findPeriods = jest.fn().mockResolvedValue([]);
+
+            await expect(service.assignParticipant(activityId, {
+                participantId: 'p1',
+                roleId: 'role-1',
+                effectiveFrom: '2025-05-01T00:00:00.000Z',
+                effectiveTo: '2025-04-01T00:00:00.000Z',
+            })).rejects.toThrow('on or before the left date');
+        });
+
+        it('rejects dates outside the activity lifetime', async () => {
+            mockAssignmentRepo.findPeriods = jest.fn().mockResolvedValue([]);
+
+            await expect(service.assignParticipant(activityId, {
+                participantId: 'p1',
+                roleId: 'role-1',
+                effectiveFrom: '2024-12-01T00:00:00.000Z',
+            })).rejects.toThrow('before the activity start date');
+
+            await expect(service.assignParticipant(activityId, {
+                participantId: 'p1',
+                roleId: 'role-1',
+                effectiveTo: '2026-01-15T00:00:00.000Z',
+            })).rejects.toThrow('after the activity end date');
+        });
+
+        it('updates a specific assignment by ID, ignoring its own period in the overlap check', async () => {
+            const existing = { id: 'a1', activityId, participantId: 'p1', roleId: 'role-1', effectiveFrom: null, effectiveTo: null };
+            mockAssignmentRepo.findById = jest.fn().mockResolvedValue(existing);
+            mockAssignmentRepo.findPeriods = jest.fn().mockResolvedValue([existing]);
+
+            await service.updateAssignmentById(activityId, 'a1', { effectiveTo: '2025-06-30T00:00:00.000Z' });
+
+            expect(mockAssignmentRepo.updateById).toHaveBeenCalledWith('a1', expect.objectContaining({
+                effectiveTo: new Date('2025-06-30T00:00:00Z'),
+                effectiveFrom: undefined,
+            }));
+        });
+
+        it('rejects updating an assignment that belongs to another activity', async () => {
+            mockAssignmentRepo.findById = jest.fn().mockResolvedValue({ id: 'a1', activityId: 'other' });
+
+            await expect(service.updateAssignmentById(activityId, 'a1', { notes: 'x' })).rejects.toThrow('Assignment not found');
+        });
+
+        it('removes a specific assignment by ID', async () => {
+            mockAssignmentRepo.findById = jest.fn().mockResolvedValue({ id: 'a1', activityId });
+            mockAssignmentRepo.deleteById = jest.fn().mockResolvedValue(undefined);
+
+            await service.removeAssignmentById(activityId, 'a1');
+
+            expect(mockAssignmentRepo.deleteById).toHaveBeenCalledWith('a1');
         });
     });
 

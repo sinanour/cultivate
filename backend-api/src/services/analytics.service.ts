@@ -10,6 +10,7 @@ import {
     AgeCohort,
 } from '../utils/constants';
 import { calculateAgeCohort, getEvaluationDate } from '../utils/age-cohort.utils';
+import { assignmentPeriodIncludes, assignmentPeriodOverlaps } from '../utils/assignment-period.utils';
 import { GeographicBreakdownQueryBuilder, GeographicBreakdownFilters, PaginationParams as GeoBreakdownPaginationParams } from './analytics/geographic-breakdown-query-builder';
 import { GeographicFilteringService } from './geographic-filtering.service';
 
@@ -164,6 +165,17 @@ export interface AnalyticsFilters {
     activityCategoryId?: string;
     activityTypeId?: string;
     venueId?: string;
+}
+
+/**
+ * Growth periods are half-open [start, end); a participation period overlaps if
+ * it began before the period ended and had not ended before the period began.
+ */
+function assignmentOverlapsPeriod(
+    assignment: { effectiveFrom?: Date | null; effectiveTo?: Date | null },
+    period: { start: Date; end: Date }
+): boolean {
+    return assignmentPeriodOverlaps(assignment, period.start, new Date(period.end.getTime() - 1));
 }
 
 export class AnalyticsService {
@@ -376,8 +388,8 @@ export class AnalyticsService {
         };
 
         // Calculate participant temporal metrics
-        // A participant is engaged at a point in time if they're assigned to an activity that was active at that time
-        // The assignment createdAt is irrelevant - what matters is the activity's start/end dates
+        // A participant is engaged at a point in time if the activity was active at that time AND
+        // their participation period (assignment effectiveFrom/effectiveTo, null = activity bounds) includes it
         // When population filter is active, only count participants who belong to the specified populations
         const participantsAtStart = startDate
             ? new Set(
@@ -388,7 +400,7 @@ export class AnalyticsService {
                         // - It hasn't ended OR it ended after startDate
                         return act.startDate <= startDate && (!act.endDate || act.endDate >= startDate);
                     })
-                    .flatMap(act => filterAssignmentsByPopulation(act.assignments).map(a => a.participantId))
+                    .flatMap(act => filterAssignmentsByPopulation(act.assignments).filter(asn => assignmentPeriodIncludes(asn, startDate)).map(a => a.participantId))
             ).size
             : 0;
 
@@ -401,7 +413,7 @@ export class AnalyticsService {
                         // - It hasn't ended OR it ended after endDate
                         return act.startDate <= endDate && (!act.endDate || act.endDate >= endDate);
                     })
-                    .flatMap(act => filterAssignmentsByPopulation(act.assignments).map(a => a.participantId))
+                    .flatMap(act => filterAssignmentsByPopulation(act.assignments).filter(asn => assignmentPeriodIncludes(asn, endDate)).map(a => a.participantId))
             ).size
             : new Set(allActivities.flatMap(a => filterAssignmentsByPopulation(a.assignments).map(as => as.participantId))).size;
 
@@ -412,7 +424,7 @@ export class AnalyticsService {
                 .filter(act => {
                     return act.startDate <= startDate && (!act.endDate || act.endDate >= startDate);
                 })
-                .reduce((sum, act) => sum + filterAssignmentsByPopulation(act.assignments).length, 0)
+                .reduce((sum, act) => sum + filterAssignmentsByPopulation(act.assignments).filter(asn => assignmentPeriodIncludes(asn, startDate)).length, 0)
             : 0;
 
         const participationAtEnd = endDate
@@ -420,7 +432,7 @@ export class AnalyticsService {
                 .filter(act => {
                     return act.startDate <= endDate && (!act.endDate || act.endDate >= endDate);
                 })
-                .reduce((sum, act) => sum + filterAssignmentsByPopulation(act.assignments).length, 0)
+                .reduce((sum, act) => sum + filterAssignmentsByPopulation(act.assignments).filter(asn => assignmentPeriodIncludes(asn, endDate)).length, 0)
             : allActivities.reduce((sum, a) => sum + filterAssignmentsByPopulation(a.assignments).length, 0);
 
         // Calculate aggregate counts
@@ -527,7 +539,7 @@ export class AnalyticsService {
 
                 if (wasActiveAtStart) {
                     // Participation: count filtered assignments (non-unique) + additionalParticipantCount
-                    const assignmentCount = filterAssignmentsByPopulation(activity.assignments).length;
+                    const assignmentCount = filterAssignmentsByPopulation(activity.assignments).filter(asn => assignmentPeriodIncludes(asn, startDate)).length;
                     const additionalCount = (activity as any).additionalParticipantCount ?? 0;
                     breakdown.participationAtStart += assignmentCount + additionalCount;
                 }
@@ -541,7 +553,7 @@ export class AnalyticsService {
 
                 if (wasActiveAtEnd) {
                     // Participation: count filtered assignments (non-unique) + additionalParticipantCount
-                    const assignmentCount = filterAssignmentsByPopulation(activity.assignments).length;
+                    const assignmentCount = filterAssignmentsByPopulation(activity.assignments).filter(asn => assignmentPeriodIncludes(asn, endDate)).length;
                     const additionalCount = (activity as any).additionalParticipantCount ?? 0;
                     breakdown.participationAtEnd += assignmentCount + additionalCount;
                 }
@@ -557,7 +569,7 @@ export class AnalyticsService {
                 const uniqueParticipantsAtStart = new Set(
                     typeActivities
                         .filter(act => act.startDate <= startDate && (!act.endDate || act.endDate >= startDate))
-                        .flatMap(act => filterAssignmentsByPopulation(act.assignments).map(a => a.participantId))
+                        .flatMap(act => filterAssignmentsByPopulation(act.assignments).filter(asn => assignmentPeriodIncludes(asn, startDate)).map(a => a.participantId))
                 );
                 breakdown.participantsAtStart = uniqueParticipantsAtStart.size;
             }
@@ -566,7 +578,7 @@ export class AnalyticsService {
                 const uniqueParticipantsAtEnd = new Set(
                     typeActivities
                         .filter(act => act.startDate <= endDate && (!act.endDate || act.endDate >= endDate))
-                        .flatMap(act => filterAssignmentsByPopulation(act.assignments).map(a => a.participantId))
+                        .flatMap(act => filterAssignmentsByPopulation(act.assignments).filter(asn => assignmentPeriodIncludes(asn, endDate)).map(a => a.participantId))
                 );
                 breakdown.participantsAtEnd = uniqueParticipantsAtEnd.size;
             }
@@ -662,7 +674,7 @@ export class AnalyticsService {
                     (!activity.endDate || activity.endDate >= startDate);
 
                 if (wasActiveAtStart) {
-                    const assignmentCount = filterAssignmentsByPopulation(activity.assignments).length;
+                    const assignmentCount = filterAssignmentsByPopulation(activity.assignments).filter(asn => assignmentPeriodIncludes(asn, startDate)).length;
                     const additionalCount = (activity as any).additionalParticipantCount ?? 0;
                     breakdown.participationAtStart += assignmentCount + additionalCount;
                 }
@@ -673,7 +685,7 @@ export class AnalyticsService {
                     (!activity.endDate || activity.endDate >= endDate);
 
                 if (wasActiveAtEnd) {
-                    const assignmentCount = filterAssignmentsByPopulation(activity.assignments).length;
+                    const assignmentCount = filterAssignmentsByPopulation(activity.assignments).filter(asn => assignmentPeriodIncludes(asn, endDate)).length;
                     const additionalCount = (activity as any).additionalParticipantCount ?? 0;
                     breakdown.participationAtEnd += assignmentCount + additionalCount;
                 }
@@ -689,7 +701,7 @@ export class AnalyticsService {
                 const uniqueParticipantsAtStart = new Set(
                     categoryActivities
                         .filter(act => act.startDate <= startDate && (!act.endDate || act.endDate >= startDate))
-                        .flatMap(act => filterAssignmentsByPopulation(act.assignments).map(a => a.participantId))
+                        .flatMap(act => filterAssignmentsByPopulation(act.assignments).filter(asn => assignmentPeriodIncludes(asn, startDate)).map(a => a.participantId))
                 );
                 breakdown.participantsAtStart = uniqueParticipantsAtStart.size;
             }
@@ -698,7 +710,7 @@ export class AnalyticsService {
                 const uniqueParticipantsAtEnd = new Set(
                     categoryActivities
                         .filter(act => act.startDate <= endDate && (!act.endDate || act.endDate >= endDate))
-                        .flatMap(act => filterAssignmentsByPopulation(act.assignments).map(a => a.participantId))
+                        .flatMap(act => filterAssignmentsByPopulation(act.assignments).filter(asn => assignmentPeriodIncludes(asn, endDate)).map(a => a.participantId))
                 );
                 breakdown.participantsAtEnd = uniqueParticipantsAtEnd.size;
             }
@@ -1298,6 +1310,8 @@ export class AnalyticsService {
             status: any; // Use any to accept Prisma's ActivityStatus enum
             assignments: Array<{
                 participantId: string;
+                effectiveFrom?: Date | null;
+                effectiveTo?: Date | null;
                 participant?: any; // Include participant when population filtering is used
             }>;
         }>,
@@ -1333,11 +1347,11 @@ export class AnalyticsService {
             const uniqueActivities = activeActivities.length;
 
             // Unique participants: participants assigned to activities that were active during this period
-            // The assignment createdAt is irrelevant - what matters is whether the activity was active
+            // and whose participation period (effectiveFrom/effectiveTo) overlaps this period
             // When population filter is active, only count participants who belong to specified populations
             const uniqueParticipantIds = new Set<string>();
             activeActivities.forEach(activity => {
-                filterAssignmentsByPopulation(activity.assignments).forEach(assignment => {
+                filterAssignmentsByPopulation(activity.assignments).filter(asn => assignmentOverlapsPeriod(asn, period)).forEach(assignment => {
                     uniqueParticipantIds.add(assignment.participantId);
                 });
             });
@@ -1348,7 +1362,7 @@ export class AnalyticsService {
             // When population filter is active, only count assignments where participant belongs to specified populations
             // PLUS additionalParticipantCount from each activity
             const totalParticipation = activeActivities.reduce((sum, activity) => {
-                const assignmentCount = filterAssignmentsByPopulation(activity.assignments).length;
+                const assignmentCount = filterAssignmentsByPopulation(activity.assignments).filter(asn => assignmentOverlapsPeriod(asn, period)).length;
                 const additionalCount = (activity as any).additionalParticipantCount ?? 0;
                 return sum + assignmentCount + additionalCount;
             }, 0);
@@ -1382,6 +1396,8 @@ export class AnalyticsService {
             additionalParticipantCount?: number | null;
             assignments: Array<{
                 participantId: string;
+                effectiveFrom?: Date | null;
+                effectiveTo?: Date | null;
                 participant: {
                     dateOfBirth: Date | null;
                     participantPopulations?: Array<{
@@ -1447,7 +1463,7 @@ export class AnalyticsService {
             // Process each active activity
             for (const activity of activeActivities) {
                 // Filter assignments by population if needed
-                const filteredAssignments = filterAssignmentsByPopulation(activity.assignments);
+                const filteredAssignments = filterAssignmentsByPopulation(activity.assignments).filter(asn => assignmentOverlapsPeriod(asn, period));
 
                 if (filteredAssignments.length === 0) continue;
 

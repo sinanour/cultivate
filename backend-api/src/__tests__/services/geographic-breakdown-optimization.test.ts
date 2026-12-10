@@ -187,7 +187,8 @@ describe('GeographicBreakdownQueryBuilder', () => {
             expect(sql).toContain('COUNT(DISTINCT fa.id) as "activityCount"');
             expect(sql).toContain('COUNT(DISTINCT asn."participantId") as "participantCount"');
             // Updated to include additionalParticipantCount in participation formula
-            expect(sql).toContain('(COUNT(asn.id) + COALESCE(SUM(fa."additionalParticipantCount"), 0)) as "participationCount"');
+            // additionalParticipantCount counted once per activity (first assignment row only)
+            expect(sql).toContain('(COUNT(asn.id) + COALESCE(SUM(fa."additionalParticipantCount") FILTER (WHERE asn.rn IS NULL OR asn.rn = 1), 0)) as "participationCount"');
             expect(sql).toContain('GROUP BY ad.area_id');
         });
 
@@ -227,7 +228,8 @@ describe('GeographicBreakdownQueryBuilder', () => {
             );
 
             expect(sql).toContain('LEFT JOIN filtered_activities fa');
-            expect(sql).toContain('LEFT JOIN assignments asn');
+            expect(sql).toMatch(/LEFT JOIN \(\s*SELECT asn\.\*, ROW_NUMBER\(\) OVER \(PARTITION BY asn\."activityId"/);
+            expect(sql).toContain(') asn ON fa.id = asn."activityId"');
         });
 
         it('should join on descendant_ids array', () => {
@@ -389,7 +391,8 @@ describe('GeographicBreakdownQueryBuilder', () => {
             );
 
             const havingIndex = sql.indexOf('HAVING');
-            const orderByIndex = sql.indexOf('ORDER BY');
+            // lastIndexOf: the final query ORDER BY (window functions in CTEs also use ORDER BY)
+            const orderByIndex = sql.lastIndexOf('ORDER BY');
 
             expect(orderByIndex).toBeGreaterThan(havingIndex);
         });
@@ -402,7 +405,8 @@ describe('GeographicBreakdownQueryBuilder', () => {
                 { page: 1, pageSize: 10 }
             );
 
-            const orderByIndex = sql.indexOf('ORDER BY');
+            // lastIndexOf: the final query ORDER BY (window functions in CTEs also use ORDER BY)
+            const orderByIndex = sql.lastIndexOf('ORDER BY');
             const limitIndex = sql.indexOf('LIMIT');
 
             expect(limitIndex).toBeGreaterThan(orderByIndex);

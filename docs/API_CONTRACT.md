@@ -950,6 +950,16 @@ POST /geographic-areas/batch-ancestors
 
 ## Activity Participants
 
+Each assignment links a participant to an activity in a role for a **participation period**
+(a slowly changing dimension):
+
+- `effectiveFrom` — the date the participant joined. `null` means "since the activity's start date".
+- `effectiveTo` — the date the participant left. `null` means "until the activity's end date" (or still participating if the activity is ongoing).
+
+A participant may hold the same role on an activity in several periods (leave and rejoin), but those
+periods must not overlap. Analytics count a participant on a given date only when the activity is
+active on that date **and** the participant's period includes it (day-granular, inclusive).
+
 ### List Activity Participants
 
 **Endpoint**: `GET /activities/:activityId/participants`
@@ -965,6 +975,8 @@ POST /geographic-areas/batch-ancestors
       "participantId": "string (UUID)",
       "roleId": "string (UUID)",
       "notes": "string | null",
+      "effectiveFrom": "string (ISO 8601) | null",
+      "effectiveTo": "string (ISO 8601) | null",
       "participant": {
         "id": "string (UUID)",
         "name": "string",
@@ -991,23 +1003,55 @@ POST /geographic-areas/batch-ancestors
 {
   "participantId": "string (UUID)",
   "roleId": "string (UUID)",
-  "notes": "string (optional)"
+  "notes": "string (optional)",
+  "effectiveFrom": "string (ISO 8601) | null (optional, joined date)",
+  "effectiveTo": "string (ISO 8601) | null (optional, left date)"
 }
 ```
 
 **Response** (201 Created): Activity participant object wrapped in `{ success: true, data: {...} }`
 
-### Update Activity Participant
+**Errors**:
+- 400 `VALIDATION_ERROR`: `effectiveFrom` after `effectiveTo`, or a date outside the activity's start/end dates
+- 400 `DUPLICATE_ASSIGNMENT`: The participant already holds this role during an overlapping period
+- 404: Activity, participant or role not found
 
-**Endpoint**: `PUT /activities/:activityId/participants/:participantId`
+### Update Assignment
+
+**Endpoint**: `PUT /activities/:activityId/participants/assignments/:assignmentId`
+
+Updates one specific assignment (participation period).
 
 **Request**:
 ```json
 {
   "roleId": "string (UUID, optional)",
-  "notes": "string (optional)"
+  "notes": "string | null (optional)",
+  "effectiveFrom": "string (ISO 8601) | null (optional)",
+  "effectiveTo": "string (ISO 8601) | null (optional)"
 }
 ```
+
+**Response** (200 OK): Updated activity participant object wrapped in `{ success: true, data: {...} }`
+
+**Errors**: Same as Add Participant to Activity; 404 if the assignment does not belong to the activity.
+
+### Remove Assignment
+
+**Endpoint**: `DELETE /activities/:activityId/participants/assignments/:assignmentId`
+
+Removes one specific assignment (participation period).
+
+**Response** (204 No Content)
+
+### Update Activity Participant (legacy)
+
+**Endpoint**: `PUT /activities/:activityId/participants/:participantId`
+
+Participant-keyed update. When the participant has several assignments on the activity, the earliest
+period is updated. Prefer **Update Assignment**.
+
+**Request**: Same as **Update Assignment**.
 
 **Response** (200 OK): Updated activity participant object wrapped in `{ success: true, data: {...} }`
 
@@ -1017,6 +1061,8 @@ POST /geographic-areas/batch-ancestors
 ### Remove Participant from Activity
 
 **Endpoint**: `DELETE /activities/:activityId/participants/:participantId`
+
+Removes the participant from the activity entirely (all roles and periods).
 
 **Response** (204 No Content)
 

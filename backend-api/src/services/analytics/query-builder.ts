@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { sqlAssignmentActiveOn } from '../../utils/assignment-period.utils';
 
 export enum GroupingDimension {
     ACTIVITY_TYPE = 'activityType',
@@ -28,6 +29,12 @@ export interface PaginationParams {
     pageSize?: number;
 }
 
+/**
+ * True for exactly one joined row per activity: its first assignment, or the
+ * NULL-extended row when the activity has no (matching) assignments.
+ */
+const FIRST_ACTIVITY_ROW = '(asn.rn IS NULL OR asn.rn = 1)';
+
 interface MetricDefinition {
     name: string;
     expression: string;
@@ -41,33 +48,35 @@ export class QueryBuilder {
      * This ensures consistency and eliminates code duplication
      */
     private getMetricDefinitions(hasDateRange: boolean): MetricDefinition[] {
+        // An activity is active on a date if it has started and not yet ended.
+        const activityActiveOn = (dateExpr: string) => {
+            const day = dateExpr === 'CURRENT_DATE' ? dateExpr : `DATE(${dateExpr})`;
+            return `DATE(fa."startDate") <= ${day} AND (fa."endDate" IS NULL OR DATE(fa."endDate") >= ${day})`;
+        };
+        // An assignment counts on a date only if the activity is active AND the
+        // participant's own participation period (effectiveFrom/effectiveTo) includes it.
+        const participationActiveOn = (dateExpr: string) =>
+            `${activityActiveOn(dateExpr)} AND ${sqlAssignmentActiveOn('asn', dateExpr)}`;
+
+        const activitiesOn = (dateExpr: string) =>
+            `COUNT(DISTINCT fa.id) FILTER (WHERE ${activityActiveOn(dateExpr)})`;
+        const participantsOn = (dateExpr: string) =>
+            `COUNT(DISTINCT asn."participantId") FILTER (WHERE ${participationActiveOn(dateExpr)})`;
+        // additionalParticipantCount is a per-activity value, but the join with assignments
+        // yields one row per assignment. Only the activity's first row (rn = 1, or the
+        // single NULL row when it has no assignments) contributes it.
+        const participationOn = (dateExpr: string) =>
+            `(COUNT(asn.id) FILTER (WHERE ${participationActiveOn(dateExpr)}) + COALESCE(SUM(fa."additionalParticipantCount") FILTER (WHERE ${activityActiveOn(dateExpr)} AND ${FIRST_ACTIVITY_ROW}), 0))`;
+
         if (hasDateRange) {
             // Date range: 8 metrics (start snapshot, end snapshot, lifecycle events)
             return [
-                {
-                    name: 'activitiesAtStart',
-                    expression: 'COUNT(DISTINCT fa.id) FILTER (WHERE DATE(fa."startDate") <= DATE(@startDate) AND (fa."endDate" IS NULL OR DATE(fa."endDate") >= DATE(@startDate)))'
-                },
-                {
-                    name: 'participantsAtStart',
-                    expression: 'COUNT(DISTINCT asn."participantId") FILTER (WHERE DATE(fa."startDate") <= DATE(@startDate) AND (fa."endDate" IS NULL OR DATE(fa."endDate") >= DATE(@startDate)))'
-                },
-                {
-                    name: 'participationAtStart',
-                    expression: '(COUNT(asn.id) FILTER (WHERE DATE(fa."startDate") <= DATE(@startDate) AND (fa."endDate" IS NULL OR DATE(fa."endDate") >= DATE(@startDate))) + COALESCE(SUM(fa."additionalParticipantCount") FILTER (WHERE DATE(fa."startDate") <= DATE(@startDate) AND (fa."endDate" IS NULL OR DATE(fa."endDate") >= DATE(@startDate))), 0))'
-                },
-                {
-                    name: 'activitiesAtEnd',
-                    expression: 'COUNT(DISTINCT fa.id) FILTER (WHERE DATE(fa."startDate") <= DATE(@endDate) AND (fa."endDate" IS NULL OR DATE(fa."endDate") >= DATE(@endDate)))'
-                },
-                {
-                    name: 'participantsAtEnd',
-                    expression: 'COUNT(DISTINCT asn."participantId") FILTER (WHERE DATE(fa."startDate") <= DATE(@endDate) AND (fa."endDate" IS NULL OR DATE(fa."endDate") >= DATE(@endDate)))'
-                },
-                {
-                    name: 'participationAtEnd',
-                    expression: '(COUNT(asn.id) FILTER (WHERE DATE(fa."startDate") <= DATE(@endDate) AND (fa."endDate" IS NULL OR DATE(fa."endDate") >= DATE(@endDate))) + COALESCE(SUM(fa."additionalParticipantCount") FILTER (WHERE DATE(fa."startDate") <= DATE(@endDate) AND (fa."endDate" IS NULL OR DATE(fa."endDate") >= DATE(@endDate))), 0))'
-                },
+                { name: 'activitiesAtStart', expression: activitiesOn('@startDate') },
+                { name: 'participantsAtStart', expression: participantsOn('@startDate') },
+                { name: 'participationAtStart', expression: participationOn('@startDate') },
+                { name: 'activitiesAtEnd', expression: activitiesOn('@endDate') },
+                { name: 'participantsAtEnd', expression: participantsOn('@endDate') },
+                { name: 'participationAtEnd', expression: participationOn('@endDate') },
                 {
                     name: 'activitiesStarted',
                     expression: 'COUNT(DISTINCT fa.id) FILTER (WHERE DATE(fa."startDate") BETWEEN DATE(@startDate) AND DATE(@endDate))'
@@ -80,18 +89,9 @@ export class QueryBuilder {
         } else {
             // Current date: 5 metrics (active snapshot + lifecycle events)
             return [
-                {
-                    name: 'activeActivities',
-                    expression: 'COUNT(DISTINCT fa.id) FILTER (WHERE DATE(fa."startDate") <= CURRENT_DATE AND (fa."endDate" IS NULL OR DATE(fa."endDate") >= CURRENT_DATE))'
-                },
-                {
-                    name: 'uniqueParticipants',
-                    expression: 'COUNT(DISTINCT asn."participantId") FILTER (WHERE DATE(fa."startDate") <= CURRENT_DATE AND (fa."endDate" IS NULL OR DATE(fa."endDate") >= CURRENT_DATE))'
-                },
-                {
-                    name: 'totalParticipation',
-                    expression: '(COUNT(asn.id) FILTER (WHERE DATE(fa."startDate") <= CURRENT_DATE AND (fa."endDate" IS NULL OR DATE(fa."endDate") >= CURRENT_DATE)) + COALESCE(SUM(fa."additionalParticipantCount") FILTER (WHERE DATE(fa."startDate") <= CURRENT_DATE AND (fa."endDate" IS NULL OR DATE(fa."endDate") >= CURRENT_DATE)), 0))'
-                },
+                { name: 'activeActivities', expression: activitiesOn('CURRENT_DATE') },
+                { name: 'uniqueParticipants', expression: participantsOn('CURRENT_DATE') },
+                { name: 'totalParticipation', expression: participationOn('CURRENT_DATE') },
                 {
                     name: 'activitiesStarted',
                     expression: 'COUNT(DISTINCT fa.id) FILTER (WHERE DATE(fa."startDate") <= CURRENT_DATE)'
@@ -287,15 +287,7 @@ LIMIT ${effectivePageSize} OFFSET ${offset}`;
 
         cte += `
         FROM filtered_activities fa
-        LEFT JOIN assignments asn ON fa.id = asn."activityId"`;
-
-        // Add population filter join if needed
-        if (filters.populationIds && filters.populationIds.length > 0) {
-            const populationIds = filters.populationIds.map((id) => `'${id}'`).join(', ');
-            cte += `
-        LEFT JOIN participant_populations pp ON asn."participantId" = pp."participantId"
-        WHERE pp."populationId" IN (${populationIds})`;
-        }
+        ${this.buildAssignmentsJoin(filters)}`;
 
         // Add GROUP BY clause
         cte += this.buildGroupingSets(groupBy);
@@ -307,6 +299,34 @@ LIMIT ${effectivePageSize} OFFSET ${offset}`;
       )`;
 
         return cte;
+    }
+
+    /**
+     * Join assignments to filtered activities, numbering each activity's rows (rn)
+     * so per-activity values such as additionalParticipantCount are counted once.
+     *
+     * With a population filter, only assignments of participants in those populations
+     * are joined (EXISTS, so multiple memberships cannot duplicate rows), and the join
+     * is INNER so activities without any such participant are excluded.
+     */
+    private buildAssignmentsJoin(filters: AnalyticsFilters): string {
+        const hasPopulationFilter = !!(filters.populationIds && filters.populationIds.length > 0);
+        let populationCondition = '';
+        if (hasPopulationFilter) {
+            const populationIds = filters.populationIds!.map((id) => `'${id}'`).join(', ');
+            populationCondition = `
+            AND EXISTS (
+              SELECT 1 FROM participant_populations pp
+              WHERE pp."participantId" = a."participantId"
+                AND pp."populationId" IN (${populationIds})
+            )`;
+        }
+
+        return `${hasPopulationFilter ? 'INNER' : 'LEFT'} JOIN (
+          SELECT a.*, ROW_NUMBER() OVER (PARTITION BY a."activityId" ORDER BY a.id) AS rn
+          FROM assignments a
+          WHERE a."activityId" IN (SELECT id FROM filtered_activities)${populationCondition}
+        ) asn ON fa.id = asn."activityId"`;
     }
 
     private buildBaseActivityCTE(filters: AnalyticsFilters, groupBy: GroupingDimension[]): string {

@@ -283,13 +283,21 @@ model Assignment {
   participantId String
   roleId        String
   notes         String?
+  // Participation period (slowly changing dimension).
+  // effectiveFrom = null means "since the activity's start date".
+  // effectiveTo   = null means "until the activity's end date" (or ongoing).
+  // The same participant may hold the same role in multiple non-overlapping periods.
+  effectiveFrom DateTime?
+  effectiveTo   DateTime?
   createdAt     DateTime    @default(now())
   activity      Activity    @relation(fields: [activityId], references: [id], onDelete: Cascade)
   participant   Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
   role          Role        @relation(fields: [roleId], references: [id])
 
-  @@unique([activityId, participantId, roleId])
   @@index([activityId])
+  @@index([activityId, participantId, roleId])
+  @@index([effectiveFrom])
+  @@index([effectiveTo])
   @@index([participantId])
   @@index([roleId])
   @@index([participantId, roleId])

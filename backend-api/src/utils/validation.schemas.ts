@@ -234,16 +234,29 @@ export const ActivityVenueAssociationUpdateSchema = z.object({
 );
 
 // Assignment schemas
+// effectiveFrom/effectiveTo define the participation period; null means
+// "since activity start" / "until activity end" respectively.
+const assignmentPeriodRefinement = (data: { effectiveFrom?: string | null; effectiveTo?: string | null }) =>
+  !data.effectiveFrom || !data.effectiveTo || new Date(data.effectiveFrom) <= new Date(data.effectiveTo);
+const assignmentPeriodRefinementMessage = {
+  message: 'effectiveFrom (joined date) must be on or before effectiveTo (left date)',
+  path: ['effectiveTo'],
+};
+
 export const AssignmentCreateSchema = z.object({
   participantId: z.string().uuid('Invalid participant ID format'),
   roleId: z.string().uuid('Invalid role ID format'),
   notes: z.string().max(1000, 'Notes must be at most 1000 characters').optional(),
-});
+  effectiveFrom: z.string().datetime('Invalid effectiveFrom date format').nullable().optional(),
+  effectiveTo: z.string().datetime('Invalid effectiveTo date format').nullable().optional(),
+}).refine(assignmentPeriodRefinement, assignmentPeriodRefinementMessage);
 
 export const AssignmentUpdateSchema = z.object({
   roleId: z.string().uuid('Invalid role ID format').optional(),
   notes: z.union([z.string().max(1000, 'Notes must be at most 1000 characters'), z.null()]).optional(),
-});
+  effectiveFrom: z.string().datetime('Invalid effectiveFrom date format').nullable().optional(),
+  effectiveTo: z.string().datetime('Invalid effectiveTo date format').nullable().optional(),
+}).refine(assignmentPeriodRefinement, assignmentPeriodRefinementMessage);
 
 // Analytics schemas
 export const EngagementQuerySchema = z.object({

@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { assignmentPeriodIncludes, getActivityReferenceDate } from '../utils/assignment-period.utils';
 import { GeographicAuthorizationService, AccessLevel } from './geographic-authorization.service';
 import { ActivityStatus } from '../utils/constants';
 import { ActivityMarkerQueryBuilder } from '../utils/activity-marker-query-builder';
@@ -246,6 +247,7 @@ export class MapDataService {
                 id: true,
                 name: true,
                 startDate: true,
+                endDate: true,
                 additionalParticipantCount: true,
                 activityType: {
                     select: {
@@ -272,7 +274,9 @@ export class MapDataService {
                 },
                 assignments: {
                     select: {
-                        id: true,
+                        participantId: true,
+                        effectiveFrom: true,
+                        effectiveTo: true,
                     },
                 },
             },
@@ -294,8 +298,15 @@ export class MapDataService {
             }
         }
 
-        // Calculate total participant count: individually assigned + additional
-        const individualCount = activity.assignments.length;
+        // Calculate total participant count: individually assigned + additional.
+        // Individuals are those whose participation period includes the activity's
+        // reference date (today, clamped to the activity's start/end dates).
+        const referenceDate = getActivityReferenceDate(activity);
+        const individualCount = new Set(
+            activity.assignments
+                .filter(a => assignmentPeriodIncludes(a, referenceDate))
+                .map(a => a.participantId)
+        ).size;
         const additionalCount = activity.additionalParticipantCount || 0;
         const totalParticipantCount = individualCount + additionalCount;
 

@@ -119,14 +119,15 @@ export class ParticipantMergeService implements MergeService<Participant> {
 
   /**
    * Migrate assignments from source to destination
-   * Removes duplicates with same activityId and roleId
+   * Removes duplicates with same activityId and roleId whose participation periods overlap
+   * (open period bounds are treated conservatively as unbounded)
    */
   private async migrateAssignments(
     tx: Prisma.TransactionClient,
     sourceId: string,
     destinationId: string
   ): Promise<void> {
-    // Migrate assignments that don't create duplicates
+    // Migrate assignments that don't overlap an existing period for the same participant + role
     await tx.$executeRaw`
       UPDATE assignments
       SET "participantId" = ${destinationId}
@@ -136,6 +137,10 @@ export class ParticipantMergeService implements MergeService<Participant> {
           WHERE a2."participantId" = ${destinationId}
             AND a2."activityId" = assignments."activityId"
             AND a2."roleId" = assignments."roleId"
+            AND (a2."effectiveFrom" IS NULL OR assignments."effectiveTo" IS NULL
+                 OR DATE(a2."effectiveFrom") <= DATE(assignments."effectiveTo"))
+            AND (a2."effectiveTo" IS NULL OR assignments."effectiveFrom" IS NULL
+                 OR DATE(a2."effectiveTo") >= DATE(assignments."effectiveFrom"))
         )
     `;
 

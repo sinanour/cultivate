@@ -14,6 +14,9 @@ import { ParticipantRoleService } from '../../services/api/participant-role.serv
 import { AsyncEntitySelect } from '../common/AsyncEntitySelect';
 import { EntitySelectorWithActions } from '../common/EntitySelectorWithActions';
 import { useAuth } from '../../hooks/useAuth';
+import { AssignmentPeriodFields } from './AssignmentPeriodFields';
+import { formatDate } from '../../utils/date.utils';
+import { validateAssignmentPeriod, toApiDate } from '../../utils/assignment-period.utils';
 
 interface AssignmentFormProps {
   activityId: string;
@@ -21,9 +24,10 @@ interface AssignmentFormProps {
   onSuccess: () => void;
   onCancel: () => void;
   editMode?: boolean;
-  initialParticipantId?: string;
-  initialRoleId?: string;
-  initialNotes?: string | null;
+  /** The assignment (participation period) being edited, when editMode is true */
+  initialAssignment?: Assignment | null;
+  activityStartDate?: string | null;
+  activityEndDate?: string | null;
 }
 
 export function AssignmentForm({
@@ -32,15 +36,19 @@ export function AssignmentForm({
   onSuccess,
   onCancel,
   editMode = false,
-  initialParticipantId,
-  initialRoleId,
-  initialNotes,
+  initialAssignment,
+  activityStartDate,
+  activityEndDate,
 }: AssignmentFormProps) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const [participantId, setParticipantId] = useState('');
   const [roleId, setRoleId] = useState('');
   const [notes, setNotes] = useState('');
+  const [effectiveFrom, setEffectiveFrom] = useState('');
+  const [effectiveTo, setEffectiveTo] = useState('');
+  const [effectiveFromError, setEffectiveFromError] = useState('');
+  const [effectiveToError, setEffectiveToError] = useState('');
   
   const [participantError, setParticipantError] = useState('');
   const [roleError, setRoleError] = useState('');
@@ -60,19 +68,25 @@ export function AssignmentForm({
 
   // Initialize form with edit values
   useEffect(() => {
-    if (editMode && initialParticipantId && initialRoleId) {
-      setParticipantId(initialParticipantId);
-      setRoleId(initialRoleId);
-      setNotes(initialNotes || '');
+    if (editMode && initialAssignment) {
+      setParticipantId(initialAssignment.participantId);
+      setRoleId(initialAssignment.roleId);
+      setNotes(initialAssignment.notes || '');
+      setEffectiveFrom(formatDate(initialAssignment.effectiveFrom));
+      setEffectiveTo(formatDate(initialAssignment.effectiveTo));
     } else {
       setParticipantId('');
       setRoleId('');
       setNotes('');
+      setEffectiveFrom('');
+      setEffectiveTo('');
     }
     setError('');
     setParticipantError('');
     setRoleError('');
-  }, [editMode, initialParticipantId, initialRoleId, initialNotes]);
+    setEffectiveFromError('');
+    setEffectiveToError('');
+  }, [editMode, initialAssignment]);
 
   const handleRefreshParticipants = async () => {
     setIsRefreshingParticipants(true);
@@ -101,7 +115,12 @@ export function AssignmentForm({
       participantId: string;
       roleId: string;
       notes?: string;
-    }) => AssignmentService.addParticipant(data.activityId, data.participantId, data.roleId, data.notes),
+      effectiveFrom: string | null;
+      effectiveTo: string | null;
+    }) => AssignmentService.addParticipant(data.activityId, data.participantId, data.roleId, data.notes, {
+      effectiveFrom: data.effectiveFrom,
+      effectiveTo: data.effectiveTo,
+    }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['activity-participants', activityId] });
       onSuccess();
@@ -114,12 +133,16 @@ export function AssignmentForm({
   const updateMutation = useMutation({
     mutationFn: (data: {
       activityId: string;
-      participantId: string;
+      assignmentId: string;
       roleId?: string;
       notes?: string | null;
-    }) => AssignmentService.updateAssignment(data.activityId, data.participantId, {
+      effectiveFrom: string | null;
+      effectiveTo: string | null;
+    }) => AssignmentService.updateAssignmentById(data.activityId, data.assignmentId, {
       roleId: data.roleId,
       notes: data.notes,
+      effectiveFrom: data.effectiveFrom,
+      effectiveTo: data.effectiveTo,
     }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['activity-participants', activityId] });
@@ -148,17 +171,19 @@ export function AssignmentForm({
     return true;
   };
 
-  const checkDuplicate = (pId: string, rId: string): boolean => {
-    // In edit mode, skip the current assignment when checking for duplicates
-    const duplicate = existingAssignments.find(
-      (a) => a.participantId === pId && a.roleId === rId &&
-        !(editMode && a.participantId === initialParticipantId)
+  const checkPeriod = (): boolean => {
+    const periodErrors = validateAssignmentPeriod(
+      { participantId, roleId, effectiveFrom, effectiveTo },
+      existingAssignments,
+      { startDate: activityStartDate, endDate: activityEndDate },
+      editMode ? initialAssignment?.id : null
     );
-    if (duplicate) {
-      setError('This participant is already assigned with this role');
-      return false;
+    setEffectiveFromError(periodErrors.effectiveFrom || '');
+    setEffectiveToError(periodErrors.effectiveTo || '');
+    if (periodErrors.duplicate) {
+      setError(periodErrors.duplicate);
     }
-    return true;
+    return !periodErrors.effectiveFrom && !periodErrors.effectiveTo && !periodErrors.duplicate;
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -172,25 +197,29 @@ export function AssignmentForm({
       return;
     }
 
-    if (!checkDuplicate(participantId, roleId)) {
+    if (!checkPeriod()) {
       return;
     }
 
-    if (editMode) {
-      // Update existing assignment
+    if (editMode && initialAssignment) {
+      // Update this specific assignment (participation period)
       updateMutation.mutate({
         activityId,
-        participantId,
+        assignmentId: initialAssignment.id,
         roleId,
         notes: notes.trim() || null,
+        effectiveFrom: toApiDate(effectiveFrom),
+        effectiveTo: toApiDate(effectiveTo),
       });
     } else {
-    // Create new assignment
+      // Create new assignment
       assignMutation.mutate({
         activityId,
         participantId,
         roleId,
         notes: notes.trim() || undefined,
+        effectiveFrom: toApiDate(effectiveFrom),
+        effectiveTo: toApiDate(effectiveTo),
       });
     }
   };
@@ -277,6 +306,23 @@ export function AssignmentForm({
               />
             </EntitySelectorWithActions>
           </FormField>
+          <AssignmentPeriodFields
+            effectiveFrom={effectiveFrom}
+            effectiveTo={effectiveTo}
+            onEffectiveFromChange={(value) => {
+              setEffectiveFrom(value);
+              setEffectiveFromError('');
+            }}
+            onEffectiveToChange={(value) => {
+              setEffectiveTo(value);
+              setEffectiveToError('');
+            }}
+            activityStartDate={activityStartDate}
+            activityEndDate={activityEndDate}
+            effectiveFromError={effectiveFromError}
+            effectiveToError={effectiveToError}
+            disabled={isSubmitting}
+          />
           <FormField label="Notes" constraintText="Optional">
             <Textarea
               value={notes}

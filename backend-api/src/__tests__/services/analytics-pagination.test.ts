@@ -319,7 +319,8 @@ describe('Analytics Pagination and Zero-Row Filtering', () => {
 
       const groupByIndex = sql.indexOf('GROUP BY');
       const havingIndex = sql.indexOf('HAVING');
-      const orderByIndex = sql.indexOf('ORDER BY');
+      // lastIndexOf: the final query ORDER BY (window functions in CTEs also use ORDER BY)
+      const orderByIndex = sql.lastIndexOf('ORDER BY');
 
       expect(groupByIndex).toBeGreaterThan(-1);
       expect(havingIndex).toBeGreaterThan(groupByIndex);
@@ -333,7 +334,8 @@ describe('Analytics Pagination and Zero-Row Filtering', () => {
         { page: 1, pageSize: 100 }
       );
 
-      const orderByIndex = sql.indexOf('ORDER BY');
+      // lastIndexOf: the final query ORDER BY (window functions in CTEs also use ORDER BY)
+      const orderByIndex = sql.lastIndexOf('ORDER BY');
       const limitIndex = sql.indexOf('LIMIT');
 
       expect(orderByIndex).toBeGreaterThan(-1);
