@@ -14,8 +14,6 @@ import {
     UuidParamSchema,
 } from '../utils/validation.schemas';
 import { AuthenticatedRequest } from '../types/express.types';
-import { generateCSVFilename } from '../utils/csv.utils';
-import { csvUpload } from '../middleware/upload.middleware';
 import { QUERY_PARAMS } from '../utils/query-params.utils';
 import { extractAuthorizationContext } from '../utils/auth.utils';
 
@@ -40,21 +38,6 @@ export class ActivityRoutes {
             parseFilterParameters,
             ValidationMiddleware.validateQuery(ActivityQuerySchema),
             this.getAll.bind(this)
-        );
-
-        this.router.get(
-            '/export',
-            this.authMiddleware.authenticate(),
-            this.authorizationMiddleware.requireAuthenticated(),
-            this.exportCSV.bind(this)
-        );
-
-        this.router.post(
-            '/import',
-            this.authMiddleware.authenticate(),
-            this.authorizationMiddleware.requireEditor(),
-            csvUpload.single('file'),
-            this.importCSV.bind(this)
         );
 
       this.router.get(
@@ -580,104 +563,6 @@ export class ActivityRoutes {
           });
       }
   }
-
-    private async exportCSV(req: AuthenticatedRequest, res: Response) {
-        try {
-            const geographicAreaId = req.query[QUERY_PARAMS.GEOGRAPHIC_AREA_ID] as string | undefined;
-
-            // Extract authorization context
-            const { authorizedAreaIds, hasGeographicRestrictions } = extractAuthorizationContext(req);
-
-            // Validate explicit geographic area access
-            if (geographicAreaId && hasGeographicRestrictions) {
-                const hasAccess = authorizedAreaIds.includes(geographicAreaId);
-                if (!hasAccess) {
-                    return res.status(403).json({
-                        code: 'GEOGRAPHIC_AUTHORIZATION_DENIED',
-                        message: 'You do not have permission to access this geographic area',
-                        details: {},
-                    });
-                }
-            }
-
-            const csv = await this.activityService.exportActivitiesToCSV(
-                geographicAreaId,
-                authorizedAreaIds,
-                hasGeographicRestrictions
-            );
-            const filename = generateCSVFilename('activities');
-
-            res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-            res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-            res.send(csv);
-        } catch (error) {
-            if (error instanceof Error && error.message.includes('GEOGRAPHIC_AUTHORIZATION_DENIED')) {
-                res.status(403).json({
-                    code: 'GEOGRAPHIC_AUTHORIZATION_DENIED',
-                    message: error.message,
-                    details: {},
-                });
-                return;
-            }
-            res.status(500).json({
-                code: 'INTERNAL_ERROR',
-                message: 'An error occurred while exporting activities',
-                details: {},
-            });
-        }
-    }
-
-    private async importCSV(req: AuthenticatedRequest, res: Response) {
-        try {
-            // Validate file exists
-            if (!req.file) {
-                return res.status(400).json({
-                    code: 'VALIDATION_ERROR',
-                    message: 'No file uploaded',
-                    details: {},
-                });
-            }
-
-            // Validate file extension
-            if (!req.file.originalname.endsWith('.csv')) {
-                return res.status(400).json({
-                    code: 'VALIDATION_ERROR',
-                    message: 'File must be a CSV',
-                    details: {},
-                });
-            }
-
-            // Validate file size
-            if (req.file.size > 10 * 1024 * 1024) {
-                return res.status(413).json({
-                    code: 'FILE_TOO_LARGE',
-                    message: 'File exceeds 10MB limit',
-                    details: {},
-                });
-            }
-
-            // Process import
-            const result = await this.activityService.importActivitiesFromCSV(req.file.buffer);
-
-            res.status(200).json({
-                success: true,
-                data: result
-            });
-        } catch (error) {
-            if (error instanceof Error && error.message.includes('Invalid CSV format')) {
-                return res.status(400).json({
-                    code: 'INVALID_CSV',
-                    message: error.message,
-                    details: {},
-                });
-            }
-            res.status(500).json({
-                code: 'INTERNAL_ERROR',
-                message: 'An error occurred while importing activities',
-                details: {},
-            });
-        }
-    }
 
     getRouter(): Router {
         return this.router;

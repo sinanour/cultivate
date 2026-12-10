@@ -40,6 +40,12 @@ import { PIIRedactionService } from './services/pii-redaction.service';
 import { AuthMiddleware } from './middleware/auth.middleware';
 import { AuthorizationMiddleware } from './middleware/authorization.middleware';
 import { ErrorHandlerMiddleware } from './middleware/error-handler.middleware';
+import { BulkEditService } from './services/bulk-edit.service';
+import { ImportService } from './services/import/import.service';
+import { BulkEditRoutes } from './routes/bulk-edit.routes';
+import { ImportRoutes } from './routes/import.routes';
+import { ExportService } from './services/export.service';
+import { ExportRoutes } from './routes/export.routes';
 import { AuditLoggingMiddleware } from './middleware/audit-logging.middleware';
 import { PIIRedactionMiddleware } from './middleware/pii-redaction.middleware';
 import { noCacheMiddleware } from './middleware/no-cache.middleware';
@@ -138,6 +144,9 @@ const analyticsService = new AnalyticsService(prisma, geographicAreaRepository, 
 const mapDataService = new MapDataService(prisma, geographicAuthorizationService);
 const syncService = new SyncService(prisma);
 const geocodingService = new GeocodingService();
+const bulkEditService = new BulkEditService(prisma);
+const importService = new ImportService(prisma);
+const exportService = new ExportService(prisma);
 
 // Initialize middleware
 const authMiddleware = new AuthMiddleware(authService, userRepository);
@@ -201,6 +210,9 @@ const mapDataRoutes = new MapDataRoutes(
 const syncRoutes = new SyncRoutes(syncService, authMiddleware, authorizationMiddleware);
 const geocodingRoutes = new GeocodingRoutes(geocodingService, authMiddleware, authorizationMiddleware);
 const mergeRoutes = new MergeRoutes(authMiddleware, authorizationMiddleware, auditLoggingMiddleware);
+const bulkEditRoutes = new BulkEditRoutes(bulkEditService, prisma, authMiddleware, authorizationMiddleware, auditLogRepository);
+const importRoutes = new ImportRoutes(importService, prisma, authMiddleware, authorizationMiddleware, auditLogRepository);
+const exportRoutes = new ExportRoutes(exportService, prisma, authMiddleware, authorizationMiddleware);
 
 // Middleware
 app.use(
@@ -209,6 +221,9 @@ app.use(
     credentials: true,
   })
 );
+// Imports send the parsed file's rows back as JSON, so they need a larger body limit than the default.
+// Mounted first: the default parser skips bodies that are already parsed.
+app.use('/api/v1/imports', express.json({ limit: '25mb' }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -246,6 +261,10 @@ app.use('/api/v1/activity-categories', smartRateLimiter, activityCategoryRoutes.
 app.use('/api/v1/activity-types', smartRateLimiter, activityTypeRoutes.getRouter());
 app.use('/api/v1/roles', smartRateLimiter, roleRoutes.getRouter());
 app.use('/api/v1', smartRateLimiter, populationRoutes.getRouter());
+// Mounted on /api/v1 itself, so they apply the rate limiter per route: a limiter here would count every request.
+app.use('/api/v1', bulkEditRoutes.getRouter());
+app.use('/api/v1', exportRoutes.getRouter());
+app.use('/api/v1/imports', smartRateLimiter, importRoutes.getRouter());
 app.use('/api/v1/participants', smartRateLimiter, participantRoutes.getRouter());
 app.use('/api/v1/geographic-areas', smartRateLimiter, geographicAreaRoutes.getRouter());
 app.use('/api/v1/venues', smartRateLimiter, venueRoutes.getRouter());

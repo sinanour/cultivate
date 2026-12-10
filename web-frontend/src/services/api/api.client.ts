@@ -168,6 +168,28 @@ export class ApiClient {
         return this.handleResponse<T>(response);
     }
 
+    static async patch<T>(endpoint: string, data: unknown): Promise<T> {
+        const url = this.addCacheBuster(`${API_BASE_URL}${endpoint}`);
+        const response = await fetch(url, {
+            method: 'PATCH',
+            headers: await this.getHeaders(),
+            body: JSON.stringify(data),
+            cache: 'no-store', // Never use cached responses
+        });
+
+        if (response.status === 401) {
+            try {
+                await AuthService.refreshToken();
+                return this.patch<T>(endpoint, data);
+            } catch {
+                window.location.href = '/login';
+                throw new Error('Authentication failed');
+            }
+        }
+
+        return this.handleResponse<T>(response);
+    }
+
     static async delete<T>(endpoint: string): Promise<T> {
         const url = this.addCacheBuster(`${API_BASE_URL}${endpoint}`);
         const response = await fetch(url, {

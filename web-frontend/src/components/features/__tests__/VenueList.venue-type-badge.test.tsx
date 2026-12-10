@@ -20,6 +20,9 @@ vi.mock('../../../hooks/useAuth', () => ({
         user: { id: 'user-1', email: 'test@example.com', role: 'ADMINISTRATOR' },
     }),
 }));
+vi.mock('../../../hooks/useNotification', () => ({
+    useNotification: () => ({ showNotification: vi.fn() }),
+}));
 vi.mock('../../../hooks/useGlobalGeographicFilter', () => ({
     useGlobalGeographicFilter: () => ({
         selectedGeographicAreaId: null,

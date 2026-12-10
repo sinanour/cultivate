@@ -191,24 +191,23 @@ export class ActivityService {
         downloadBlob(blob, filename);
     }
 
-    static async importActivities(file: File): Promise<import('../../types/csv.types').ImportResult> {
-        const formData = new FormData();
-        formData.append('file', file);
+    static async exportParticipation(geographicAreaId?: string | null): Promise<void> {
+        const params = new URLSearchParams();
+        if (geographicAreaId) params.append('geographicAreaId', geographicAreaId);
+        const query = params.toString();
 
-        const response = await fetch(`${ApiClient.getBaseURL()}/activities/import`, {
-            method: 'POST',
-            headers: {
-                ...ApiClient.getAuthHeaders(),
-            },
-            body: formData
+        const response = await fetch(`${ApiClient.getBaseURL()}/activities/participation/export${query ? `?${query}` : ''}`, {
+            method: 'GET',
+            headers: ApiClient.getAuthHeaders(),
         });
 
         if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.message || 'Failed to import activities');
+            throw new Error('Failed to export activity participation');
         }
 
-        const result = await response.json();
-        return result.data;
+        const blob = await response.blob();
+        const { downloadBlob } = await import('../../utils/csv.utils');
+        const filename = `activity-participation-${new Date().toISOString().split('T')[0]}.csv`;
+        downloadBlob(blob, filename);
     }
 }

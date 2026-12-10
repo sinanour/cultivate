@@ -65,6 +65,11 @@ export function AppLayout() {
       );
     }
 
+    // Import writes records, so it is offered to editors and administrators only
+    if (user?.role === 'ADMINISTRATOR' || user?.role === 'EDITOR') {
+      managementItems.push({ type: 'link', text: createMenuItem('Import', 'upload'), href: '/import' });
+    }
+
     const analyticsItems: any[] = [];
 
     // Add map view only for non-PII_RESTRICTED users

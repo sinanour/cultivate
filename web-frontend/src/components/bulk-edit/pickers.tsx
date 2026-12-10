@@ -1,0 +1,93 @@
+import { useQuery } from '@tanstack/react-query';
+import Select, { type SelectProps } from '@cloudscape-design/components/select';
+import Multiselect from '@cloudscape-design/components/multiselect';
+import DatePicker from '@cloudscape-design/components/date-picker';
+import FormField from '@cloudscape-design/components/form-field';
+import SpaceBetween from '@cloudscape-design/components/space-between';
+import { AsyncEntitySelect } from '../common/AsyncEntitySelect';
+import { GeographicAreaSelector } from '../common/GeographicAreaSelector';
+import { useGeographicAreaOptions } from '../../hooks/useGeographicAreaOptions';
+import { VenueService } from '../../services/api/venue.service';
+import { PopulationService } from '../../services/api/population.service';
+import { ActivityTypeService } from '../../services/api/activity-type.service';
+
+/** Inputs for the bulk edit modal. Venue and area pickers honour the global geographic filter. */
+
+export function AreaPicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+    const { options, isLoading } = useGeographicAreaOptions({ ensureIncluded: value || null });
+    return <GeographicAreaSelector value={value || null} onChange={(id) => onChange(id ?? '')} options={options} loading={isLoading} />;
+}
+
+export function VenuePicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+    return (
+        <AsyncEntitySelect
+            value={value}
+            onChange={onChange}
+            entityType="venue"
+            fetchFunction={(params) => VenueService.getVenuesFlexible(params)}
+            fetchByIdFunction={(id) => VenueService.getVenueById(id)}
+            formatOption={(v) => ({ value: v.id, label: v.name, description: v.address || undefined })}
+            placeholder="Search for a venue"
+            ariaLabel="Select venue"
+        />
+    );
+}
+
+export interface MoveValue {
+    venueId: string;
+    since: string;
+}
+
+export function MovePicker({ value, onChange, sinceLabel }: { value: MoveValue; onChange: (v: MoveValue) => void; sinceLabel: string }) {
+    return (
+        <SpaceBetween size="s">
+            <VenuePicker value={value.venueId} onChange={(venueId) => onChange({ ...value, venueId })} />
+            <FormField label={sinceLabel} description="Leave empty for today. Earlier venues stay in the history.">
+                <DatePicker expandToViewport value={value.since} onChange={({ detail }) => onChange({ ...value, since: detail.value })} placeholder="YYYY/MM/DD" />
+            </FormField>
+        </SpaceBetween>
+    );
+}
+
+export function PopulationPicker({ value, onChange }: { value: string[]; onChange: (ids: string[]) => void }) {
+    const { data = [], isLoading } = useQuery({ queryKey: ['populations'], queryFn: () => PopulationService.getPopulations() });
+    const options = data.map((p) => ({ value: p.id, label: p.name }));
+    return (
+        <Multiselect
+            selectedOptions={options.filter((o) => value.includes(o.value))}
+            options={options}
+            statusType={isLoading ? 'loading' : 'finished'}
+            onChange={({ detail }) => onChange(detail.selectedOptions.map((o) => o.value!))}
+            placeholder="Choose populations"
+            filteringType="auto"
+        />
+    );
+}
+
+export function ActivityTypePicker({ value, onChange, autoFocus }: { value: string; onChange: (id: string) => void; autoFocus?: boolean }) {
+    const { data = [], isLoading } = useQuery({ queryKey: ['activityTypes'], queryFn: () => ActivityTypeService.getActivityTypes() });
+    const options = data.map((t) => ({ value: t.id, label: t.name, description: t.activityCategory?.name }));
+    return (
+        <Select
+            selectedOption={options.find((o) => o.value === value) ?? null}
+            options={options}
+            statusType={isLoading ? 'loading' : 'finished'}
+            onChange={({ detail }) => onChange(detail.selectedOption.value ?? '')}
+            filteringType="auto"
+            expandToViewport
+            autoFocus={autoFocus}
+            placeholder="Choose an activity type"
+        />
+    );
+}
+
+export function OptionPicker({ value, onChange, options, placeholder }: { value: string; onChange: (v: string) => void; options: SelectProps.Option[]; placeholder: string }) {
+    return (
+        <Select
+            selectedOption={options.find((o) => o.value === value) ?? null}
+            options={options}
+            onChange={({ detail }) => onChange(detail.selectedOption.value ?? '')}
+            placeholder={placeholder}
+        />
+    );
+}

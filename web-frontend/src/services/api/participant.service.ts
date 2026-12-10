@@ -130,25 +130,4 @@ export class ParticipantService {
         const filename = `participants-${new Date().toISOString().split('T')[0]}.csv`;
         downloadBlob(blob, filename);
     }
-
-    static async importParticipants(file: File): Promise<import('../../types/csv.types').ImportResult> {
-        const formData = new FormData();
-        formData.append('file', file);
-
-        const response = await fetch(`${ApiClient.getBaseURL()}/participants/import`, {
-            method: 'POST',
-            headers: {
-                ...ApiClient.getAuthHeaders(),
-            },
-            body: formData
-        });
-
-        if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.message || 'Failed to import participants');
-        }
-
-        const result = await response.json();
-        return result.data;
-    }
 }

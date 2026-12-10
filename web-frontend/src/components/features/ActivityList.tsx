@@ -1,7 +1,6 @@
 import React, {
   useState,
   useMemo,
-  useRef,
   useEffect,
   useCallback,
 } from "react";
@@ -31,7 +30,6 @@ import { PopulationService } from "../../services/api/population.service";
 import { usePermissions } from "../../hooks/usePermissions";
 import { useGlobalGeographicFilter } from "../../hooks/useGlobalGeographicFilter";
 import { formatDate } from "../../utils/date.utils";
-import { ImportResultsModal } from "../common/ImportResultsModal";
 import {
   FilterGroupingPanel,
   type FilterGroupingState,
@@ -39,13 +37,18 @@ import {
 } from "../common/FilterGroupingPanel";
 import { ResponsiveButton } from "../common/ResponsiveButton";
 import { PullToRefreshWrapper } from "../common/PullToRefreshWrapper";
-import { validateCSVFile } from "../../utils/csv.utils";
-import type { ImportResult } from "../../types/csv.types";
 import {
   invalidatePageCaches,
   getListPageQueryKeys,
 } from "../../utils/cache-invalidation.utils";
 import { ConfirmationDialog } from "../common/ConfirmationDialog";
+import { pluralize, useBulkEdit } from "../bulk-edit/useBulkEdit";
+import { CellLink } from "../bulk-edit/CellLink";
+import { BulkActions } from "../bulk-edit/BulkActions";
+import { BulkEditModal } from "../bulk-edit/BulkEditModal";
+import { activityBulkFields, ACTIVITY_STATUS_OPTIONS } from "../bulk-edit/bulkEditFields";
+import { customEdit, dateEdit, selectEdit, textEdit, textValue, toDay } from "../bulk-edit/inlineEditors";
+import { ActivityTypePicker } from "../bulk-edit/pickers";
 
 const ITEMS_PER_PAGE = 100;
 
@@ -69,11 +72,8 @@ export function ActivityList() {
   const [confirmDelete, setConfirmDelete] = useState<Activity | null>(null);
   const [currentPageIndex, setCurrentPageIndex] = useState(1);
   const [isExporting, setIsExporting] = useState(false);
-  const [isImporting, setIsImporting] = useState(false);
-  const [importResult, setImportResult] = useState<ImportResult | null>(null);
-  const [showImportResults, setShowImportResults] = useState(false);
+  const [bulkEditOpen, setBulkEditOpen] = useState(false);
   const [csvError, setCsvError] = useState("");
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Separate state variables (like EngagementDashboard) - NOT a single filterState object
   const [dateRange, setDateRange] =
@@ -524,6 +524,19 @@ export function ActivityList() {
   const totalCount = activitiesData?.pagination.total || 0;
   const totalPages = activitiesData?.pagination.totalPages || 0;
 
+  const bulk = useBulkEdit<Activity, "activities">({
+    entity: "activities",
+    queryKey: "activities",
+    resetOn: [currentPageIndex, filterParams],
+  });
+  const submitEdit = bulk.submitEdit({
+    name: (value) => ({ name: textValue(value) }),
+    status: (value) => (value ? { status: value as Activity["status"] } : undefined),
+    type: (value) => (value ? { activityTypeId: String(value) } : undefined),
+    startDate: (value) => (value ? { startDate: String(value) } : undefined),
+    endDate: (value) => ({ endDate: value ? String(value) : null }),
+  });
+
   const deleteMutation = useMutation({
     mutationFn: (id: string) => ActivityService.deleteActivity(id),
     onSuccess: () => {
@@ -570,39 +583,15 @@ export function ActivityList() {
     }
   };
 
-  const handleFileSelect = async (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    const validation = validateCSVFile(file);
-    if (!validation.valid) {
-      setCsvError(validation.error || "Invalid file");
-      return;
-    }
-
-    setIsImporting(true);
+  const handleExportParticipation = async () => {
+    setIsExporting(true);
     setCsvError("");
-
     try {
-      const result = await ActivityService.importActivities(file);
-      setImportResult(result);
-      setShowImportResults(true);
-
-      if (result.successCount > 0) {
-        queryClient.invalidateQueries({ queryKey: ["activities"] });
-        setCurrentPageIndex(1); // Reset to page 1 after import
-      }
+      await ActivityService.exportParticipation(selectedGeographicAreaId);
     } catch (error) {
-      setCsvError(
-        error instanceof Error ? error.message : "Failed to import activities",
-      );
+      setCsvError(error instanceof Error ? error.message : "Failed to export activity participation");
     } finally {
-      setIsImporting(false);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
+      setIsExporting(false);
     }
   };
 
@@ -671,28 +660,57 @@ export function ActivityList() {
         <Table
           wrapLines={false}
           key="activity-table"
+          selectionType={canEdit() ? "multi" : undefined}
+          selectedItems={bulk.selectedItems}
+          onSelectionChange={({ detail }) => bulk.setSelectedItems(detail.selectedItems)}
+          submitEdit={canEdit() ? submitEdit : undefined}
+          ariaLabels={{
+            selectionGroupLabel: "Activity selection",
+            allItemsSelectionLabel: () => "Select all activities on this page",
+            itemSelectionLabel: (_data, item) => `Select ${item.name}`,
+          }}
           columnDefinitions={[
             {
               id: "name",
               header: "Name",
               cell: (item) => (
-                <Link href={`/activities/${item.id}`}>{item.name}</Link>
+                <CellLink><Link href={`/activities/${item.id}`}>{item.name}</Link></CellLink>
               ),
               sortingField: "name",
+              editConfig: canEdit()
+                ? textEdit<Activity>("Name", (a) => a.name, { required: true, maxLength: 200 })
+                : undefined,
             },
             {
               id: "type",
               header: "Type",
               cell: (item) => item.activityType?.name || "-",
+              editConfig: canEdit()
+                ? customEdit<Activity>("Type", (a) => a.activityTypeId, (value, setValue) => (
+                    <ActivityTypePicker value={value} onChange={setValue} autoFocus />
+                  ), { required: true })
+                : undefined,
             },
             {
-              id: "dates",
-              header: "Dates",
-              cell: (item) => {
-                const start = formatDate(item.startDate);
-                const end = item.endDate ? formatDate(item.endDate) : "Ongoing";
-                return `${start} - ${end}`;
-              },
+              id: "startDate",
+              header: "Start date",
+              cell: (item) => formatDate(item.startDate),
+              editConfig: canEdit()
+                ? dateEdit<Activity>("Start date", (a) => a.startDate, {
+                    required: true,
+                    validate: (v, a) => (a.endDate && v > toDay(a.endDate) ? "Must be on or before the end date" : undefined),
+                  })
+                : undefined,
+            },
+            {
+              id: "endDate",
+              header: "End date",
+              cell: (item) => (item.endDate ? formatDate(item.endDate) : "Ongoing"),
+              editConfig: canEdit()
+                ? dateEdit<Activity>("End date", (a) => a.endDate, {
+                    validate: (v, a) => (v < toDay(a.startDate) ? "Must be on or after the start date" : undefined),
+                  })
+                : undefined,
             },
             {
               id: "status",
@@ -729,6 +747,9 @@ export function ActivityList() {
                   </SpaceBetween>
                 );
               },
+              editConfig: canEdit()
+                ? selectEdit<Activity>("Status", ACTIVITY_STATUS_OPTIONS, (a) => a.status)
+                : undefined,
             },
             {
               id: "actions",
@@ -795,33 +816,37 @@ export function ActivityList() {
                 <SpaceBetween direction="horizontal" size="xs">
                   {canEdit() && (
                     <React.Fragment key="edit-actions">
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept=".csv"
-                        style={{ display: "none" }}
-                        onChange={handleFileSelect}
+                      <BulkActions
+                        count={bulk.selectedItems.length}
+                        noun={["activity", "activities"]}
+                        onEdit={() => handleEdit(bulk.selectedItems[0])}
+                        onSetValues={() => setBulkEditOpen(true)}
+                        onDelete={() => bulk.remove(bulk.selectedItems)}
+                        deleteWarning="Their venue history and participation records are removed with them."
                       />
                       <ResponsiveButton
-                        key="import-csv-btn"
+                        key="import-btn"
                         iconName="upload"
-                        onClick={() => fileInputRef.current?.click()}
-                        loading={isImporting}
-                        disabled={isImporting}
-                        mobileAriaLabel="Import activities from CSV"
+                        onClick={() => navigate("/import?type=activities")}
+                        mobileAriaLabel="Import activities"
                       >
-                        Import CSV
+                        Import
                       </ResponsiveButton>
-                      <ResponsiveButton
+                      <ButtonDropdown
                         key="export-csv-btn"
-                        iconName="download"
-                        onClick={handleExport}
                         loading={isExporting}
                         disabled={isExporting}
-                        mobileAriaLabel="Export activities to CSV"
-                      >
-                        Export CSV
-                      </ResponsiveButton>
+                        expandToViewport
+                        mainAction={{
+                          text: "Export CSV",
+                          iconName: "download",
+                          onClick: handleExport,
+                          ariaLabel: "Export activities to CSV",
+                        }}
+                        items={[{ id: "participation", text: "Export participation CSV", iconName: "download" }]}
+                        onItemClick={handleExportParticipation}
+                        ariaLabel="More export options"
+                      />
                     </React.Fragment>
                   )}
                   {canCreate() && (
@@ -859,11 +884,16 @@ export function ActivityList() {
             />
           }
         />
-        <ImportResultsModal
-          key="import-results-modal"
-          visible={showImportResults}
-          result={importResult}
-          onDismiss={() => setShowImportResults(false)}
+        <BulkEditModal
+          key="bulk-edit-modal"
+          visible={bulkEditOpen}
+          subject={pluralize(bulk.selectedItems.length, "activity", "activities")}
+          fields={activityBulkFields()}
+          onDismiss={() => setBulkEditOpen(false)}
+          onApply={async (changes) => {
+            await bulk.update(bulk.selectedItems, changes);
+            setBulkEditOpen(false);
+          }}
         />
         <ConfirmationDialog
           key="delete-confirmation-dialog"

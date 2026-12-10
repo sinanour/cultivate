@@ -120,25 +120,4 @@ export class VenueService {
         const filename = `venues-${new Date().toISOString().split('T')[0]}.csv`;
         downloadBlob(blob, filename);
     }
-
-    static async importVenues(file: File): Promise<import('../../types/csv.types').ImportResult> {
-        const formData = new FormData();
-        formData.append('file', file);
-
-        const response = await fetch(`${ApiClient.getBaseURL()}/venues/import`, {
-            method: 'POST',
-            headers: {
-                ...ApiClient.getAuthHeaders(),
-            },
-            body: formData
-        });
-
-        if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.message || 'Failed to import venues');
-        }
-
-        const result = await response.json();
-        return result.data;
-    }
 }

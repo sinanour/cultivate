@@ -5,6 +5,7 @@ import { ParticipantRepository } from '../repositories/participant.repository';
 import { RoleRepository } from '../repositories/role.repository';
 import { transformParticipantResponse } from '../utils/participant.utils';
 import { ValidationError } from '../types/errors.types';
+import { participationPeriodError, participationPeriodsOverlap } from '../utils/assignment-period.utils';
 
 export interface CreateAssignmentInput {
     participantId: string;
@@ -23,8 +24,6 @@ export interface UpdateAssignmentInput {
     effectiveTo?: string | Date | null;
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-const dayOf = (d: Date) => Math.floor(d.getTime() / DAY_MS);
 const toDate = (value: string | Date | null | undefined): Date | null | undefined =>
     value === undefined ? undefined : value === null ? null : new Date(value);
 
@@ -202,21 +201,8 @@ export class AssignmentService {
         effectiveFrom: Date | null,
         effectiveTo: Date | null
     ): void {
-        if (effectiveFrom && effectiveTo && dayOf(effectiveFrom) > dayOf(effectiveTo)) {
-            throw new ValidationError('The joined date must be on or before the left date');
-        }
-        if (effectiveFrom && dayOf(effectiveFrom) < dayOf(activity.startDate)) {
-            throw new ValidationError('The joined date cannot be before the activity start date');
-        }
-        if (effectiveFrom && activity.endDate && dayOf(effectiveFrom) > dayOf(activity.endDate)) {
-            throw new ValidationError('The joined date cannot be after the activity end date');
-        }
-        if (effectiveTo && dayOf(effectiveTo) < dayOf(activity.startDate)) {
-            throw new ValidationError('The left date cannot be before the activity start date');
-        }
-        if (effectiveTo && activity.endDate && dayOf(effectiveTo) > dayOf(activity.endDate)) {
-            throw new ValidationError('The left date cannot be after the activity end date');
-        }
+        const error = participationPeriodError(activity, effectiveFrom, effectiveTo);
+        if (error) throw new ValidationError(error);
     }
 
     /**
@@ -234,18 +220,10 @@ export class AssignmentService {
     ): Promise<void> {
         const periods = await this.assignmentRepository.findPeriods(activityId, participantId, roleId);
 
-        // Resolve open bounds against the activity lifetime (open end = +infinity)
-        const resolve = (from: Date | null, to: Date | null): [number, number] => [
-            dayOf(from ?? activity.startDate),
-            to ? dayOf(to) : activity.endDate ? dayOf(activity.endDate) : Number.POSITIVE_INFINITY,
-        ];
-        const [newStart, newEnd] = resolve(effectiveFrom, effectiveTo);
-
-        const overlapping = periods.some(p => {
-            if (p.id === excludeAssignmentId) return false;
-            const [start, end] = resolve(p.effectiveFrom, p.effectiveTo);
-            return start <= newEnd && newStart <= end;
-        });
+        const overlapping = periods.some(p =>
+            p.id !== excludeAssignmentId &&
+            participationPeriodsOverlap(activity, p, { effectiveFrom, effectiveTo })
+        );
 
         if (overlapping) {
             throw new Error(

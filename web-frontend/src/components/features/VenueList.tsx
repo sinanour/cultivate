@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import Table from '@cloudscape-design/components/table';
@@ -16,16 +16,20 @@ import { VenueService } from '../../services/api/venue.service';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useAuth } from '../../hooks/useAuth';
 import { useGlobalGeographicFilter } from '../../hooks/useGlobalGeographicFilter';
-import { ImportResultsModal } from '../common/ImportResultsModal';
 import { FilterGroupingPanel, type FilterGroupingState, type FilterProperty } from '../common/FilterGroupingPanel';
 import { ResponsiveButton } from '../common/ResponsiveButton';
 import { VenueDisplay } from '../common/VenueDisplay';
 import { PullToRefreshWrapper } from '../common/PullToRefreshWrapper';
-import { validateCSVFile } from '../../utils/csv.utils';
-import type { ImportResult } from '../../types/csv.types';
 import { invalidatePageCaches, getListPageQueryKeys } from '../../utils/cache-invalidation.utils';
 import { ConfirmationDialog } from '../common/ConfirmationDialog';
 import { ButtonDropdown } from '@cloudscape-design/components';
+import { pluralize, useBulkEdit } from '../bulk-edit/useBulkEdit';
+import { CellLink } from '../bulk-edit/CellLink';
+import { BulkActions } from '../bulk-edit/BulkActions';
+import { BulkEditModal } from '../bulk-edit/BulkEditModal';
+import { venueBulkFields, VENUE_TYPE_OPTIONS } from '../bulk-edit/bulkEditFields';
+import { customEdit, optionalText, selectEdit, textEdit, textValue } from '../bulk-edit/inlineEditors';
+import { AreaPicker } from '../bulk-edit/pickers';
 
 const ITEMS_PER_PAGE = 100;
 
@@ -39,11 +43,8 @@ export function VenueList() {
   const [confirmDelete, setConfirmDelete] = useState<Venue | null>(null);
   const [currentPageIndex, setCurrentPageIndex] = useState(1);
   const [isExporting, setIsExporting] = useState(false);
-  const [isImporting, setIsImporting] = useState(false);
-  const [importResult, setImportResult] = useState<ImportResult | null>(null);
-  const [showImportResults, setShowImportResults] = useState(false);
   const [csvError, setCsvError] = useState('');
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [bulkEditOpen, setBulkEditOpen] = useState(false);
 
   // Batched loading state removed - using React Query pagination instead
 
@@ -216,6 +217,18 @@ export function VenueList() {
   const totalCount = venuesData?.pagination.total || 0;
   const totalPages = venuesData?.pagination.totalPages || 0;
 
+  const bulk = useBulkEdit<Venue, 'venues'>({
+    entity: 'venues',
+    queryKey: 'venues',
+    resetOn: [currentPageIndex, filterParams],
+  });
+  const submitEdit = bulk.submitEdit({
+    name: (value) => ({ name: textValue(value) }),
+    address: (value) => ({ address: textValue(value) }),
+    geographicArea: (value) => (value ? { geographicAreaId: String(value) } : undefined),
+    venueType: (value) => ({ venueType: optionalText(value) as Venue['venueType'] | null }),
+  });
+
   const deleteMutation = useMutation({
     mutationFn: (id: string) => VenueService.deleteVenue(id),
     onSuccess: () => {
@@ -257,38 +270,6 @@ export function VenueList() {
       setCsvError(error instanceof Error ? error.message : 'Failed to export venues');
     } finally {
       setIsExporting(false);
-    }
-  };
-
-  const handleFileSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    const validation = validateCSVFile(file);
-    if (!validation.valid) {
-      setCsvError(validation.error || 'Invalid file');
-      return;
-    }
-
-    setIsImporting(true);
-    setCsvError('');
-
-    try {
-      const result = await VenueService.importVenues(file);
-      setImportResult(result);
-      setShowImportResults(true);
-
-      if (result.successCount > 0) {
-        queryClient.invalidateQueries({ queryKey: ['venues'] });
-        setCurrentPageIndex(1); // Reset to page 1 after import
-      }
-    } catch (error) {
-      setCsvError(error instanceof Error ? error.message : 'Failed to import venues');
-    } finally {
-      setIsImporting(false);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
     }
   };
 
@@ -345,6 +326,16 @@ export function VenueList() {
       
       <Table
         wrapLines={false}
+        trackBy="id"
+        selectionType={canEdit() ? 'multi' : undefined}
+        selectedItems={bulk.selectedItems}
+        onSelectionChange={({ detail }) => bulk.setSelectedItems(detail.selectedItems)}
+        submitEdit={canEdit() ? submitEdit : undefined}
+        ariaLabels={{
+          selectionGroupLabel: 'Venue selection',
+          allItemsSelectionLabel: () => 'Select all venues on this page',
+          itemSelectionLabel: (_data, item) => `Select ${item.name}`,
+        }}
         filter={
           <FilterGroupingPanel
             filterProperties={filterProperties}
@@ -361,30 +352,37 @@ export function VenueList() {
             id: 'name',
             header: 'Name',
             cell: (item) => (
-              <Link href={`/venues/${item.id}`}>
+              <CellLink><Link href={`/venues/${item.id}`}>
                 <VenueDisplay
                   venue={item}
                   currentUserRole={user?.role || 'READ_ONLY'}
                 />
-              </Link>
+              </Link></CellLink>
             ),
             sortingField: 'name',
+            editConfig: canEdit() ? textEdit<Venue>('Name', (v) => v.name, { required: true, maxLength: 200 }) : undefined,
           },
           {
             id: 'address',
             header: 'Address',
             cell: (item) => item.address,
             sortingField: 'address',
+            editConfig: canEdit() ? textEdit<Venue>('Address', (v) => v.address, { required: true, maxLength: 500 }) : undefined,
           },
           {
             id: 'geographicArea',
             header: 'Geographic Area',
             cell: (item) => 
               item.geographicArea ? (
-                <Link href={`/geographic-areas/${item.geographicArea.id}`}>
+                <CellLink><Link href={`/geographic-areas/${item.geographicArea.id}`}>
                   {item.geographicArea.name}
-                </Link>
+                </Link></CellLink>
               ) : '-',
+            editConfig: canEdit()
+              ? customEdit<Venue>('Geographic area', (v) => v.geographicAreaId, (value, setValue) => (
+                  <AreaPicker value={value} onChange={setValue} />
+                ), { required: true })
+              : undefined,
           },
           {
             id: 'venueType',
@@ -401,6 +399,9 @@ export function VenueList() {
                 </Badge>
               );
             },
+            editConfig: canEdit()
+              ? selectEdit<Venue>('Venue type', [...VENUE_TYPE_OPTIONS, { value: '', label: 'Not set' }], (v) => v.venueType)
+              : undefined,
           },
           {
             id: 'actions',
@@ -469,21 +470,20 @@ export function VenueList() {
               <SpaceBetween direction="horizontal" size="xs">
                 {canEdit() && (
                   <React.Fragment key="edit-actions">
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept=".csv"
-                      style={{ display: 'none' }}
-                      onChange={handleFileSelect}
+                    <BulkActions
+                      count={bulk.selectedItems.length}
+                      noun={['venue', 'venues']}
+                      onEdit={() => handleEdit(bulk.selectedItems[0])}
+                      onSetValues={() => setBulkEditOpen(true)}
+                      onDelete={() => bulk.remove(bulk.selectedItems)}
+                      deleteWarning="Venues that are still someone's home or an activity's venue cannot be removed, and then nothing is removed."
                     />
                     <ResponsiveButton
                       iconName="upload"
-                      onClick={() => fileInputRef.current?.click()}
-                      loading={isImporting}
-                      disabled={isImporting}
-                      mobileAriaLabel="Import venues from CSV"
+                      onClick={() => navigate('/import?type=venues')}
+                      mobileAriaLabel="Import venues"
                     >
-                      Import CSV
+                      Import
                     </ResponsiveButton>
                     <ResponsiveButton
                       iconName="download"
@@ -527,10 +527,15 @@ export function VenueList() {
           />
         }
       />
-      <ImportResultsModal
-        visible={showImportResults}
-        result={importResult}
-        onDismiss={() => setShowImportResults(false)}
+      <BulkEditModal
+        visible={bulkEditOpen}
+        subject={pluralize(bulk.selectedItems.length, 'venue', 'venues')}
+        fields={venueBulkFields()}
+        onDismiss={() => setBulkEditOpen(false)}
+        onApply={async (changes) => {
+          await bulk.update(bulk.selectedItems, changes);
+          setBulkEditOpen(false);
+        }}
       />
         <ConfirmationDialog
           visible={confirmDelete !== null}

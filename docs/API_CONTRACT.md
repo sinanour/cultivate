@@ -685,6 +685,103 @@ Clients should refresh the access token before it expires using the refresh toke
 
 **Response** (200 OK): Array of participants with this venue as home wrapped in `{ success: true, data: [...] }`
 
+## Bulk Edit, Import and Export
+
+These endpoints never act outside the caller's **geographic scope**: the areas the user has full access to,
+narrowed by the global geographic filter when one is given (`geographicAreaId`). Read-only ancestor areas are
+outside the scope. A participant's or activity's area is that of its current venue; when a scope is in force,
+records with no current venue are outside it. See `.kiro/specs/bulk-edit-and-import/design.md`.
+
+### Bulk Update
+
+**PATCH** `/api/v1/{venues|participants|activities}/bulk` (EDITOR, ADMINISTRATOR)
+
+```json
+{
+  "ids": ["uuid", "uuid"],
+  "changes": { "venueType": "PUBLIC_BUILDING" },
+  "versions": { "uuid": 3, "uuid": 7 },
+  "geographicAreaId": "uuid | null"
+}
+```
+
+Applies the same `changes` to every record (1–500 IDs), in one transaction.
+
+| Entity | `changes` fields |
+|---|---|
+| venues | `name`, `address`, `geographicAreaId`, `venueType` (nullable), `latitude`, `longitude` (nullable) |
+| participants | `name`, `nickname`, `email` (one participant only), `phone`, `notes`, `dateOfBirth`, `dateOfRegistration` (nullable dates as `YYYY-MM-DD` or ISO date-time), `homeVenueId` + optional `homeVenueSince`, `addPopulationIds`, `removePopulationIds` |
+| activities | `name`, `activityTypeId`, `status`, `startDate`, `endDate` (nullable), `notes`, `additionalParticipantCount`, `venueId` + optional `venueSince` |
+
+Moving participants or activities (`homeVenueId`, `venueId`) appends a history record dated `…Since` (default: now)
+for each record not already at that venue.
+
+**Response 200:** `{ "success": true, "data": { "updated": 2, "items": [ /* the updated records */ ] } }`
+
+**Errors** (nothing is changed): `400 VALIDATION_ERROR`; `404 NOT_FOUND` with `details.ids` for records that do
+not exist *or* are outside the scope; `403 GEOGRAPHIC_AUTHORIZATION_DENIED` when a change would move a record
+outside the scope; `409 VERSION_CONFLICT` with `details.ids` when `versions` do not match.
+
+### Bulk Delete
+
+**POST** `/api/v1/{venues|participants|activities}/bulk-delete` (EDITOR, ADMINISTRATOR)
+
+```json
+{ "ids": ["uuid"], "geographicAreaId": "uuid | null" }
+```
+
+**Response 200:** `{ "success": true, "data": { "deleted": 1 } }`. Same errors as bulk update, plus
+`422 REFERENCED_ENTITY` for venues that are still a home or activity venue. Deleting participants or activities
+also deletes their history and participation records.
+
+### Import
+
+Replaces the former `POST /{venues|participants|activities}/import` endpoints. Rows are matched to existing
+records by ID or natural key (never guessed when ambiguous) and may create and link venues, participants,
+activities and participation periods in one row. EDITOR, ADMINISTRATOR.
+
+- **GET** `/api/v1/imports/fields` — field catalog: `rowTypes`, `slots`, `fields`, `maxRows`.
+- **POST** `/api/v1/imports/parse` — multipart `file` (CSV/TSV, ≤ 10 MB, ≤ 5,000 rows) →
+  `{ fileName, headers, rows, suggestedMappings: { [rowType]: { [columnIndex]: fieldKey } }, dateOrder: "MDY" | "DMY" | null }`.
+- **POST** `/api/v1/imports/preview` — dry run (nothing is saved) → import report.
+- **POST** `/api/v1/imports/commit` — import in one transaction → import report with `committed: true`, or
+  `committed: false` (nothing saved) when any included row has an error.
+
+Preview and commit body:
+
+```json
+{
+  "rowType": "venues | participants | activities | participation",
+  "headers": ["Activity", "Participant", "Role"],
+  "rows": [["Study Circle", "Ana", "Tutor"]],
+  "mapping": { "0": "activity.name", "1": "participant.name", "2": "participation.role" },
+  "options": { "updateExisting": true, "createMissing": true, "dateOrder": "MDY" },
+  "skipRows": [7, 12],
+  "geographicAreaId": "uuid | null"
+}
+```
+
+Import report:
+
+```json
+{
+  "dryRun": true,
+  "committed": false,
+  "summary": { "rows": 3, "imported": 2, "unchanged": 0, "errors": 1, "skipped": 0 },
+  "counts": { "participants": { "created": 1, "updated": 0 }, "participation": { "created": 2, "updated": 0 } },
+  "rows": [{ "row": 2, "status": "imported", "actions": ["Created participant “Ana”"], "errors": [] }]
+}
+```
+
+`row` is the line in the file (the header is line 1); `skipRows` uses the same numbers.
+
+### Export
+
+**GET** `/api/v1/venues/export`, `/api/v1/participants/export`, `/api/v1/activities/export`,
+`/api/v1/activities/participation/export` — CSV (UTF-8 with byte-order mark) of the records in scope, with the
+optional `geographicAreaId` query parameter. Every header is recognised by the importer, so an export can be edited
+and imported again. Participant exports include the home venue and populations; activity exports include the venue.
+
 ## Geographic Areas
 
 ### List Geographic Areas

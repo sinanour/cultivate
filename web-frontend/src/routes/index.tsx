@@ -30,6 +30,7 @@ const ProfilePage = lazy(() => import('../pages/ProfilePage'));
 const AboutPage = lazy(() => import('../pages/AboutPage'));
 const ServiceWorkerDebugPage = lazy(() => import('../pages/ServiceWorkerDebugPage'));
 const ReconciliationPage = lazy(() => import('../pages/merge/ReconciliationPage'));
+const ImportPage = lazy(() => import('../pages/ImportPage'));
 
 export const router = createBrowserRouter([
   {
@@ -151,6 +152,14 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute allowedRoles={['ADMINISTRATOR', 'EDITOR', 'READ_ONLY']}>
             <VenueDetailPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'import',
+        element: (
+          <ProtectedRoute allowedRoles={['ADMINISTRATOR', 'EDITOR']}>
+            <ImportPage />
           </ProtectedRoute>
         ),
       },

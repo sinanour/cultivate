@@ -108,3 +108,54 @@ export function sqlAssignmentOverlaps(
     }
     return conditions.length > 0 ? conditions.join(' AND ') : 'TRUE';
 }
+
+/**
+ * Why a participation period is invalid for an activity, or null when it is valid: joined must not be after
+ * left, and both must lie within the activity's lifetime. Day-granular, consistent with analytics.
+ */
+export function participationPeriodError(
+    activity: { startDate: Date; endDate?: Date | null },
+    effectiveFrom: Date | null,
+    effectiveTo: Date | null
+): string | null {
+    if (effectiveFrom && effectiveTo && dayOf(effectiveFrom) > dayOf(effectiveTo)) {
+        return 'The joined date must be on or before the left date';
+    }
+    if (effectiveFrom && dayOf(effectiveFrom) < dayOf(activity.startDate)) {
+        return 'The joined date cannot be before the activity start date';
+    }
+    if (effectiveFrom && activity.endDate && dayOf(effectiveFrom) > dayOf(activity.endDate)) {
+        return 'The joined date cannot be after the activity end date';
+    }
+    if (effectiveTo && dayOf(effectiveTo) < dayOf(activity.startDate)) {
+        return 'The left date cannot be before the activity start date';
+    }
+    if (effectiveTo && activity.endDate && dayOf(effectiveTo) > dayOf(activity.endDate)) {
+        return 'The left date cannot be after the activity end date';
+    }
+    return null;
+}
+
+/**
+ * True when two participation periods of the same participant, role and activity overlap. Open bounds are
+ * resolved against the activity's lifetime (an open end with no activity end date is unbounded).
+ */
+export function participationPeriodsOverlap(
+    activity: { startDate: Date; endDate?: Date | null },
+    a: AssignmentPeriod,
+    b: AssignmentPeriod
+): boolean {
+    const resolve = (p: AssignmentPeriod): [number, number] => [
+        dayOf(p.effectiveFrom ?? activity.startDate),
+        p.effectiveTo ? dayOf(p.effectiveTo) : activity.endDate ? dayOf(activity.endDate) : Number.POSITIVE_INFINITY,
+    ];
+    const [aStart, aEnd] = resolve(a);
+    const [bStart, bEnd] = resolve(b);
+    return aStart <= bEnd && bStart <= aEnd;
+}
+
+/** True when two optional dates fall on the same UTC day (two nulls are equal). */
+export function sameDay(a: Date | null | undefined, b: Date | null | undefined): boolean {
+    if (!a || !b) return !a && !b;
+    return dayOf(a) === dayOf(b);
+}

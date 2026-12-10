@@ -1,0 +1,174 @@
+# Bulk Editing and Mapped Import — Design
+
+## Goals
+
+1. Editors can change many Venues, Participants and Activities at once, from the list pages they already use.
+2. Users can import arbitrary flat files (CSV) whose rows may describe several related records at once
+   (for example: an activity, a participant, the participant's home venue, and the participant's role in the
+   activity), without ever typing a UUID.
+3. Neither feature lets a user see, create, change or delete a record outside their geographic scope.
+
+## Geographic scope (applies to both features)
+
+A request's **scope** is the set of geographic area IDs the user may act on:
+
+```
+scope = getEffectiveGeographicAreaIds(globalFilterAreaId, token.authorizedAreaIds, token.hasGeographicRestrictions)
+```
+
+`undefined` means unrestricted (no area restrictions and no global filter). Otherwise it is the global filter
+area and its descendants, intersected with the areas the user has FULL access to. Read-only ancestor areas are
+never in scope, so bulk paths cannot write to them (the single-record PUT/DELETE paths only reject `NONE`).
+
+A record's area is:
+
+| Entity      | Area                                                                                  |
+|-------------|---------------------------------------------------------------------------------------|
+| Venue       | `venue.geographicAreaId`                                                              |
+| Participant | area of the venue of the *current* address-history record                            |
+| Activity    | area of the venue of the *current* venue-history record                               |
+
+"Current" is the record with the latest non-null `effectiveFrom`, else the record with a null one (the
+same rule as `getCurrentAddress` / `getCurrentVenue`). When a scope is in force, a participant or activity
+without a current venue is outside it, matching what the list pages show.
+
+`GeographicScope` (`backend-api/src/services/geographic-scope.service.ts`) resolves the scope once per request
+and answers "is this area / venue / participant / activity in scope?" in batches, inside a transaction.
+
+## Part 1 — Bulk editing
+
+Modelled on Parsimony's expenses page, using CloudScape's Table features:
+
+* **Multi-select** (`selectionType="multi"`) on the Venues, Participants and Activities tables for editors.
+  The selection is cleared whenever the page, filters or global geographic area change, so an action can only
+  target rows the user is currently looking at.
+* **Inline cell editing** (`submitEdit` + `editConfig`) on every stored field the tables show. Each cell edit
+  is saved immediately through the bulk endpoint with a single ID and the row's version, so inline and bulk edits
+  share one authorization path. Calculated columns (a participant's age cohort) show a lock explaining why.
+* **Links keep working.** CloudScape starts editing when a click reaches an editable cell, so links inside such
+  cells (names, geographic area, email, phone) are wrapped in `CellLink`, which stops the click at the link: the
+  link navigates, and a click elsewhere in the cell or on its pencil button edits.
+* **Actions ▾** in the table header:
+  * *Edit* opens the selected record's edit page, exactly like each row's Edit button (one row selected).
+  * *Set values on N…* opens a modal of opt-in "Set <field>" checkboxes; only ticked fields change, on every
+    selected record.
+  * *Remove N…* asks for confirmation.
+
+### API
+
+```
+PATCH /api/v1/{venues|participants|activities}/bulk
+  { ids: uuid[1..500], changes: {...}, versions?: { [id]: number }, geographicAreaId?: uuid }
+  → 200 { updated: number, items: Entity[] }
+
+POST  /api/v1/{venues|participants|activities}/bulk-delete
+  { ids: uuid[1..500], geographicAreaId?: uuid }
+  → 200 { deleted: number }
+```
+
+Each call runs in one transaction and is all-or-nothing:
+
+* 404 `NOT_FOUND` lists IDs that do not exist **or are outside the scope** (the two are indistinguishable,
+  so out-of-scope records are not revealed).
+* 409 `VERSION_CONFLICT` lists IDs whose version changed since the user loaded them.
+* 403 `GEOGRAPHIC_AUTHORIZATION_DENIED` when a change would move a record to an area outside the scope
+  (venue area, participant home venue, activity venue).
+* 422 `REFERENCED_ENTITY` when deleting venues still referenced by participants or activities.
+
+Changeable fields:
+
+| Entity      | Inline                                                  | Set values on N…                                                |
+|-------------|---------------------------------------------------------|-----------------------------------------------------------------|
+| Venue       | name, address, geographic area, venue type              | geographic area, venue type                                     |
+| Participant | name, email, phone (age cohort is calculated, read-only) | home venue (+ since date), add/remove populations, registration |
+| Activity    | name, type, start date, end date, status                | status, activity type, end date, venue (+ since date)           |
+
+Email cannot be set on more than one participant at once (it is unique). Moving a participant or activity
+appends a history record (as the single-record forms do) rather than rewriting history.
+
+## Part 2 — Mapped import
+
+Replaces the per-entity *Import CSV* buttons and their `POST /{entity}/import` endpoints (which required
+UUIDs, could not express relationships, and did not apply geographic authorization) with an **Import** page
+(`/import`), following Parsimony's parse → preview → commit flow.
+
+### Wizard
+
+1. **Upload** — pick what each row describes (Venues, Participants, Activities, or Activity participation)
+   and a CSV file. The server parses it and returns the headers, sample values, a suggested mapping, and a
+   guessed date order.
+2. **Map columns** — one select per CSV column, offering the target fields for the chosen row type, grouped by
+   record (e.g. *Participant*, *Home venue*, *Activity*, *Activity venue*, *Participation*), pre-filled from the
+   suggestion (or from the last mapping used for the same headers). Options: date order, whether to update
+   matched records, whether to create missing ones.
+3. **Review** — a dry run of the whole import: totals per record type (created / updated / unchanged) and a
+   per-row table of actions and errors. Nothing is written.
+4. **Import** — the same run, committed in one transaction. Rows with errors can be skipped explicitly;
+   otherwise any error rolls back everything.
+
+### Row model
+
+Target fields belong to **slots**. A row type offers a fixed set of slots:
+
+| Row type              | Slots                                                                   |
+|-----------------------|-------------------------------------------------------------------------|
+| Venues                | venue                                                                   |
+| Participants          | participant, homeVenue                                                  |
+| Activities            | activity, activityVenue                                                 |
+| Activity participation| participation, participant, homeVenue, activity, activityVenue          |
+
+For each row, every slot with at least one non-empty mapped cell is resolved to a record:
+
+1. If an ID column is mapped and filled, match by ID (this keeps exports round-trippable).
+2. Otherwise match by natural key, only among records in scope and records created earlier in this import:
+   * venue: name and/or address (case- and whitespace-insensitive)
+   * participant: email; else name (+ date of birth when given)
+   * activity: name (+ start date and activity type when given)
+
+   More than one match is a row error ("ambiguous"), never a guess.
+3. Matched primary records (venue/participant/activity) are updated with the row's non-empty values when
+   *update matched records* is on. Blank cells never clear data. Referenced venues (home/activity venue) are
+   matched but never modified.
+4. Unmatched records are created when *create missing records* is on and their required fields are present.
+
+Then the slots are linked: participant → home venue (new address-history record when it changed; the
+*since* column sets `effectiveFrom`), activity → venue (same, for venue history), and participant + activity +
+role (default *Participant*) → a participation period (`Assignment`) with optional joined/left dates.
+Periods are validated against the activity's dates and must not overlap the same participant's periods in the
+same role (the rules in `AssignmentService`). Populations are given by name and must already exist.
+
+Lookups by name for configuration records (activity types, roles, populations) are global; geographic areas
+by name are looked up only within scope and must be unambiguous.
+
+### Scope rules for import
+
+* Only in-scope records can be matched, updated or linked to.
+* New venues must be in an in-scope area.
+* When a scope is in force, new participants need a home venue and new activities need a venue (otherwise
+  the new record would be outside every area the user can see).
+* An email that already belongs to a participant outside the scope is a row error.
+
+### Two-phase rows and dry runs
+
+Each row is first *planned* (all reads and validation, no writes), then *applied*. A row that fails planning
+writes nothing, so the dry run predicts the commit faithfully. The dry run executes the real code inside a
+transaction and rolls it back, so preview and commit cannot drift apart.
+
+### API
+
+```
+GET  /api/v1/imports/fields                → field catalog (slots, labels, required, row types)
+POST /api/v1/imports/parse    (multipart)  → { headers, rows: string[][], suggestedMapping, dateOrder }
+POST /api/v1/imports/preview               → ImportReport  (dry run)
+POST /api/v1/imports/commit                → ImportReport  (committed: true|false)
+     body: { rowType, headers, rows, mapping: { [columnIndex]: fieldKey }, options, skipRows?, geographicAreaId? }
+```
+
+Limits: 10 MB file, 5,000 data rows. The import routes accept JSON bodies up to 25 MB.
+
+### Export
+
+Exports stay on the list pages and are made import-friendly: participant exports gain home venue and
+populations columns, activity exports gain venue columns, and Activities gain *Export participation*. Export
+headers are recognised by the importer's auto-mapping, so export → edit in a spreadsheet → import works
+without manual mapping. The participant export now applies geographic restrictions (it previously ignored them).

@@ -812,48 +812,6 @@ export type ParticipantAddressHistoryCreateInput = z.infer<typeof ParticipantAdd
 export type ParticipantAddressHistoryUpdateInput = z.infer<typeof ParticipantAddressHistoryUpdateSchema>;
 
 // CSV Import schemas
-export const ParticipantImportSchema = z.object({
-  id: z.string().guid().optional(),
-  name: z.string().min(1, 'Name is required').max(200),
-  email: z.string().email('Invalid email format').optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
-  phone: z.string().max(20).optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
-  notes: z.string().max(1000).optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
-  dateOfBirth: z.string().optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
-  dateOfRegistration: z.string().optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
-  nickname: z.string().max(100).optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
-});
-
-export const VenueImportSchema = z.object({
-  id: z.string().guid().optional(),
-  name: z.string().min(1, 'Name is required').max(200),
-  address: z.string().min(1, 'Address is required').max(500),
-  geographicAreaId: z.string().guid('Invalid geographic area ID'),
-  latitude: z.coerce.number().min(-90).max(90).optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
-  longitude: z.coerce.number().min(-180).max(180).optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
-  venueType: z.enum(['PUBLIC_BUILDING', 'PRIVATE_RESIDENCE']).optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
-});
-
-export const ActivityImportSchema = z.object({
-  id: z.string().guid().optional(),
-  name: z.string().min(1, 'Name is required').max(200),
-  activityTypeId: z.string().guid('Invalid activity type ID'),
-  startDate: z.string().min(1, 'Start date is required'),
-  endDate: z.string().optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
-  status: z.enum(['PLANNED', 'ACTIVE', 'COMPLETED', 'CANCELLED']).optional(),
-  additionalParticipantCount: z.preprocess(
-    (val) => {
-      if (val === '' || val === null || val === undefined) return null;
-      const num = Number(val);
-      return isNaN(num) ? val : num;
-    },
-    z.number().int().positive('Additional participant count must be a positive integer').nullable().optional()
-  ),
-  notes: z.preprocess(
-    (val) => val === '' ? null : val,
-    z.string().max(2000, 'Notes must be at most 2000 characters').nullable().optional()
-  ),
-});
-
 export const GeographicAreaImportSchema = z.object({
   id: z.string().guid().optional(),
   name: z.string().min(1, 'Name is required').max(200),
@@ -861,7 +819,4 @@ export const GeographicAreaImportSchema = z.object({
   parentGeographicAreaId: z.string().guid().optional().or(z.literal('')).transform(val => val === '' ? undefined : val),
 });
 
-export type ParticipantImportInput = z.infer<typeof ParticipantImportSchema>;
-export type VenueImportInput = z.infer<typeof VenueImportSchema>;
-export type ActivityImportInput = z.infer<typeof ActivityImportSchema>;
 export type GeographicAreaImportInput = z.infer<typeof GeographicAreaImportSchema>;

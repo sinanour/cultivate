@@ -1,0 +1,9 @@
+/*
+ * CloudScape draws the focus ring of an inline-editable cell as an absolutely positioned ::before overlay that
+ * covers the whole cell while anything in it has focus. Pressing the mouse on a link focuses the link, the overlay
+ * appears, and the mouse-up and click then land on the overlay (the cell) instead of the link, which starts editing.
+ * The ring is purely visual, so let clicks pass through it in cells that contain links.
+ */
+td:has(.cultivate-cell-link)::before {
+    pointer-events: none;
+}
