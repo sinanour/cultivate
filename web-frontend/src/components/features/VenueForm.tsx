@@ -15,6 +15,7 @@ import type { Venue, GeocodingResult } from '../../types';
 import { VenueService } from '../../services/api/venue.service';
 import { GeocodingService } from '../../services/geocoding.service';
 import { VersionConflictModal } from '../common/VersionConflictModal';
+import { GeocodeResultsModal } from '../common/GeocodeResultsModal';
 import { useVersionConflict } from '../../hooks/useVersionConflict';
 import { getEntityVersion } from '../../utils/version-conflict.utils';
 import { VenueFormMapView } from './VenueFormMapView';
@@ -622,50 +623,15 @@ export function VenueForm({ venue, onSuccess, onCancel }: VenueFormProps) {
         You have unsaved changes. Are you sure you want to leave this page? Your changes will be lost.
       </Modal>
 
-      <Modal
+      <GeocodeResultsModal
         visible={showResultsDialog}
+        results={geocodingResults}
+        onSelect={handleSelectResult}
         onDismiss={() => {
           setShowResultsDialog(false);
           setGeocodingResults([]);
         }}
-        header="Select Location"
-        footer={
-          <Box float="right">
-            <Button
-              variant="link"
-              onClick={() => {
-                setShowResultsDialog(false);
-                setGeocodingResults([]);
-              }}
-            >
-              Cancel
-            </Button>
-          </Box>
-        }
-      >
-        <SpaceBetween size="m">
-          <Box>
-            Multiple locations found for this address. Please select the correct one:
-          </Box>
-          <SpaceBetween size="s">
-            {geocodingResults.map((result) => (
-              <Button
-                key={`${result.latitude}-${result.longitude}`}
-                onClick={() => handleSelectResult(result)}
-                fullWidth
-                variant="normal"
-              >
-                <SpaceBetween size="xs" direction="vertical">
-                  <Box fontWeight="bold">{result.displayName}</Box>
-                  <Box variant="small" color="text-body-secondary">
-                    Coordinates: {result.latitude.toFixed(6)}, {result.longitude.toFixed(6)}
-                  </Box>
-                </SpaceBetween>
-              </Button>
-            ))}
-          </SpaceBetween>
-        </SpaceBetween>
-      </Modal>
+      />
     </>
   );
 }
