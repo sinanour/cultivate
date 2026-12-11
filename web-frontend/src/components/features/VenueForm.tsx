@@ -24,6 +24,7 @@ import { EntitySelectorWithActions } from '../common/EntitySelectorWithActions';
 import { useAuth } from '../../hooks/useAuth';
 import { useGeographicAreaOptions } from '../../hooks/useGeographicAreaOptions';
 import styles from './VenueForm.mobile.module.css';
+import { VenueType } from '../../utils/constants';
 
 interface VenueFormProps {
   venue: Venue | null;
@@ -39,7 +40,7 @@ export function VenueForm({ venue, onSuccess, onCancel }: VenueFormProps) {
   const [geographicAreaId, setGeographicAreaId] = useState('');
   const [latitude, setLatitude] = useState('');
   const [longitude, setLongitude] = useState('');
-  const [venueType, setVenueType] = useState('');
+  const [venueType, setVenueType] = useState<string>(VenueType.PRIVATE_RESIDENCE);
   
   const [nameError, setNameError] = useState('');
   const [addressError, setAddressError] = useState('');
@@ -164,7 +165,7 @@ export function VenueForm({ venue, onSuccess, onCancel }: VenueFormProps) {
         geographicAreaId: venue.geographicAreaId || '',
         latitude: venue.latitude?.toString() || '',
         longitude: venue.longitude?.toString() || '',
-        venueType: venue.venueType || '',
+        venueType: venue.venueType || VenueType.PRIVATE_RESIDENCE,
       };
       setName(values.name);
       setAddress(values.address);
@@ -181,7 +182,7 @@ export function VenueForm({ venue, onSuccess, onCancel }: VenueFormProps) {
         geographicAreaId: '',
         latitude: '',
         longitude: '',
-        venueType: '',
+        venueType: VenueType.PRIVATE_RESIDENCE as string,
       };
       setName(emptyValues.name);
       setAddress(emptyValues.address);
