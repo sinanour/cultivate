@@ -20,6 +20,8 @@ export interface ImportField {
     description?: string;
     /** Required to create a record in this slot (a matched record needs only its key). */
     requiredToCreate?: boolean;
+    /** Can be given one value for the whole import, used where a row has none (see FIXABLE_FIELDS). */
+    fixable?: boolean;
 }
 
 export interface ImportSlot {
@@ -97,7 +99,31 @@ const venueReferenceFields = (slot: 'homeVenue' | 'activityVenue', prefix: strin
     field(slot, 'since', sinceLabel, 'date', { description: `${sinceHelp} ${DATE_HELP}` }),
 ];
 
-export const FIELDS: ImportField[] = [
+/**
+ * Fields that can be given one value for the whole import ("fixed values"). A fixed value is used where a
+ * row has no value of its own, and only for what the row creates: new venues, participants, activities,
+ * participation periods and venue history. It never narrows matching and never changes existing records.
+ * Role and Joined also pick the participation period a row refers to, as a mapped column would.
+ */
+export const FIXABLE_FIELDS: ReadonlySet<string> = new Set([
+    'venue.geographicArea',
+    'venue.venueType',
+    'homeVenue.geographicArea',
+    'homeVenue.since',
+    'participant.dateOfRegistration',
+    'participant.populations',
+    'activity.activityType',
+    'activity.status',
+    'activity.startDate',
+    'activity.endDate',
+    'activityVenue.geographicArea',
+    'activityVenue.since',
+    'participation.role',
+    'participation.joined',
+    'participation.left',
+]);
+
+const ALL_FIELDS: ImportField[] = [
     field('venue', 'id', 'Venue ID', 'id', { description: 'Only to update venues exported from Cultivate.' }),
     field('venue', 'name', 'Venue name', 'text', { requiredToCreate: true }),
     field('venue', 'address', 'Venue address', 'text', { requiredToCreate: true }),
@@ -139,6 +165,8 @@ export const FIELDS: ImportField[] = [
     field('participation', 'left', 'Left', 'date', { description: `Empty means until the activity's end. ${DATE_HELP}` }),
     field('participation', 'notes', 'Participation notes', 'text'),
 ];
+
+export const FIELDS: ImportField[] = ALL_FIELDS.map((f) => (FIXABLE_FIELDS.has(f.key) ? { ...f, fixable: true } : f));
 
 export const FIELDS_BY_KEY = new Map(FIELDS.map((f) => [f.key, f]));
 

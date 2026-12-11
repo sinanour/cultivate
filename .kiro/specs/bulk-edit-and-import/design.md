@@ -144,6 +144,19 @@ records may be created and the scope is unrestricted (no geographic restrictions
 rule as creating a top-level area by hand). The area is created only when a venue in the row uses it, once per
 name; later rows naming it match it.
 
+### Values for all rows
+
+The mapping step also takes **fixed values** (`fixed` in the request): one value for a field the file lacks or
+leaves empty, such as an activity's start date or a venue's geographic area. They are added and removed one field
+at a time (CloudScape `AttributeEditor`), each with an input suited to the field: area, activity type and role
+pickers, a population multiselect, date pickers and lists for venue type and status. Only fields marked `fixable`
+in the catalog are offered (`FIXABLE_FIELDS` in `import-fields.ts`).
+
+A fixed value fills a field only where the row has no value, and only for records the row creates. Matching and
+updates use the file's own values, so a fixed area never moves an existing venue and a fixed start date never
+changes an existing activity. Role and Joined also identify the participation period, as a column would. Fixed
+values are parsed and looked up once per run; any that cannot be used stop the import with a 400.
+
 ### Scope rules for import
 
 * Only in-scope records can be matched, updated or linked to.

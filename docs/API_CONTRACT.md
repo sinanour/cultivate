@@ -755,6 +755,7 @@ Preview and commit body:
   "headers": ["Activity", "Participant", "Role"],
   "rows": [["Study Circle", "Ana", "Tutor"]],
   "mapping": { "0": "activity.name", "1": "participant.name", "2": "participation.role" },
+  "fixed": { "activity.startDate": "2025-03-01", "activityVenue.geographicArea": "uuid" },
   "options": { "updateExisting": true, "createMissing": true, "dateOrder": "MDY" },
   "skipRows": [7, 12],
   "geographicAreaId": "uuid | null"
@@ -774,6 +775,13 @@ Import report:
 ```
 
 `row` is the line in the file (the header is line 1); `skipRows` uses the same numbers.
+
+`fixed` (optional) gives one value for the whole import to fields marked `fixable` in `GET /imports/fields`.
+A fixed value is used where a row has no value of its own, and only for what the row creates (new venues,
+participants, activities, participation periods and venue history): it never narrows matching and never changes
+an existing record. `participation.role` and `participation.joined` also pick the participation period a row refers
+to, as a mapped column would. Records are given by ID or name, dates as `YYYY-MM-DD`, choices by their enum value.
+A fixed value that cannot be used (unknown field, bad date, area outside the scope) is a 400 error.
 
 `counts` has the keys `geographicAreas`, `venues`, `participants`, `activities`, `participation`, `homeVenues`,
 `activityVenues` and `populations`. A geographic area name that matches nothing creates a new top-level area

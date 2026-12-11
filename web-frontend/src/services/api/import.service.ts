@@ -12,6 +12,8 @@ export interface ImportField {
     kind: string;
     description?: string;
     requiredToCreate?: boolean;
+    /** Can be given one value for the whole import. */
+    fixable?: boolean;
 }
 
 export interface ImportCatalog {
@@ -41,6 +43,8 @@ export interface ImportRequest {
     rows: string[][];
     /** Column index → field key */
     mapping: Record<string, string>;
+    /** Field key → one value for the whole import, used where a row has none */
+    fixed?: Record<string, string>;
     options: ImportOptions;
     skipRows?: number[];
     geographicAreaId?: string | null;

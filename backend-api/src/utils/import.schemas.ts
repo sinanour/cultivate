@@ -9,6 +9,8 @@ export const ImportRunSchema = z.object({
         .min(1, 'The file has no data rows')
         .max(IMPORT_MAX_ROWS, `One import can take at most ${IMPORT_MAX_ROWS.toLocaleString()} rows`),
     mapping: z.record(z.string().regex(/^\d+$/), z.string()),
+    /** Field key → one value for the whole import, used where a row has none. */
+    fixed: z.record(z.string(), z.string().max(10_000)).optional(),
     options: z
         .object({
             updateExisting: z.boolean().default(true),

@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import type { ImportCatalog } from '../../services/api/import.service';
 import {
+    fixedRecord,
+    fixedValueProblems,
+    fixedValuesFor,
     loadSavedMapping,
     localeDateOrder,
     mappingFor,
@@ -68,5 +71,25 @@ describe('import mapping helpers', () => {
     it('reads the date order from the locale', () => {
         expect(localeDateOrder('en-US')).toBe('MDY');
         expect(localeDateOrder('en-GB')).toBe('DMY');
+    });
+
+    it('sends only finished fixed values, and reports unfinished ones', () => {
+        const fixed = [
+            { key: 'activity.startDate', value: '2025-03-01' },
+            { key: 'activity.activityType', value: '  ' },
+            { key: '', value: '' },
+        ];
+        expect(fixedRecord(fixed)).toEqual({ 'activity.startDate': '2025-03-01' });
+        expect(fixedRecord([])).toBeUndefined();
+        expect(fixedValueProblems(fixed)).toEqual({ 1: 'Choose a value, or remove this entry', 2: 'Choose a field, or remove this entry' });
+    });
+
+    it('keeps the fixed values a new row type still offers', () => {
+        const fixed = [
+            { key: 'participation.role', value: 'r1' },
+            { key: 'venue.name', value: 'x' },
+            { key: '', value: '' },
+        ];
+        expect(fixedValuesFor('participation', catalog, fixed)).toEqual([{ key: 'participation.role', value: 'r1' }, { key: '', value: '' }]);
     });
 });

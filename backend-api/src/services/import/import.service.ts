@@ -16,6 +16,7 @@ import {
     FIELDS,
     FIELDS_BY_KEY,
     fieldsFor,
+    FIXABLE_FIELDS,
     ImportField,
     ROW_TYPES,
     RowType,
@@ -60,6 +61,8 @@ export interface ImportRunInput {
     rows: string[][];
     /** Column index → field key. */
     mapping: Record<string, string>;
+    /** Field key → one value for the whole import, used where a row has none. Only FIXABLE_FIELDS. */
+    fixed?: Record<string, string>;
     options: ImportOptions;
     /** File row numbers (header = 1) to leave out. */
     skipRows?: number[];
@@ -241,6 +244,13 @@ function validateMapping(input: ImportRunInput): MappedColumn[] {
         seen.set(key, index);
         columns.push({ index, field });
     }
+    for (const [key, value] of Object.entries(input.fixed ?? {})) {
+        const field = FIELDS_BY_KEY.get(key);
+        if (!field || !offered.has(key) || !FIXABLE_FIELDS.has(key)) {
+            throw new ValidationError(`${field?.label ?? key} cannot be given one value for ${rowType.label.toLowerCase()} rows`);
+        }
+        if (!clean(value)) throw new ValidationError(`Give a value for ${field.label}, or remove it`);
+    }
     const required: SlotKey[] = rowType.key === 'participation' ? ['participant', 'activity'] : [rowType.slots[0]];
     for (const slot of required) {
         const keys = KEY_FIELDS[slot]!;
@@ -290,6 +300,24 @@ class Lookup {
         const where = matches.map((m) => m.context).filter(Boolean).slice(0, 3).join('; ');
         return `${matches.length} ${this.noun}s are named “${value}”${where ? ` (${where})` : ''}; use the ID instead`;
     }
+}
+
+type VenueSlot = 'venue' | 'homeVenue' | 'activityVenue';
+
+/** The import's fixed values, parsed and looked up once. See FIXABLE_FIELDS for how they are used. */
+interface FixedValues {
+    area: Partial<Record<VenueSlot, Named>>;
+    since: Partial<Record<'homeVenue' | 'activityVenue', Date>>;
+    venueType?: VenueType;
+    dateOfRegistration?: Date;
+    populations?: Named[];
+    activityType?: Named;
+    status?: ActivityStatus;
+    startDate?: Date;
+    endDate?: Date;
+    role?: Named;
+    joined?: Date;
+    left?: Date;
 }
 
 /** A geographic area a row refers to; a new one has no ID until the row is applied. */
@@ -359,6 +387,7 @@ class ImportRun {
     private activityTypes!: Lookup;
     private roles!: Lookup;
     private populations!: Lookup;
+    private fixed: FixedValues = { area: {}, since: {} };
     private now = new Date();
 
     constructor(
@@ -391,6 +420,73 @@ class ImportRun {
         this.activityTypes = new Lookup('activity type', types);
         this.roles = new Lookup('role', roles);
         this.populations = new Lookup('population', populations);
+        this.fixed = this.resolveFixed();
+    }
+
+    /** Parses the fixed values; any that cannot be used stop the import before a row is read. */
+    private resolveFixed(): FixedValues {
+        const fixed: FixedValues = { area: {}, since: {} };
+        const problems: string[] = [];
+        for (const [key, raw] of Object.entries(this.input.fixed ?? {})) {
+            const value = clean(raw);
+            const label = FIELDS_BY_KEY.get(key)!.label;
+            const fail = (problem: string) => problems.push(`${label}: ${problem}`);
+            const date = () => parseDate(value, this.options.dateOrder) ?? (fail(`${q(value)} is not a date`), undefined);
+            const lookup = (from: Lookup) => {
+                const found = from.find(value);
+                if (typeof found === 'string') fail(found);
+                else return found;
+            };
+            const [slot] = key.split('.') as [SlotKey];
+            switch (key) {
+                case 'venue.geographicArea':
+                case 'homeVenue.geographicArea':
+                case 'activityVenue.geographicArea':
+                    fixed.area[slot as VenueSlot] = lookup(this.areas);
+                    break;
+                case 'homeVenue.since':
+                case 'activityVenue.since':
+                    fixed.since[slot as 'homeVenue' | 'activityVenue'] = date();
+                    break;
+                case 'venue.venueType':
+                    fixed.venueType = parseVenueType(value) ?? (fail(`${q(value)} is not Public building or Private residence`), undefined);
+                    break;
+                case 'participant.dateOfRegistration':
+                    fixed.dateOfRegistration = date();
+                    break;
+                case 'participant.populations': {
+                    const found = parseList(value).map((name) => this.populations.find(name));
+                    found.filter((p): p is string => typeof p === 'string').forEach(fail);
+                    fixed.populations = found.filter((p): p is Named => typeof p !== 'string');
+                    break;
+                }
+                case 'activity.activityType':
+                    fixed.activityType = lookup(this.activityTypes);
+                    break;
+                case 'activity.status':
+                    fixed.status = parseStatus(value) ?? (fail(`${q(value)} is not Planned, Active, Completed or Cancelled`), undefined);
+                    break;
+                case 'activity.startDate':
+                    fixed.startDate = date();
+                    break;
+                case 'activity.endDate':
+                    fixed.endDate = date();
+                    break;
+                case 'participation.role':
+                    fixed.role = lookup(this.roles);
+                    break;
+                case 'participation.joined':
+                    fixed.joined = date();
+                    break;
+                case 'participation.left':
+                    fixed.left = date();
+                    break;
+            }
+        }
+        if (fixed.startDate && fixed.endDate && fixed.endDate < fixed.startDate) problems.push('The fixed end date is before the fixed start date');
+        if (fixed.joined && fixed.left && fixed.left < fixed.joined) problems.push('The fixed Left date is before the fixed Joined date');
+        if (problems.length > 0) throw new ValidationError(`Values for all rows: ${problems.join('; ')}`);
+        return fixed;
     }
 
     async processRows() {
@@ -634,7 +730,9 @@ class ImportRun {
             this.failCreate(plan, slot, description);
             return undefined;
         }
-        const missing = [!v.address && 'an address', !area && 'a geographic area', primary && !v.name && 'a name'].filter(Boolean);
+        // Fixed values fill in only what a new venue lacks.
+        const createIn: AreaRef | undefined = area ?? this.fixed.area[slot];
+        const missing = [!v.address && 'an address', !createIn && 'a geographic area', primary && !v.name && 'a name'].filter(Boolean);
         if (missing.length > 0) {
             plan.errors.push(`To create the ${what} ${description}, give ${missing.join(' and ')}`);
             return undefined;
@@ -642,15 +740,15 @@ class ImportRun {
         const name = v.name ?? v.address!;
         const ref: VenueRef = { id: null, label: name };
         plan.newVenues.set(pendingKey!, ref);
-        this.useArea(plan, area!);
-        plan.write(`Created venue ${q(name)} in ${area!.name}`, ['venues', 'created'], async () => {
+        this.useArea(plan, createIn!);
+        plan.write(`Created venue ${q(name)} in ${createIn!.name}`, ['venues', 'created'], async () => {
             const created = await this.tx.venue.create({
                 data: {
                     name,
                     address: v.address!,
-                    geographicAreaId: area!.id!,
+                    geographicAreaId: createIn!.id!,
                     // A new home is a private residence unless the file says otherwise.
-                    venueType: venueType ?? (slot === 'homeVenue' ? VenueType.PRIVATE_RESIDENCE : null),
+                    venueType: venueType ?? (primary ? this.fixed.venueType : undefined) ?? (slot === 'homeVenue' ? VenueType.PRIVATE_RESIDENCE : null),
                     latitude,
                     longitude,
                 },
@@ -786,20 +884,23 @@ class ImportRun {
                 return undefined;
             }
             plan.write(`Created participant ${q(v.name!)}`, ['participants', 'created'], async () => {
-                const created = await this.tx.participant.create({ data: { ...scalars, name: v.name! } });
+                const created = await this.tx.participant.create({
+                    data: { ...scalars, name: v.name!, dateOfRegistration: scalars.dateOfRegistration ?? this.fixed.dateOfRegistration },
+                });
                 ref.id = created.id;
             });
         }
 
         // Home venue: a new history record when it changed (or a dated one was given).
         if (home && (ref.isNew || home.id !== currentVenueId)) {
-            const effectiveFrom = homeSince ?? (ref.isNew ? null : this.now);
+            const effectiveFrom = homeSince ?? this.fixed.since.homeVenue ?? (ref.isNew ? null : this.now);
             plan.write(`Set the home venue of ${q(ref.label)} to ${q(home.label)}`, ['homeVenues', ref.isNew ? 'created' : 'updated'], async () => {
                 await setVenueFrom(this.tx, 'participant', ref.id!, home.id!, effectiveFrom);
             });
         }
 
-        // Populations: added, never removed.
+        // Populations: added, never removed. New participants without any in the file get the fixed ones.
+        if (ref.isNew && populations.length === 0 && this.fixed.populations) populations.push(...this.fixed.populations);
         const populationIds = [...new Set(populations.map((p) => (p as Named).id))];
         if (populationIds.length > 0) {
             const already = existing
@@ -949,7 +1050,11 @@ class ImportRun {
                 this.failCreate(plan, 'activity', description);
                 return undefined;
             }
-            const missing = [!type && 'its activity type', !startDate && 'its start date'].filter(Boolean);
+            // Fixed values fill in only what a new activity lacks; they never took part in matching above.
+            const newType = type ?? this.fixed.activityType;
+            const newStart = startDate ?? this.fixed.startDate;
+            const newEnd = endDate === undefined ? this.fixed.endDate : endDate;
+            const missing = [!newType && 'its activity type', !newStart && 'its start date'].filter(Boolean);
             if (missing.length > 0) {
                 plan.errors.push(`To create the activity ${description}, give ${missing.join(' and ')}`);
                 return undefined;
@@ -958,17 +1063,17 @@ class ImportRun {
                 plan.errors.push(`To create the activity ${description}, give its venue: new activities must be in your geographic area`);
                 return undefined;
             }
-            if (endDate && endDate < startDate!) {
+            if (newEnd && newEnd < newStart!) {
                 plan.errors.push(`The end date of ${description} is before its start date`);
                 return undefined;
             }
-            ref = { id: null, label: v.name!, isNew: true, startDate: startDate!, endDate: endDate ?? null };
+            ref = { id: null, label: v.name!, isNew: true, startDate: newStart!, endDate: newEnd ?? null };
             const data = {
                 name: v.name!,
-                activityTypeId: type!.id,
-                startDate: startDate!,
-                endDate: endDate ?? null,
-                status: status ?? statusFromDates(startDate!, endDate ?? null, this.now),
+                activityTypeId: newType!.id,
+                startDate: newStart!,
+                endDate: newEnd ?? null,
+                status: status ?? this.fixed.status ?? statusFromDates(newStart!, newEnd ?? null, this.now),
                 notes: v.notes,
                 additionalParticipantCount: additional,
             };
@@ -979,7 +1084,7 @@ class ImportRun {
         }
 
         if (venue && (ref.isNew || venue.id !== currentVenueId)) {
-            const effectiveFrom = venueSince ?? (ref.isNew ? null : this.now);
+            const effectiveFrom = venueSince ?? this.fixed.since.activityVenue ?? (ref.isNew ? null : this.now);
             plan.write(`Set the venue of ${q(ref.label)} to ${q(venue.label)}`, ['activityVenues', ref.isNew ? 'created' : 'updated'], async () => {
                 await setVenueFrom(this.tx, 'activity', ref.id!, venue.id!, effectiveFrom);
             });
@@ -991,17 +1096,13 @@ class ImportRun {
 
     private async planParticipation(plan: RowPlan, participant: ParticipantRef | undefined, activity: ActivityRef | undefined) {
         const v = plan.values.participation ?? {};
-        const role = v.role !== undefined ? this.reference(plan, this.roles, 'participation', 'role') : this.defaultRole(plan);
-        const joined = this.date(plan, 'participation', 'joined') ?? null;
-        const left = this.date(plan, 'participation', 'left') ?? null;
+        const role =
+            v.role !== undefined ? this.reference(plan, this.roles, 'participation', 'role') : this.fixed.role ?? this.defaultRole(plan);
+        const givenJoined = this.date(plan, 'participation', 'joined');
+        const givenLeft = this.date(plan, 'participation', 'left');
         if (v.notes && v.notes.length > 1000) plan.errors.push('Participation notes: at most 1000 characters');
         if (!participant || !activity || !role || plan.errors.length > 0) {
             if (plan.errors.length === 0) plan.errors.push('Each row needs both a participant and an activity');
-            return;
-        }
-        const periodError = participationPeriodError(activity, joined, left);
-        if (periodError) {
-            plan.errors.push(`${periodError} (${activity.label})`);
             return;
         }
 
@@ -1012,7 +1113,20 @@ class ImportRun {
                 })
                 : [];
         const what = `${q(participant.label)} in ${q(activity.label)} as ${role.name}`;
-        const same = periods.find((p) => sameDay(p.effectiveFrom, joined));
+        // The period this row is about: the one starting on its Joined date. Without one in the row, a period
+        // from the activity's start, else one starting on the fixed Joined date.
+        const fixedJoined = givenJoined === undefined ? this.fixed.joined : undefined;
+        const same =
+            periods.find((p) => sameDay(p.effectiveFrom, givenJoined ?? null)) ??
+            (fixedJoined ? periods.find((p) => sameDay(p.effectiveFrom, fixedJoined)) : undefined);
+        const joined = same ? same.effectiveFrom : givenJoined ?? fixedJoined ?? null;
+        // A fixed Left date is for new periods only.
+        const left = givenLeft !== undefined ? givenLeft : same ? same.effectiveTo : this.fixed.left ?? null;
+        const periodError = participationPeriodError(activity, joined, left);
+        if (periodError) {
+            plan.errors.push(`${periodError} (${activity.label})`);
+            return;
+        }
         const others = periods.filter((p) => p !== same);
         if (others.some((p) => participationPeriodsOverlap(activity, p, { effectiveFrom: joined, effectiveTo: left }))) {
             plan.errors.push(`${what}: overlaps another participation period of theirs in the same role`);

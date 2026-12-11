@@ -10,7 +10,8 @@ import ColumnLayout from '@cloudscape-design/components/column-layout';
 import Alert from '@cloudscape-design/components/alert';
 import Box from '@cloudscape-design/components/box';
 import type { DateOrder, ImportCatalog, ImportOptions, ImportRowType, ParsedImportFile } from '../../services/api/import.service';
-import { mappingProblems, sampleValues } from '../../utils/import-mapping.utils';
+import { fixedValueProblems, mappingProblems, sampleValues, type FixedValue } from '../../utils/import-mapping.utils';
+import { ImportFixedValues } from './ImportFixedValues';
 
 interface ImportMappingStepProps {
     catalog: ImportCatalog;
@@ -18,6 +19,9 @@ interface ImportMappingStepProps {
     parsed: ParsedImportFile;
     mapping: Record<string, string>;
     onMappingChange: (mapping: Record<string, string>) => void;
+    /** Values for all rows */
+    fixed: FixedValue[];
+    onFixedChange: (fixed: FixedValue[]) => void;
     options: ImportOptions;
     onOptionsChange: (options: ImportOptions) => void;
     /** Describes where records are matched and created, e.g. "in Springfield". */
@@ -38,6 +42,8 @@ export function ImportMappingStep({
     parsed,
     mapping,
     onMappingChange,
+    fixed,
+    onFixedChange,
     options,
     onOptionsChange,
     scopeDescription,
@@ -125,6 +131,13 @@ export function ImportMappingStep({
                         ),
                     },
                 ]}
+            />
+            <ImportFixedValues
+                catalog={catalog}
+                rowType={rowType}
+                fixed={fixed}
+                onChange={onFixedChange}
+                problems={showProblems ? fixedValueProblems(fixed) : {}}
             />
             <Container header={<Header variant="h2">Options</Header>}>
                 <SpaceBetween size="l">

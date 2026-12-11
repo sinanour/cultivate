@@ -46,6 +46,37 @@ export function mappingFor(rowType: ImportRowType, catalog: ImportCatalog, mappi
     return Object.fromEntries(Object.entries(mapping).filter(([, key]) => offered.has(key)));
 }
 
+/** One "value for all rows": a fixable field and the value to use where a row has none. */
+export interface FixedValue {
+    key: string;
+    value: string;
+}
+
+/** The fixed values as the import request takes them, leaving out unfinished entries. */
+export function fixedRecord(fixed: FixedValue[]): Record<string, string> | undefined {
+    const entries = fixed.filter((f) => f.key && f.value.trim()).map((f) => [f.key, f.value] as const);
+    return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+}
+
+/** Entry index → message, for fixed values without a field or a value. */
+export function fixedValueProblems(fixed: FixedValue[]): Record<number, string> {
+    const problems: Record<number, string> = {};
+    fixed.forEach((f, i) => {
+        if (!f.key) problems[i] = 'Choose a field, or remove this entry';
+        else if (!f.value.trim()) problems[i] = 'Choose a value, or remove this entry';
+    });
+    return problems;
+}
+
+/** Keep only fixed values for fields the row type offers. */
+export function fixedValuesFor(rowType: ImportRowType, catalog: ImportCatalog, fixed: FixedValue[]): FixedValue[] {
+    const slots = new Set(catalog.rowTypes.find((t) => t.key === rowType)?.slots ?? []);
+    return fixed.filter((f) => {
+        const field = catalog.fields.find((x) => x.key === f.key);
+        return !f.key || (field !== undefined && slots.has(field.slot));
+    });
+}
+
 export interface MappingProblems {
     /** Column index → message */
     columns: Record<string, string>;

@@ -39,7 +39,7 @@ describe('Mapped CSV import', () => {
         token: string,
         rowType: RowType,
         csv: string,
-        extra: { options?: object; skipRows?: number[]; geographicAreaId?: string; mapping?: Record<string, string> } = {}
+        extra: { options?: object; skipRows?: number[]; geographicAreaId?: string; mapping?: Record<string, string>; fixed?: Record<string, string> } = {}
     ) => {
         const parsed = await parse(token, csv);
         return request(app)
@@ -53,6 +53,7 @@ describe('Mapped CSV import', () => {
                 options: { dateOrder: parsed.dateOrder ?? 'MDY', ...extra.options },
                 skipRows: extra.skipRows,
                 geographicAreaId: extra.geographicAreaId,
+                fixed: extra.fixed,
             });
     };
 
@@ -229,6 +230,64 @@ describe('Mapped CSV import', () => {
         await prisma.participant.create({ data: { name: `Twin ${f.suffix}` } });
         const res = await run('preview', f.adminToken, 'participants', `Name,Phone\nTwin ${f.suffix},1\n`);
         expect(res.body.data.rows[0].errors[0]).toMatch(/2 participants .* are named/);
+    });
+
+    describe('values for all rows (fixed values)', () => {
+        it('fill in what new activities lack, without changing or narrowing matches', async () => {
+            const csv = [
+                'Activity,Start date',
+                `Fixed One ${f.suffix},2025-06-01`, // its own start date wins
+                `Fixed Two ${f.suffix},`, // takes the fixed one
+                `ActivityA ${f.suffix},`, // exists (started 2025-01-01): matched, not changed
+            ].join('\n');
+            const fixed = { 'activity.activityType': f.activityTypeId, 'activity.startDate': '2025-03-15', 'activity.status': 'PLANNED' };
+            const res = await run('commit', f.adminToken, 'activities', csv, { fixed });
+            expect(res.status).toBe(200);
+            expect(res.body.data).toMatchObject({ committed: true, summary: { imported: 2, unchanged: 1 } });
+            const created = await prisma.activity.findMany({ where: { name: { startsWith: 'Fixed ' }, AND: { name: { endsWith: f.suffix } } }, orderBy: { name: 'asc' } });
+            expect(created.map((a) => [a.name, a.startDate, a.activityTypeId, a.status])).toEqual([
+                [`Fixed One ${f.suffix}`, day('2025-06-01'), f.activityTypeId, 'PLANNED'],
+                [`Fixed Two ${f.suffix}`, day('2025-03-15'), f.activityTypeId, 'PLANNED'],
+            ]);
+            expect((await prisma.activity.findUniqueOrThrow({ where: { id: f.actA } })).startDate).toEqual(day('2025-01-01'));
+        });
+
+        it('put new venues in the fixed geographic area; existing venues stay where they are', async () => {
+            const csv = `Venue name,Venue address\nFixed Hall ${f.suffix},7 Fixed Rd\nVenueA2 ${f.suffix},\n`;
+            const res = await run('commit', f.editorToken, 'venues', csv, { fixed: { 'venue.geographicArea': f.neighbourhoodA, 'venue.venueType': 'PUBLIC_BUILDING' } });
+            expect(res.body.data).toMatchObject({ committed: true, summary: { imported: 1, unchanged: 1 } });
+            const hall = await prisma.venue.findFirstOrThrow({ where: { name: `Fixed Hall ${f.suffix}` } });
+            expect(hall).toMatchObject({ geographicAreaId: f.neighbourhoodA, venueType: 'PUBLIC_BUILDING' });
+            expect((await prisma.venue.findUniqueOrThrow({ where: { id: f.venueA2 } })).geographicAreaId).toBe(f.cityA);
+        });
+
+        it('set the role and dates of new participation periods', async () => {
+            const csv = `Activity,Participant\nActivityA ${f.suffix},PersonA ${f.suffix}\n`;
+            const fixed = { 'participation.role': 'Tutor', 'participation.joined': '2025-02-01', 'participation.left': '2025-04-30' };
+            const res = await run('commit', f.adminToken, 'participation', csv, { fixed });
+            expect(res.body.data.rows[0].actions).toEqual([`Added “PersonA ${f.suffix}” in “ActivityA ${f.suffix}” as Tutor`]);
+            const period = await prisma.assignment.findFirstOrThrow({ where: { activityId: f.actA, participantId: f.pA, role: { name: 'Tutor' } } });
+            expect([period.effectiveFrom, period.effectiveTo]).toEqual([day('2025-02-01'), day('2025-04-30')]);
+
+            // The same file again finds that period through the fixed Joined date.
+            const again = await run('preview', f.adminToken, 'participation', csv, { fixed });
+            expect(again.body.data.summary).toMatchObject({ unchanged: 1, errors: 0 });
+        });
+
+        it('are refused when a field cannot take one, or the value is unusable or out of scope', async () => {
+            const csv = `Activity\nX ${f.suffix}\n`;
+            const notFixable = await run('preview', f.adminToken, 'activities', csv, { fixed: { 'activity.name': 'X' } });
+            expect(notFixable.status).toBe(400);
+            expect(notFixable.body.message).toMatch(/Activity name cannot be given one value/);
+
+            const badDate = await run('preview', f.adminToken, 'activities', csv, { fixed: { 'activity.startDate': 'soon' } });
+            expect(badDate.status).toBe(400);
+            expect(badDate.body.message).toMatch(/Start date: “soon” is not a date/);
+
+            const outside = await run('preview', f.editorToken, 'venues', `Venue name\nY ${f.suffix}\n`, { fixed: { 'venue.geographicArea': f.cityB } });
+            expect(outside.status).toBe(400);
+            expect(outside.body.message).toMatch(/Geographic area: No geographic area in your scope has the ID/);
+        });
     });
 
     it('round-trips an export: edit names in the file and import it back', async () => {

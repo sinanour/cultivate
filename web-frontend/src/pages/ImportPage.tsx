@@ -23,7 +23,17 @@ import { ImportUploadStep } from '../components/import/ImportUploadStep';
 import { ImportMappingStep } from '../components/import/ImportMappingStep';
 import { ImportReviewStep } from '../components/import/ImportReviewStep';
 import { errorMessage } from '../components/bulk-edit/useBulkEdit';
-import { loadSavedMapping, localeDateOrder, mappingFor, mappingProblems, saveMapping } from '../utils/import-mapping.utils';
+import {
+    fixedRecord,
+    fixedValueProblems,
+    fixedValuesFor,
+    loadSavedMapping,
+    localeDateOrder,
+    mappingFor,
+    mappingProblems,
+    saveMapping,
+    type FixedValue,
+} from '../utils/import-mapping.utils';
 
 const ROW_TYPES: ImportRowType[] = ['venues', 'participants', 'activities', 'participation'];
 const LIST_PAGE: Record<ImportRowType, [string, string]> = {
@@ -55,6 +65,7 @@ export default function ImportPage() {
     const [file, setFile] = useState<File | null>(null);
     const [parsed, setParsed] = useState<{ file: File; data: ParsedImportFile } | null>(null);
     const [mapping, setMapping] = useState<Record<string, string>>({});
+    const [fixed, setFixed] = useState<FixedValue[]>([]);
     const [options, setOptions] = useState<ImportOptions>({ updateExisting: true, createMissing: true, dateOrder: localeDateOrder() });
     const [showProblems, setShowProblems] = useState(false);
     const [preview, setPreview] = useState<ImportReport | null>(null);
@@ -71,6 +82,7 @@ export default function ImportPage() {
     const changeRowType = (next: ImportRowType) => {
         setRowType(next);
         setPreview(null);
+        if (catalog) setFixed((current) => fixedValuesFor(next, catalog, current));
         if (parsed && catalog) setMapping(initialMapping(next, parsed.data, catalog));
     };
 
@@ -79,6 +91,7 @@ export default function ImportPage() {
         headers: parsed!.data.headers,
         rows: parsed!.data.rows,
         mapping,
+        fixed: fixedRecord(fixed),
         options,
         geographicAreaId: selectedGeographicAreaId,
     });
@@ -110,9 +123,14 @@ export default function ImportPage() {
                 setStep(1);
             } else if (step === 1 || requested === 2) {
                 const problems = mappingProblems(rowType, catalog!, parsed!.data.headers, mapping);
-                if (problems.general.length > 0 || Object.keys(problems.columns).length > 0) {
+                const fixedProblems = fixedValueProblems(fixed);
+                if (problems.general.length > 0 || Object.keys(problems.columns).length > 0 || Object.keys(fixedProblems).length > 0) {
                     setShowProblems(true);
-                    throw new Error('Fix the mapping first');
+                    throw new Error(
+                        Object.keys(fixedProblems).length > 0 && problems.general.length === 0 && Object.keys(problems.columns).length === 0
+                            ? 'Finish or remove the values for all rows first'
+                            : 'Fix the mapping first'
+                    );
                 }
                 const report = await ImportService.preview(request());
                 saveMapping(rowType, parsed!.data.headers, mapping);
@@ -255,6 +273,11 @@ export default function ImportPage() {
                                 mapping={mapping}
                                 onMappingChange={(m) => {
                                     setMapping(m);
+                                    setPreview(null);
+                                }}
+                                fixed={fixed}
+                                onFixedChange={(f) => {
+                                    setFixed(f);
                                     setPreview(null);
                                 }}
                                 options={options}

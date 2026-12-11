@@ -10,6 +10,7 @@ import { useGeographicAreaOptions } from '../../hooks/useGeographicAreaOptions';
 import { VenueService } from '../../services/api/venue.service';
 import { PopulationService } from '../../services/api/population.service';
 import { ActivityTypeService } from '../../services/api/activity-type.service';
+import { ParticipantRoleService } from '../../services/api/participant-role.service';
 
 /** Inputs for the bulk edit modal. Venue and area pickers honour the global geographic filter. */
 
@@ -88,6 +89,23 @@ export function OptionPicker({ value, onChange, options, placeholder }: { value:
             options={options}
             onChange={({ detail }) => onChange(detail.selectedOption.value ?? '')}
             placeholder={placeholder}
+            expandToViewport
+        />
+    );
+}
+
+export function RolePicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+    const { data = [], isLoading } = useQuery({ queryKey: ['participantRoles'], queryFn: () => ParticipantRoleService.getRoles() });
+    const options = data.map((r) => ({ value: r.id, label: r.name }));
+    return (
+        <Select
+            selectedOption={options.find((o) => o.value === value) ?? null}
+            options={options}
+            statusType={isLoading ? 'loading' : 'finished'}
+            onChange={({ detail }) => onChange(detail.selectedOption.value ?? '')}
+            filteringType="auto"
+            expandToViewport
+            placeholder="Choose a role"
         />
     );
 }
