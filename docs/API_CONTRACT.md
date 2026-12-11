@@ -775,6 +775,12 @@ Import report:
 
 `row` is the line in the file (the header is line 1); `skipRows` uses the same numbers.
 
+`counts` has the keys `geographicAreas`, `venues`, `participants`, `activities`, `participation`, `homeVenues`,
+`activityVenues` and `populations`. A geographic area name that matches nothing creates a new top-level area
+(`geographicAreas.created`) when `createMissing` is on and the user has no geographic restrictions and no
+`geographicAreaId` filter; otherwise it is a row error. The optional `*.geographicAreaType` fields set the new
+area's type (default `NEIGHBOURHOOD`).
+
 ### Export
 
 **GET** `/api/v1/venues/export`, `/api/v1/participants/export`, `/api/v1/activities/export`,

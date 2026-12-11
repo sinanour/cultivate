@@ -138,12 +138,16 @@ Periods are validated against the activity's dates and must not overlap the same
 same role (the rules in `AssignmentService`). Populations are given by name and must already exist.
 
 Lookups by name for configuration records (activity types, roles, populations) are global; geographic areas
-by name are looked up only within scope and must be unambiguous.
+by name are looked up only within scope and must be unambiguous. An area name that matches nothing becomes a
+new **top-level** area (type from the optional *Geographic area type* column, default Neighbourhood) when missing
+records may be created and the scope is unrestricted (no geographic restrictions and no global filter: the same
+rule as creating a top-level area by hand). The area is created only when a venue in the row uses it, once per
+name; later rows naming it match it.
 
 ### Scope rules for import
 
 * Only in-scope records can be matched, updated or linked to.
-* New venues must be in an in-scope area.
+* New venues must be in an in-scope area, or in a new top-level area (unrestricted scope only).
 * When a scope is in force, new participants need a home venue and new activities need a venue (otherwise
   the new record would be outside every area the user can see).
 * An email that already belongs to a participant outside the scope is a row error.

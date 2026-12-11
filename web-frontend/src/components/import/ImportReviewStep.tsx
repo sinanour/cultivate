@@ -14,6 +14,7 @@ import Box from '@cloudscape-design/components/box';
 import type { ImportCountKey, ImportReport } from '../../services/api/import.service';
 
 const COUNT_LABELS: Array<[ImportCountKey, string]> = [
+    ['geographicAreas', 'Geographic areas'],
     ['venues', 'Venues'],
     ['participants', 'Participants'],
     ['activities', 'Activities'],

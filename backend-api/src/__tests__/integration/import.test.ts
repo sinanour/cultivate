@@ -145,7 +145,7 @@ describe('Mapped CSV import', () => {
             expect(summary).toMatchObject({ errors: 3, imported: 1 });
             expect(rows[0].errors[0]).toMatch(/give their home venue/);
             expect(rows[1].errors[0]).toMatch(/To create the home venue “VenueB Street .*”, give a geographic area/);
-            expect(rows[2].errors[0]).toMatch(/No geographic area in your scope is named/);
+            expect(rows[2].errors[0]).toMatch(/no geographic area in your scope is named .*users without geographic restrictions/);
             expect(await prisma.participant.count({ where: { name: `Fine ${f.suffix}` } })).toBe(0);
 
             const skipped = await run('commit', f.editorToken, 'participants', csv, { skipRows: [2, 3, 4] });
@@ -163,6 +163,64 @@ describe('Mapped CSV import', () => {
             const res = await run('preview', f.adminToken, 'participants', `Name,Phone\nPersonB ${f.suffix},555\n`, { geographicAreaId: f.cityA });
             // Person B is outside the filter, so this would be a new participant, which needs a home venue in the filter.
             expect(res.body.data.rows[0].errors[0]).toMatch(/give their home venue/);
+        });
+    });
+
+    describe('geographic areas that match nothing', () => {
+        const town = () => `Newtown ${f.suffix}`;
+        const csv = () =>
+            [
+                'Venue name,Venue address,Geographic area,Geographic area type',
+                `Hall ${f.suffix},1 Main St ${f.suffix},${town()},City`,
+                `Library ${f.suffix},2 Main St ${f.suffix},${town().toUpperCase()},`,
+            ].join('\n');
+
+        afterAll(async () => {
+            const areas = await prisma.geographicArea.findMany({ where: { name: { contains: f.suffix, mode: 'insensitive' }, parentGeographicAreaId: null, id: { notIn: [f.cityA, f.cityB] } } });
+            await prisma.venue.deleteMany({ where: { geographicAreaId: { in: areas.map((a) => a.id) } } });
+            await prisma.geographicArea.deleteMany({ where: { id: { in: areas.map((a) => a.id) } } });
+        });
+
+        it('become one new top-level area, created once and shared by later rows', async () => {
+            const preview = await run('preview', f.adminToken, 'venues', csv());
+            expect(preview.body.data.summary).toMatchObject({ imported: 2, errors: 0 });
+            expect(preview.body.data.counts.geographicAreas).toEqual({ created: 1, updated: 0 });
+            expect(preview.body.data.rows[0].actions[0]).toBe(`Created top-level geographic area “${town()}” (city)`);
+            expect(await prisma.geographicArea.count({ where: { name: town() } })).toBe(0);
+
+            const res = await run('commit', f.adminToken, 'venues', csv());
+            expect(res.body.data.committed).toBe(true);
+            const area = await prisma.geographicArea.findFirstOrThrow({ where: { name: town() }, include: { venues: true } });
+            expect(area).toMatchObject({ areaType: 'CITY', parentGeographicAreaId: null });
+            expect(area.venues.map((v) => v.name).sort()).toEqual([`Hall ${f.suffix}`, `Library ${f.suffix}`]);
+
+            // Imported again, the name now matches the area.
+            const again = await run('preview', f.adminToken, 'venues', csv());
+            expect(again.body.data.counts.geographicAreas.created).toBe(0);
+        });
+
+        it('default to neighbourhoods, and can move a venue (given by ID) into the new area', async () => {
+            const res = await run('commit', f.adminToken, 'venues', `Venue ID,Geographic area\n${f.venueA},Elsewhere ${f.suffix}\n`);
+            expect(res.body.data.rows[0].actions).toEqual([
+                `Created top-level geographic area “Elsewhere ${f.suffix}” (neighbourhood)`,
+                `Updated venue “VenueA ${f.suffix}” (geographic area)`,
+            ]);
+            const venue = await prisma.venue.findFirstOrThrow({ where: { name: `VenueA ${f.suffix}` }, include: { geographicArea: true } });
+            expect(venue.geographicArea).toMatchObject({ name: `Elsewhere ${f.suffix}`, areaType: 'NEIGHBOURHOOD' });
+            await prisma.venue.update({ where: { id: venue.id }, data: { geographicAreaId: f.neighbourhoodA } });
+        });
+
+        it('are errors when creating is off, the type is unknown, or a global filter is set', async () => {
+            const other = `Venue name,Venue address,Geographic area\nY ${f.suffix},4 Main St,Other ${f.suffix}\n`;
+            const off = await run('preview', f.adminToken, 'venues', other, { options: { createMissing: false } });
+            expect(off.body.data.rows[0].errors[0]).toMatch(/creating missing records is turned off/);
+
+            const badType = await run('preview', f.adminToken, 'venues', `Venue name,Venue address,Geographic area,Geographic area type\nX ${f.suffix},3 Main St,Other ${f.suffix},Galaxy\n`);
+            expect(badType.body.data.rows[0].errors[0]).toMatch(/“Galaxy” is not a geographic area type/);
+
+            const filtered = await run('preview', f.adminToken, 'venues', other, { geographicAreaId: f.cityA });
+            expect(filtered.body.data.rows[0].errors[0]).toMatch(/global geographic area filter cleared/);
+            expect(await prisma.geographicArea.count({ where: { name: `Other ${f.suffix}` } })).toBe(0);
         });
     });
 

@@ -82,13 +82,18 @@ const field = (
     extra: Partial<Pick<ImportField, 'description' | 'requiredToCreate'>> = {}
 ): ImportField => ({ key: `${slot}.${name}`, slot, name, label, kind, ...extra });
 
+const NEW_AREA_HELP =
+    'A name that matches no area becomes a new top-level area when creating missing records (only for users without geographic restrictions).';
+const AREA_TYPE_HELP = 'The type of a new geographic area, such as Neighbourhood or City. Defaults to Neighbourhood.';
+
 const venueReferenceFields = (slot: 'homeVenue' | 'activityVenue', prefix: string, sinceLabel: string, sinceHelp: string) => [
     field(slot, 'name', `${prefix} name`, 'text', { description: 'Defaults to the address when a new venue is created.' }),
     field(slot, 'address', `${prefix} address`, 'text', { requiredToCreate: true }),
     field(slot, 'geographicArea', `${prefix} geographic area`, 'reference', {
         requiredToCreate: true,
-        description: 'Name or ID of an existing geographic area. Needed only to create a new venue.',
+        description: `Name or ID of a geographic area. Needed only to create a new venue. ${NEW_AREA_HELP}`,
     }),
+    field(slot, 'geographicAreaType', `${prefix} geographic area type`, 'enum', { description: AREA_TYPE_HELP }),
     field(slot, 'since', sinceLabel, 'date', { description: `${sinceHelp} ${DATE_HELP}` }),
 ];
 
@@ -96,7 +101,8 @@ export const FIELDS: ImportField[] = [
     field('venue', 'id', 'Venue ID', 'id', { description: 'Only to update venues exported from Cultivate.' }),
     field('venue', 'name', 'Venue name', 'text', { requiredToCreate: true }),
     field('venue', 'address', 'Venue address', 'text', { requiredToCreate: true }),
-    field('venue', 'geographicArea', 'Geographic area', 'reference', { requiredToCreate: true, description: 'Name or ID of an existing geographic area.' }),
+    field('venue', 'geographicArea', 'Geographic area', 'reference', { requiredToCreate: true, description: `Name or ID of a geographic area. ${NEW_AREA_HELP}` }),
+    field('venue', 'geographicAreaType', 'Geographic area type', 'enum', { description: AREA_TYPE_HELP }),
     field('venue', 'venueType', 'Venue type', 'enum', { description: 'Public building or private residence.' }),
     field('venue', 'latitude', 'Latitude', 'number'),
     field('venue', 'longitude', 'Longitude', 'number'),
@@ -148,6 +154,7 @@ const SYNONYMS: Record<string, string[]> = {
     'venue.address': ['venueaddress', 'streetaddress'],
     // Exports carry both the area ID and name; the ID comes first in the file, so it wins.
     'venue.geographicArea': ['geographicareaid', 'geographicareaname', 'area', 'areaname', 'neighbourhood', 'neighborhood', 'locality', 'cluster'],
+    'venue.geographicAreaType': ['areatype'],
     'venue.venueType': ['venuetype', 'type'],
     'venue.latitude': ['lat'],
     'venue.longitude': ['lng', 'lon', 'long'],
@@ -163,6 +170,7 @@ const SYNONYMS: Record<string, string[]> = {
     'homeVenue.name': ['homevenuename', 'homevenue', 'home'],
     'homeVenue.address': ['homevenueaddress', 'homeaddress'],
     'homeVenue.geographicArea': ['homevenuegeographicarea', 'homearea'],
+    'homeVenue.geographicAreaType': ['homeareatype'],
     'homeVenue.since': ['homesince', 'movedin', 'addresssince'],
 
     'activity.id': ['activityid'],
@@ -177,6 +185,7 @@ const SYNONYMS: Record<string, string[]> = {
     'activityVenue.name': ['activityvenue', 'activityvenuename'],
     'activityVenue.address': ['activityvenueaddress'],
     'activityVenue.geographicArea': ['activityvenuegeographicarea', 'activityarea'],
+    'activityVenue.geographicAreaType': ['activityareatype'],
     'activityVenue.since': ['atvenuesince', 'venuesince'],
 
     'participation.role': ['role', 'rolename', 'roleid'],
@@ -199,6 +208,8 @@ const CONTEXT_SYNONYMS: Record<RowType, Record<string, string>> = {
         geographicarea: 'homeVenue.geographicArea',
         geographicareaname: 'homeVenue.geographicArea',
         area: 'homeVenue.geographicArea',
+        geographicareatype: 'homeVenue.geographicAreaType',
+        areatype: 'homeVenue.geographicAreaType',
     },
     activities: {
         id: 'activity.id',
@@ -213,6 +224,9 @@ const CONTEXT_SYNONYMS: Record<RowType, Record<string, string>> = {
         geographicareaname: 'activityVenue.geographicArea',
         venuegeographicarea: 'activityVenue.geographicArea',
         area: 'activityVenue.geographicArea',
+        geographicareatype: 'activityVenue.geographicAreaType',
+        venuegeographicareatype: 'activityVenue.geographicAreaType',
+        areatype: 'activityVenue.geographicAreaType',
     },
     participation: {
         name: 'participant.name',

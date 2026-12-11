@@ -1,4 +1,4 @@
-import { ActivityStatus, Prisma, PrismaClient, VenueType } from '@prisma/client';
+import { ActivityStatus, AreaType, Prisma, PrismaClient, VenueType } from '@prisma/client';
 import { parse } from 'csv-parse/sync';
 import { AppError, ValidationError } from '../../types/errors.types';
 import {
@@ -31,6 +31,7 @@ import {
     isEmail,
     isUuid,
     keyOf,
+    parseAreaType,
     parseDate,
     parseList,
     parseNumber,
@@ -73,7 +74,7 @@ export interface ParsedFile {
 }
 
 export type RowStatus = 'imported' | 'unchanged' | 'error' | 'skipped';
-export type CountKey = 'venues' | 'participants' | 'activities' | 'participation' | 'homeVenues' | 'activityVenues' | 'populations';
+export type CountKey = 'geographicAreas' | 'venues' | 'participants' | 'activities' | 'participation' | 'homeVenues' | 'activityVenues' | 'populations';
 
 export interface ImportRowResult {
     /** Row number in the file (the header is row 1). */
@@ -155,6 +156,7 @@ export class ImportService {
             committed: false,
             summary: { rows: 0, imported: 0, unchanged: 0, errors: 0, skipped: 0 },
             counts: {
+                geographicAreas: { created: 0, updated: 0 },
                 venues: { created: 0, updated: 0 },
                 participants: { created: 0, updated: 0 },
                 activities: { created: 0, updated: 0 },
@@ -266,11 +268,18 @@ class Lookup {
     private byName = new Map<string, Named[]>();
 
     constructor(private noun: string, items: Named[]) {
-        for (const item of items) {
-            this.byId.set(item.id, item);
-            const key = keyOf(item.name);
-            this.byName.set(key, [...(this.byName.get(key) ?? []), item]);
-        }
+        for (const item of items) this.add(item);
+    }
+
+    /** True when `value` is a name (not an ID) that matches nothing. */
+    isUnknownName(value: string): boolean {
+        return !isUuid(value) && !this.byName.has(keyOf(value));
+    }
+
+    add(item: Named) {
+        this.byId.set(item.id, item);
+        const key = keyOf(item.name);
+        this.byName.set(key, [...(this.byName.get(key) ?? []), item]);
     }
 
     find(value: string): Named | string {
@@ -281,6 +290,15 @@ class Lookup {
         const where = matches.map((m) => m.context).filter(Boolean).slice(0, 3).join('; ');
         return `${matches.length} ${this.noun}s are named “${value}”${where ? ` (${where})` : ''}; use the ID instead`;
     }
+}
+
+/** A geographic area a row refers to; a new one has no ID until the row is applied. */
+interface AreaRef {
+    id: string | null;
+    name: string;
+    /** For a new area: its type, and whether this row already plans to create it. */
+    newType?: AreaType;
+    planned?: boolean;
 }
 
 interface VenueRef {
@@ -310,6 +328,8 @@ class RowPlan {
     actions: string[] = [];
     ops: Array<() => Promise<void>> = [];
     counts: Array<[CountKey, 'created' | 'updated']> = [];
+    /** Geographic areas this row may create, so two slots naming the same new area create it once. */
+    newAreas = new Map<string, AreaRef>();
     /** Venues this row will create, so two slots naming the same new venue create it once. */
     newVenues = new Map<string, VenueRef>();
 
@@ -467,6 +487,53 @@ class ImportRun {
         plan.errors.push(`No ${SLOT_LABEL[slot].toLowerCase()} matches ${description}, and creating missing records is turned off`);
     }
 
+    // ----------------------------------------------------- geographic areas
+
+    /**
+     * The geographic area a venue slot names. A name that matches nothing becomes a new top-level area when
+     * missing records may be created and the user may create one: no geographic restrictions and no global
+     * filter, the same rule as creating a top-level area by hand. It is created only if a venue uses it.
+     */
+    private geographicArea(plan: RowPlan, slot: SlotKey): AreaRef | undefined {
+        const value = plan.values[slot]?.geographicArea;
+        const typeText = plan.values[slot]?.geographicAreaType;
+        let type: AreaType | null | undefined;
+        if (typeText !== undefined) {
+            type = parseAreaType(typeText);
+            if (!type) plan.errors.push(`${this.label(slot, 'geographicAreaType')}: ${q(typeText)} is not a geographic area type`);
+        }
+        if (value === undefined || !this.areas.isUnknownName(value)) return this.reference(plan, this.areas, slot, 'geographicArea');
+        const pending = plan.newAreas.get(keyOf(value));
+        if (pending) return pending;
+        if (!this.options.createMissing) {
+            plan.errors.push(`${this.label(slot, 'geographicArea')}: no geographic area in your scope is named ${q(value)}, and creating missing records is turned off`);
+            return undefined;
+        }
+        if (!this.scope.isUnrestricted) {
+            plan.errors.push(
+                `${this.label(slot, 'geographicArea')}: no geographic area in your scope is named ${q(value)}. ` +
+                'New top-level areas can be created only by users without geographic restrictions, with the global geographic area filter cleared.'
+            );
+            return undefined;
+        }
+        const ref: AreaRef = { id: null, name: value, newType: type ?? AreaType.NEIGHBOURHOOD };
+        plan.newAreas.set(keyOf(value), ref);
+        return ref;
+    }
+
+    /** Plans the creation of a new area the first time this row uses it. */
+    private useArea(plan: RowPlan, area: AreaRef) {
+        if (area.id !== null || area.planned) return;
+        area.planned = true;
+        const type = area.newType!;
+        plan.write(`Created top-level geographic area ${q(area.name)} (${type.toLowerCase()})`, ['geographicAreas', 'created'], async () => {
+            const created = await this.tx.geographicArea.create({ data: { name: area.name, areaType: type } });
+            area.id = created.id;
+            // Later rows naming the area now find it.
+            this.areas.add({ id: created.id, name: created.name, context: 'top-level' });
+        });
+    }
+
     // -------------------------------------------------------------- venues
 
     private async planVenue(plan: RowPlan, slot: 'venue' | 'homeVenue' | 'activityVenue'): Promise<VenueRef | undefined> {
@@ -474,7 +541,7 @@ class ImportRun {
         if (!v) return undefined;
         const primary = slot === 'venue';
         const errorsBefore = plan.errors.length;
-        const area = this.reference(plan, this.areas, slot, 'geographicArea');
+        const area = this.geographicArea(plan, slot);
         let venueType: VenueType | null | undefined;
         if (v.venueType !== undefined) {
             venueType = parseVenueType(v.venueType);
@@ -508,16 +575,17 @@ class ImportRun {
                 plan.errors.push(`${SLOT_LABEL[slot]}: give a name or an address to find or create the ${what}`);
                 return undefined;
             }
-            pendingKey = [v.name, v.address, area?.id].map((x) => (x ? keyOf(x) : '')).join('|');
+            pendingKey = [v.name, v.address, area && (area.id ?? `new:${area.name}`)].map((x) => (x ? keyOf(x) : '')).join('|');
             const pending = plan.newVenues.get(pendingKey);
             if (pending) return pending;
-            const matches = await this.tx.venue.findMany({
+            // No venue can be in an area that does not exist yet.
+            const matches = area && area.id === null ? [] : await this.tx.venue.findMany({
                 where: {
                     AND: [
                         this.scope.venueWhere(),
                         v.name ? { name: { equals: v.name, mode: 'insensitive' } } : {},
                         v.address ? { address: { equals: v.address, mode: 'insensitive' } } : {},
-                        area ? { geographicAreaId: area.id } : {},
+                        area ? { geographicAreaId: area.id! } : {},
                     ],
                 },
                 take: 2,
@@ -543,13 +611,16 @@ class ImportRun {
                 };
                 set('name', 'name', v.name, v.name === existing.name);
                 set('address', 'address', v.address, v.address === existing.address);
-                set('geographicArea', 'geographic area', area && { connect: { id: area.id } }, area?.id === existing.geographicAreaId);
+                // A new area's ID is known only once it is created, so the connect is filled in when applied.
+                set('geographicArea', 'geographic area', area && { connect: { id: area.id ?? '' } }, area?.id === existing.geographicAreaId);
                 set('venueType', 'type', venueType ?? undefined, venueType === existing.venueType);
                 set('latitude', 'latitude', latitude, latitude !== undefined && existing.latitude?.toNumber() === latitude);
                 set('longitude', 'longitude', longitude, longitude !== undefined && existing.longitude?.toNumber() === longitude);
                 if (changed.length > 0) {
                     const venueId = existing.id;
+                    if (changes.geographicArea && area) this.useArea(plan, area);
                     plan.write(`Updated venue ${q(v.name ?? existing.name)} (${changed.join(', ')})`, ['venues', 'updated'], async () => {
+                        if (changes.geographicArea && area) changes.geographicArea = { connect: { id: area.id! } };
                         await this.tx.venue.update({ where: { id: venueId }, data: { ...changes, version: { increment: 1 } } });
                     });
                 }
@@ -571,12 +642,13 @@ class ImportRun {
         const name = v.name ?? v.address!;
         const ref: VenueRef = { id: null, label: name };
         plan.newVenues.set(pendingKey!, ref);
+        this.useArea(plan, area!);
         plan.write(`Created venue ${q(name)} in ${area!.name}`, ['venues', 'created'], async () => {
             const created = await this.tx.venue.create({
                 data: {
                     name,
                     address: v.address!,
-                    geographicAreaId: area!.id,
+                    geographicAreaId: area!.id!,
                     // A new home is a private residence unless the file says otherwise.
                     venueType: venueType ?? (slot === 'homeVenue' ? VenueType.PRIVATE_RESIDENCE : null),
                     latitude,

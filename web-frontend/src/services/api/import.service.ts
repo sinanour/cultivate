@@ -46,7 +46,7 @@ export interface ImportRequest {
     geographicAreaId?: string | null;
 }
 
-export type ImportCountKey = 'venues' | 'participants' | 'activities' | 'participation' | 'homeVenues' | 'activityVenues' | 'populations';
+export type ImportCountKey = 'geographicAreas' | 'venues' | 'participants' | 'activities' | 'participation' | 'homeVenues' | 'activityVenues' | 'populations';
 
 export interface ImportReport {
     dryRun: boolean;

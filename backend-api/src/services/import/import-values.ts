@@ -1,4 +1,4 @@
-import { ActivityStatus, VenueType } from '@prisma/client';
+import { ActivityStatus, AreaType, VenueType } from '@prisma/client';
 
 /** How to read ambiguous numeric dates such as 03/04/2024. ISO dates (2024-04-03) are always unambiguous. */
 export type DateOrder = 'MDY' | 'DMY';
@@ -80,6 +80,16 @@ const VENUE_TYPES: Record<string, VenueType> = {
     residence: VenueType.PRIVATE_RESIDENCE,
     home: VenueType.PRIVATE_RESIDENCE,
 };
+
+const AREA_TYPES: Record<string, AreaType> = {
+    ...Object.fromEntries(Object.values(AreaType).map((t) => [t.toLowerCase(), t])),
+    neighborhood: AreaType.NEIGHBOURHOOD,
+};
+
+/** An area type from its name, case and spacing ignored ("Neighborhood" is accepted too). */
+export function parseAreaType(value: string): AreaType | null {
+    return AREA_TYPES[value.toLowerCase().replace(/[^a-z]/g, '')] ?? null;
+}
 
 export function parseVenueType(value: string): VenueType | null {
     return VENUE_TYPES[value.toLowerCase().replace(/[^a-z]/g, '')] ?? null;
