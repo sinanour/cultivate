@@ -17,6 +17,8 @@ export function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
+  // Import writes records, so it is offered to editors and administrators only
+  const canImport = user?.role === 'ADMINISTRATOR' || user?.role === 'EDITOR';
   const { isOnline } = useConnectionStatus();
   const { selectedGeographicAreaId } = useGlobalGeographicFilter();
   const isMobile = useMediaQuery(BREAKPOINTS.mobile);
@@ -65,8 +67,7 @@ export function AppLayout() {
       );
     }
 
-    // Import writes records, so it is offered to editors and administrators only
-    if (user?.role === 'ADMINISTRATOR' || user?.role === 'EDITOR') {
+    if (canImport) {
       managementItems.push({ type: 'link', text: createMenuItem('Import', 'upload'), href: '/import' });
     }
 
@@ -157,6 +158,21 @@ export function AppLayout() {
             },
           }}
           utilities={[
+            ...(canImport
+              ? [
+                  {
+                    type: 'button' as const,
+                    text: 'Import',
+                    iconName: 'upload' as const,
+                    href: '/import',
+                    onClick: (event: CustomEvent) => {
+                      // A plain click navigates in the app; modified clicks open the link normally
+                      event.preventDefault();
+                      navigate('/import');
+                    },
+                  },
+                ]
+              : []),
             {
               type: 'button',
               text: isOnline ? 'Online' : 'Offline',
