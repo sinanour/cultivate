@@ -71,12 +71,18 @@ import { GeocodingRoutes } from './routes/geocoding.routes';
 import { GeographicAuthorizationRoutes } from './routes/geographic-authorization.routes';
 import { MapDataRoutes } from './routes/map-data.routes';
 import { MergeRoutes } from './routes/merge.routes';
+import { parseTrustProxy } from './utils/trust-proxy.utils';
 
 // Load environment variables
 dotenv.config();
 
 const app: Application = express();
 const PORT = process.env.PORT || 3000;
+
+// The API sits behind one reverse proxy (nginx in the frontend container), so the client's IP is the last
+// X-Forwarded-For entry. Without this, every request appears to come from nginx and rate limits are shared.
+// TRUST_PROXY overrides the hop count for other topologies ("false" when nothing sits in front of the API).
+app.set('trust proxy', parseTrustProxy(process.env.TRUST_PROXY));
 
 // Initialize Prisma client
 const prisma = getPrismaClient();

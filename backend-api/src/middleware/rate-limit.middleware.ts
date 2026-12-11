@@ -1,4 +1,11 @@
-import { rateLimit } from 'express-rate-limit';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
+
+/**
+ * Counts each signed-in user separately, and everyone else by client IP (IPv6 grouped by /56 subnet).
+ * The client IP is only right when Express trusts the reverse proxy: see `trust proxy` in index.ts.
+ */
+export const userOrIpKey = (req: any): string =>
+    req.user?.userId ? `user:${req.user.userId}` : ipKeyGenerator(req.ip ?? '');
 
 /**
  * Rate limiter for authentication endpoints
@@ -38,21 +45,7 @@ export const mutationRateLimiter = rateLimit({
     },
     standardHeaders: true,
     legacyHeaders: false,
-    // Key by user ID if authenticated, otherwise by IP
-    // Use the default keyGenerator which properly handles IPv6
-    skip: (req: any) => {
-        // If user is authenticated, use a custom key based on user ID
-        if (req.user?.userId) {
-            // Store the user ID for the skip function to use
-            (req as any).rateLimitKey = `user:${req.user.userId}`;
-        }
-        return false;
-    },
-    keyGenerator: (req: any) => {
-        // Return custom key if set (for authenticated users)
-        // Otherwise, let the default keyGenerator handle IP (with IPv6 support)
-        return (req as any).rateLimitKey;
-    },
+    keyGenerator: userOrIpKey,
     handler: (_req, res) => {
         res.status(429).json({
             code: 'RATE_LIMIT_EXCEEDED',
@@ -76,21 +69,7 @@ export const queryRateLimiter = rateLimit({
     },
     standardHeaders: true,
     legacyHeaders: false,
-    // Key by user ID if authenticated, otherwise by IP
-    // Use the default keyGenerator which properly handles IPv6
-    skip: (req: any) => {
-        // If user is authenticated, use a custom key based on user ID
-        if (req.user?.userId) {
-            // Store the user ID for the skip function to use
-            (req as any).rateLimitKey = `user:${req.user.userId}`;
-        }
-        return false;
-    },
-    keyGenerator: (req: any) => {
-        // Return custom key if set (for authenticated users)
-        // Otherwise, let the default keyGenerator handle IP (with IPv6 support)
-        return (req as any).rateLimitKey;
-    },
+    keyGenerator: userOrIpKey,
     handler: (_req, res) => {
         res.status(429).json({
             code: 'RATE_LIMIT_EXCEEDED',
