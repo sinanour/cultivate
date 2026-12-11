@@ -36,7 +36,12 @@ import { CellLink } from "../bulk-edit/CellLink";
 import { BulkActions } from "../bulk-edit/BulkActions";
 import { BulkEditModal } from "../bulk-edit/BulkEditModal";
 import { participantBulkFields } from "../bulk-edit/bulkEditFields";
-import { optionalText, readOnlyEdit, textEdit, textValue } from "../bulk-edit/inlineEditors";
+import {
+  dateEdit,
+  optionalText,
+  textEdit,
+  textValue,
+} from "../bulk-edit/inlineEditors";
 
 const ITEMS_PER_PAGE = 100;
 
@@ -54,7 +59,8 @@ export function ParticipantList() {
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
 
   // Separate state variables for date range and property filters
-  const [dateRange, setDateRange] = useState<FilterGroupingState['dateRange']>(null);
+  const [dateRange, setDateRange] =
+    useState<FilterGroupingState["dateRange"]>(null);
   const [propertyFilterQuery, setPropertyFilterQuery] =
     useState<PropertyFilterProps.Query>({
       tokens: [],
@@ -142,9 +148,17 @@ export function ParticipantList() {
           // Predefined list - no async loading needed
           return [
             { propertyKey: "ageCohort", value: "Child", label: "Child" },
-            { propertyKey: "ageCohort", value: "Junior Youth", label: "Junior Youth" },
+            {
+              propertyKey: "ageCohort",
+              value: "Junior Youth",
+              label: "Junior Youth",
+            },
             { propertyKey: "ageCohort", value: "Youth", label: "Youth" },
-            { propertyKey: "ageCohort", value: "Young Adult", label: "Young Adult" },
+            {
+              propertyKey: "ageCohort",
+              value: "Young Adult",
+              label: "Young Adult",
+            },
             { propertyKey: "ageCohort", value: "Adult", label: "Adult" },
             { propertyKey: "ageCohort", value: "Unknown", label: "Unknown" },
           ];
@@ -179,7 +193,8 @@ export function ParticipantList() {
         groupValuesLabel: "Role values",
         operators: ["="],
         loadItems: async (filterText: string) => {
-          const { ParticipantRoleService } = await import("../../services/api/participant-role.service");
+          const { ParticipantRoleService } =
+            await import("../../services/api/participant-role.service");
           const roles = await ParticipantRoleService.searchRoles(filterText);
 
           // Cache both directions: UUID -> label and label -> UUID
@@ -222,7 +237,8 @@ export function ParticipantList() {
 
         // Fetch all roles to populate the cache
         if (roleTokens.length > 0) {
-          const { ParticipantRoleService } = await import("../../services/api/participant-role.service");
+          const { ParticipantRoleService } =
+            await import("../../services/api/participant-role.service");
           const roles = await ParticipantRoleService.getRoles();
           roles.forEach((role: any) => addToCache(role.id, role.name));
         }
@@ -304,33 +320,41 @@ export function ParticipantList() {
     }
 
     // Activity date range from FilterGroupingPanel's built-in DateRangePicker
-    if (dateRange?.type === 'absolute' && dateRange.startDate && dateRange.endDate) {
+    if (
+      dateRange?.type === "absolute" &&
+      dateRange.startDate &&
+      dateRange.endDate
+    ) {
       // Absolute date range
       params.filter!.activityStartDate = dateRange.startDate;
       params.filter!.activityEndDate = dateRange.endDate;
-    } else if (dateRange?.type === 'relative' && dateRange.amount && dateRange.unit) {
+    } else if (
+      dateRange?.type === "relative" &&
+      dateRange.amount &&
+      dateRange.unit
+    ) {
       // Relative date range - calculate absolute dates
       const now = new Date();
       const startDate = new Date(now);
 
       switch (dateRange.unit) {
-        case 'day':
+        case "day":
           startDate.setDate(now.getDate() - dateRange.amount);
           break;
-        case 'week':
-          startDate.setDate(now.getDate() - (dateRange.amount * 7));
+        case "week":
+          startDate.setDate(now.getDate() - dateRange.amount * 7);
           break;
-        case 'month':
+        case "month":
           startDate.setMonth(now.getMonth() - dateRange.amount);
           break;
-        case 'year':
+        case "year":
           startDate.setFullYear(now.getFullYear() - dateRange.amount);
           break;
       }
 
       // Format as YYYY-MM-DD
-      params.filter!.activityStartDate = startDate.toISOString().split('T')[0];
-      params.filter!.activityEndDate = now.toISOString().split('T')[0];
+      params.filter!.activityStartDate = startDate.toISOString().split("T")[0];
+      params.filter!.activityEndDate = now.toISOString().split("T")[0];
     }
 
     // Remove empty filter object if no filters
@@ -348,12 +372,7 @@ export function ParticipantList() {
     error,
     refetch,
   } = useQuery({
-    queryKey: [
-      "participants",
-      currentPageIndex,
-      ITEMS_PER_PAGE,
-      filterParams,
-    ],
+    queryKey: ["participants", currentPageIndex, ITEMS_PER_PAGE, filterParams],
     queryFn: async () => {
       const response = await ParticipantService.getParticipantsFlexible({
         page: currentPageIndex,
@@ -380,6 +399,8 @@ export function ParticipantList() {
     name: (value) => ({ name: textValue(value) }),
     email: (value) => ({ email: optionalText(value) }),
     phone: (value) => ({ phone: optionalText(value) }),
+    // The age cohort is calculated from the date of birth, so editing it sets the date of birth.
+    ageCohort: (value) => ({ dateOfBirth: textValue(value) || null }),
   });
 
   const deleteMutation = useMutation({
@@ -430,7 +451,8 @@ export function ParticipantList() {
     }
   };
 
-  const hasActiveFilters = propertyFilterQuery.tokens.length > 0 || dateRange !== null;
+  const hasActiveFilters =
+    propertyFilterQuery.tokens.length > 0 || dateRange !== null;
 
   // Pull-to-refresh handler
   const handlePullToRefresh = useCallback(async () => {
@@ -464,14 +486,16 @@ export function ParticipantList() {
           <Alert
             type="error"
             dismissible
-            onDismiss={() => { }}
+            onDismiss={() => {}}
             action={
               <Button onClick={() => refetch()} iconName="refresh">
                 Retry
               </Button>
             }
           >
-            {error instanceof Error ? error.message : "Failed to load participants"}
+            {error instanceof Error
+              ? error.message
+              : "Failed to load participants"}
           </Alert>
         )}
 
@@ -480,11 +504,14 @@ export function ParticipantList() {
           trackBy="id"
           selectionType={canEdit() ? "multi" : undefined}
           selectedItems={bulk.selectedItems}
-          onSelectionChange={({ detail }) => bulk.setSelectedItems(detail.selectedItems)}
+          onSelectionChange={({ detail }) =>
+            bulk.setSelectedItems(detail.selectedItems)
+          }
           submitEdit={canEdit() ? submitEdit : undefined}
           ariaLabels={{
             selectionGroupLabel: "Participant selection",
-            allItemsSelectionLabel: () => "Select all participants on this page",
+            allItemsSelectionLabel: () =>
+              "Select all participants on this page",
             itemSelectionLabel: (_data, item) => `Select ${item.name}`,
           }}
           columnDefinitions={[
@@ -493,18 +520,23 @@ export function ParticipantList() {
               header: "Name",
               cell: (item) => (
                 <>
-                  <CellLink><Link href={`/participants/${item.id}`}>
-                    <ParticipantDisplay
-                      participant={item}
-                      currentUserRole={user?.role || "READ_ONLY"}
-                    />
-                  </Link></CellLink>
+                  <CellLink>
+                    <Link href={`/participants/${item.id}`}>
+                      <ParticipantDisplay
+                        participant={item}
+                        currentUserRole={user?.role || "READ_ONLY"}
+                      />
+                    </Link>
+                  </CellLink>
                   {renderPopulationBadges(item.populations)}
                 </>
               ),
               sortingField: "name",
               editConfig: canEdit()
-                ? textEdit<Participant>("Name", (p) => p.name, { required: true, maxLength: 200 })
+                ? textEdit<Participant>("Name", (p) => p.name, {
+                    required: true,
+                    maxLength: 200,
+                  })
                 : undefined,
             },
             {
@@ -513,7 +545,13 @@ export function ParticipantList() {
               cell: (item) => item.ageCohort || "Unknown",
               sortingField: "ageCohort",
               editConfig: canEdit()
-                ? readOnlyEdit<Participant>("Age cohort", "Calculated from the date of birth. Change the date of birth on the participant's edit page.")
+                ? dateEdit<Participant>("Date of birth", (p) => p.dateOfBirth, {
+                    hint: "Date of birth.",
+                    validate: (v) =>
+                      new Date(v) < new Date()
+                        ? undefined
+                        : "Date of birth must be in the past",
+                  })
                 : undefined,
             },
             {
@@ -521,16 +559,21 @@ export function ParticipantList() {
               header: "Email",
               cell: (item) =>
                 item.email ? (
-                  <CellLink><Link href={`mailto:${item.email}`} external>
-                    {item.email}
-                  </Link></CellLink>
+                  <CellLink>
+                    <Link href={`mailto:${item.email}`} external>
+                      {item.email}
+                    </Link>
+                  </CellLink>
                 ) : (
                   "-"
                 ),
               sortingField: "email",
               editConfig: canEdit()
                 ? textEdit<Participant>("Email", (p) => p.email, {
-                    validate: (v) => (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? undefined : "Enter a valid email address"),
+                    validate: (v) =>
+                      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
+                        ? undefined
+                        : "Enter a valid email address",
                   })
                 : undefined,
             },
@@ -539,14 +582,18 @@ export function ParticipantList() {
               header: "Phone",
               cell: (item) =>
                 item.phone ? (
-                  <CellLink><Link href={`tel:${item.phone}`} external>
-                    {item.phone}
-                  </Link></CellLink>
+                  <CellLink>
+                    <Link href={`tel:${item.phone}`} external>
+                      {item.phone}
+                    </Link>
+                  </CellLink>
                 ) : (
                   "-"
                 ),
               editConfig: canEdit()
-                ? textEdit<Participant>("Phone", (p) => p.phone, { maxLength: 20 })
+                ? textEdit<Participant>("Phone", (p) => p.phone, {
+                    maxLength: 20,
+                  })
                 : undefined,
             },
             {
@@ -556,22 +603,22 @@ export function ParticipantList() {
               cell: (item) => {
                 const displayName =
                   user?.role === "PII_RESTRICTED" ? item.id : item.name;
-                return (
-                  canEdit() ? (
-                    <ButtonDropdown
-                      variant="normal"
-                      expandToViewport
-                      mainAction={{
-                        text: "Edit",
-                        onClick: () => handleEdit(item),
-                        iconName: "edit"
-                      }}
-                      items={[{ id: "remove", text: "Remove", iconName: "remove" }]}
-                      onItemClick={() => handleDelete(item)}
-                      ariaLabel={`Edit ${displayName}`}
-                    />
-                  ) : null
-                );
+                return canEdit() ? (
+                  <ButtonDropdown
+                    variant="normal"
+                    expandToViewport
+                    mainAction={{
+                      text: "Edit",
+                      onClick: () => handleEdit(item),
+                      iconName: "edit",
+                    }}
+                    items={[
+                      { id: "remove", text: "Remove", iconName: "remove" },
+                    ]}
+                    onItemClick={() => handleDelete(item)}
+                    ariaLabel={`Edit ${displayName}`}
+                  />
+                ) : null;
               },
             },
           ]}
@@ -655,7 +702,8 @@ export function ParticipantList() {
                 </SpaceBetween>
               }
             >
-              Participants {totalCount > 0 && `(${totalCount.toLocaleString()})`}
+              Participants{" "}
+              {totalCount > 0 && `(${totalCount.toLocaleString()})`}
             </Header>
           }
           pagination={
@@ -675,7 +723,11 @@ export function ParticipantList() {
         />
         <BulkEditModal
           visible={bulkEditOpen}
-          subject={pluralize(bulk.selectedItems.length, "participant", "participants")}
+          subject={pluralize(
+            bulk.selectedItems.length,
+            "participant",
+            "participants",
+          )}
           fields={participantBulkFields()}
           onDismiss={() => setBulkEditOpen(false)}
           onApply={async (changes) => {
@@ -686,7 +738,7 @@ export function ParticipantList() {
         <ConfirmationDialog
           visible={confirmDelete !== null}
           title="Remove Participant"
-          message={`Are you sure you want to remove "${confirmDelete ? (user?.role === "PII_RESTRICTED" ? confirmDelete.id : confirmDelete.name) : ''}"?`}
+          message={`Are you sure you want to remove "${confirmDelete ? (user?.role === "PII_RESTRICTED" ? confirmDelete.id : confirmDelete.name) : ""}"?`}
           confirmLabel="Remove"
           cancelLabel="Cancel"
           variant="destructive"

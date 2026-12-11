@@ -119,6 +119,20 @@ describe('Bulk edit and bulk delete', () => {
             expect((await patch('participants', f.adminToken, { ids: [f.pNone], changes: { phone: '1' } })).status).toBe(200);
         });
 
+        it('sets the date of birth from the Age Cohort column and returns the recalculated cohort', async () => {
+            const dateOfBirth = `${new Date().getFullYear() - 8}-01-01`;
+            const res = await patch('participants', f.editorToken, { ids: [f.pA], changes: { dateOfBirth } });
+            expect(res.status).toBe(200);
+            expect(res.body.data.items[0]).toMatchObject({ ageCohort: 'Child' });
+            expect((await prisma.participant.findUniqueOrThrow({ where: { id: f.pA } })).dateOfBirth).toEqual(day(dateOfBirth));
+
+            const cleared = await patch('participants', f.editorToken, { ids: [f.pA], changes: { dateOfBirth: null } });
+            expect(cleared.body.data.items[0]).toMatchObject({ ageCohort: 'Unknown', dateOfBirth: null });
+
+            const future = await patch('participants', f.editorToken, { ids: [f.pA], changes: { dateOfBirth: `${new Date().getFullYear() + 1}-01-01` } });
+            expect(future.status).toBe(400);
+        });
+
         it('sets an email on one participant only', async () => {
             const res = await patch('participants', f.adminToken, { ids: [f.pA, f.pNone], changes: { email: 'same@example.com' } });
             expect(res.status).toBe(400);

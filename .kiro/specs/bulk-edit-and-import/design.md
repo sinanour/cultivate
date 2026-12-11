@@ -44,7 +44,7 @@ Modelled on Parsimony's expenses page, using CloudScape's Table features:
   target rows the user is currently looking at.
 * **Inline cell editing** (`submitEdit` + `editConfig`) on every stored field the tables show. Each cell edit
   is saved immediately through the bulk endpoint with a single ID and the row's version, so inline and bulk edits
-  share one authorization path. Calculated columns (a participant's age cohort) show a lock explaining why.
+  share one authorization path. The calculated Age Cohort column edits the date of birth it is calculated from.
 * **Links keep working.** CloudScape starts editing when a click reaches an editable cell, so links inside such
   cells (names, geographic area, email, phone) are wrapped in `CellLink`, which stops the click at the link: the
   link navigates, and a click elsewhere in the cell or on its pencil button edits.
@@ -80,7 +80,7 @@ Changeable fields:
 | Entity      | Inline                                                  | Set values on N…                                                |
 |-------------|---------------------------------------------------------|-----------------------------------------------------------------|
 | Venue       | name, address, geographic area, venue type              | geographic area, venue type                                     |
-| Participant | name, email, phone (age cohort is calculated, read-only) | home venue (+ since date), add/remove populations, registration |
+| Participant | name, email, phone, date of birth (through the Age Cohort column) | home venue (+ since date), add/remove populations, registration |
 | Activity    | name, type, start date, end date, status                | status, activity type, end date, venue (+ since date)           |
 
 Email cannot be set on more than one participant at once (it is unique). Moving a participant or activity

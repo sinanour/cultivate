@@ -69,11 +69,11 @@ const DATE_EDITOR_MIN_WIDTH = 250;
 export function dateEdit<T>(
     label: string,
     get: (item: T) => string | null | undefined,
-    options: { required?: boolean; validate?: (value: string, item: T) => string | undefined } = {}
+    options: { required?: boolean; validate?: (value: string, item: T) => string | undefined; hint?: string } = {}
 ): TableProps.EditConfig<T> {
     return {
         ...base(label),
-        constraintText: options.required ? 'YYYY/MM/DD' : 'YYYY/MM/DD. Leave empty to clear.',
+        constraintText: [options.hint, options.required ? 'YYYY/MM/DD' : 'YYYY/MM/DD. Leave empty to clear.'].filter(Boolean).join(' '),
         validation: (item, value) => {
             if (value === undefined) return undefined;
             const v = String(value);
@@ -114,14 +114,5 @@ export function customEdit<T>(
         ...base(label),
         validation: (_item, value) => (options.required && value !== undefined && !value ? `${label} is required` : undefined),
         editingCell: (item, { currentValue, setValue }) => render((currentValue as string | undefined) ?? get(item) ?? '', setValue),
-    };
-}
-
-/** A column that cannot be edited inline; the cell shows a lock with the reason. */
-export function readOnlyEdit<T>(label: string, reason: string): TableProps.EditConfig<T> {
-    return {
-        ...base(label),
-        disabledReason: () => reason,
-        editingCell: () => null,
     };
 }
