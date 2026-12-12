@@ -10,7 +10,7 @@ Progressive Web Application (PWA) built with React 18+, TypeScript, and Vite tha
 - **React Query** (TanStack Query) for server state management
 - **Dexie.js** for IndexedDB offline storage
 - **Leaflet** for interactive maps
-- **Recharts** for data visualization
+- **CloudScape charts** for data visualization
 - **Vitest** and React Testing Library for testing
 - **fast-check** for property-based testing
 

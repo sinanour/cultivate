@@ -15,7 +15,9 @@ import Spinner from '@cloudscape-design/components/spinner';
 import Pagination from '@cloudscape-design/components/pagination';
 import Select from '@cloudscape-design/components/select';
 import type { PropertyFilterProps } from '@cloudscape-design/components/property-filter';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import BarChart from '@cloudscape-design/components/bar-chart';
+import PieChart from '@cloudscape-design/components/pie-chart';
+import Button from '@cloudscape-design/components/button';
 import Badge from '@cloudscape-design/components/badge';
 import { AnalyticsService, type EngagementMetricsParams } from '../../services/api/analytics.service';
 import { parseEngagementWireFormat, type ParsedEngagementRow } from '../../utils/wireFormatParser';
@@ -24,6 +26,8 @@ import { activityCategoryService } from '../../services/api/activity-category.se
 import { ActivityTypeService } from '../../services/api/activity-type.service';
 import { VenueService } from '../../services/api/venue.service';
 import { PopulationService } from '../../services/api/population.service';
+import { GroupedBarChart } from '../common/GroupedBarChart';
+import { CARTESIAN_CHART_I18N, PIE_CHART_I18N } from '../../utils/chart.constants';
 import { InteractiveLegend, useInteractiveLegend, type LegendItem } from '../common/InteractiveLegend';
 import { 
   FilterGroupingPanel, 
@@ -56,63 +60,14 @@ function toISODateTime(dateString: string, isEndOfDay = false): string {
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8', '#82CA9D'];
 
-// Bar chart styling constants
-const BAR_CHART_MAX_BAR_SIZE = 60;
-const BAR_CHART_GAP = 0;
-const BAR_CHART_CATEGORY_GAP = '20%';
-
 // LocalStorage key for Activities chart view mode
 const ACTIVITIES_CHART_VIEW_MODE_KEY = 'activitiesChartViewMode';
 
 // View mode options
 type ActivitiesViewMode = 'type' | 'category';
 
-// Custom tick component for geographic breakdown chart Y-axis
-// Renders area name with area type badge underneath using CloudScape Badge component
-interface GeographicAreaTickProps {
-  x?: number;
-  y?: number;
-  payload?: {
-    value: string; // This will be the geographicAreaName
-    index: number;
-  };
-  areaTypeMap: Map<string, string>; // Map from area name to area type
-}
-
-const GeographicAreaTick: React.FC<GeographicAreaTickProps> = ({ x = 0, y = 0, payload, areaTypeMap }) => {
-  if (!payload) return null;
-  
-  const areaName = payload.value;
-  const areaType = areaTypeMap.get(areaName);
-  
-  if (!areaType) {
-    // Fallback to just rendering the name if no area type found
-    return (
-      <g transform={`translate(${x},${y})`}>
-        <text x={0} y={0} dy={4} textAnchor="end" fill="#666" fontSize={12}>
-          {areaName}
-        </text>
-      </g>
-    );
-  }
-  
-  const badgeColor = getAreaTypeBadgeColor(areaType as AreaType);
-  
-  return (
-    <g transform={`translate(${x},${y})`}>
-      {/* Area name on first line */}
-      <text x={0} y={-12} dy={4} textAnchor="end" fill="#666" fontSize={12} fontWeight="500">
-        {areaName}
-      </text>
-      {/* Area type badge on second line using foreignObject to embed CloudScape Badge */}
-      <foreignObject x={-180} y={0} width={180} height={24}>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>
-          <Badge color={badgeColor}>{areaType}</Badge>
-        </div>
-      </foreignObject>
-    </g>
-  );
-};
+// Minimum height per geographic area row, so two-line labels and three grouped bars stay legible
+const GEOGRAPHIC_ROW_HEIGHT = 40;
 
 interface EngagementDashboardProps {
   runReportTrigger?: number; // Increment this to trigger report execution
@@ -1099,6 +1054,16 @@ export function EngagementDashboard({ runReportTrigger = 0, onLoadingChange }: E
     ? activitiesByTypeChartData 
     : activitiesByCategoryChartData;
 
+  // Choose series from the data that actually exists, since the date range filter may not be applied yet
+  const activitiesChartSeries: LegendItem[] = (
+    activitiesChartData[0]?.['At Start'] !== undefined
+      ? [
+          { name: 'At Start', color: '#0088FE' },
+          { name: 'At End', color: '#00C49F' },
+        ]
+      : [{ name: 'Count', color: '#00C49F' }]
+  ).filter(item => activitiesLegend.isSeriesVisible(item.name));
+
   // Pull-to-refresh handler
   const handlePullToRefresh = useCallback(async () => {
     // Invalidate caches
@@ -1555,23 +1520,11 @@ export function EngagementDashboard({ runReportTrigger = 0, onLoadingChange }: E
                   onVisibilityChange={activitiesLegend.handleVisibilityChange}
                 />
               )}
-              <ResponsiveContainer width="100%" height={400}>
-                <BarChart data={activitiesChartData} barGap={BAR_CHART_GAP} barCategoryGap={BAR_CHART_CATEGORY_GAP} maxBarSize={BAR_CHART_MAX_BAR_SIZE}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="name" />
-                  <YAxis />
-                  <Tooltip />
-                  {/* Render bars based on what data actually exists */}
-                  {activitiesChartData.length > 0 && activitiesChartData[0]['At Start'] !== undefined ? (
-                    <>
-                      <Bar dataKey="At Start" fill="#0088FE" />
-                      <Bar dataKey="At End" fill="#00C49F" />
-                    </>
-                  ) : (
-                    <Bar dataKey="Count" fill="#00C49F" />
-                  )}
-                </BarChart>
-              </ResponsiveContainer>
+              <GroupedBarChart
+                data={activitiesChartData}
+                series={activitiesChartSeries}
+                ariaLabel="Activities"
+              />
             </>
           ) : (
             <Box textAlign="center" padding="l">
@@ -1624,20 +1577,11 @@ export function EngagementDashboard({ runReportTrigger = 0, onLoadingChange }: E
               onVisibilityChange={lifecycleLegend.handleVisibilityChange}
             />
             {lifecycleData.length > 0 ? (
-              <ResponsiveContainer width="100%" height={400}>
-                <BarChart data={lifecycleData} barGap={BAR_CHART_GAP} barCategoryGap={BAR_CHART_CATEGORY_GAP} maxBarSize={BAR_CHART_MAX_BAR_SIZE}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="name" />
-                  <YAxis />
-                  <Tooltip />
-                  {lifecycleLegend.isSeriesVisible('Started') && (
-                    <Bar dataKey="Started" fill="#0088FE" name="Started" />
-                  )}
-                  {lifecycleLegend.isSeriesVisible('Completed') && (
-                    <Bar dataKey="Completed" fill="#00C49F" name="Completed" />
-                  )}
-                </BarChart>
-              </ResponsiveContainer>
+              <GroupedBarChart
+                data={lifecycleData}
+                series={lifecycleLegend.getVisibleSeries()}
+                ariaLabel="Activity Lifecycle Events"
+              />
             ) : (
               <Box textAlign="center" padding="l">
                 <b>No activity lifecycle events for the selected {activitiesViewMode === 'type' ? 'activity types' : 'activity categories'}</b>
@@ -1662,29 +1606,16 @@ export function EngagementDashboard({ runReportTrigger = 0, onLoadingChange }: E
                   />
                 )}
                 {activityCategoryPieData.filter(cat => activityCategoryLegend.isSeriesVisible(cat.name)).length > 0 ? (
-                  <ResponsiveContainer width="100%" height={300}>
-                    <PieChart>
-                      <Pie
-                        data={activityCategoryPieData.filter(cat => 
-                          activityCategoryLegend.isSeriesVisible(cat.name)
-                        )}
-                        cx="50%"
-                        cy="50%"
-                        labelLine={false}
-                        label={(entry) => `${entry.name}: ${entry.value}`}
-                        outerRadius={80}
-                        fill="#8884d8"
-                        dataKey="value"
-                      >
-                        {activityCategoryPieData
-                          .filter(cat => activityCategoryLegend.isSeriesVisible(cat.name))
-                          .map((category) => (
-                            <Cell key={`cell-${category.name}`} fill={categoryColorMap[category.name]} />
-                          ))}
-                      </Pie>
-                      <Tooltip />
-                    </PieChart>
-                  </ResponsiveContainer>
+                  <PieChart
+                    data={activityCategoryPieData
+                      .filter(item => activityCategoryLegend.isSeriesVisible(item.name))
+                      .map(item => ({ title: item.name, value: item.value, color: categoryColorMap[item.name] }))}
+                    segmentDescription={segment => String(segment.value)}
+                    ariaLabel="Activities by Category"
+                    i18nStrings={PIE_CHART_I18N}
+                    hideFilter
+                    hideLegend
+                  />
                 ) : (
                   <Box textAlign="center" padding="l">
                     <b>All categories are hidden. Toggle legend items to show data.</b>
@@ -1713,29 +1644,16 @@ export function EngagementDashboard({ runReportTrigger = 0, onLoadingChange }: E
                   />
                 )}
                 {roleDistributionChartData.filter(role => roleDistributionLegend.isSeriesVisible(role.name)).length > 0 ? (
-                  <ResponsiveContainer width="100%" height={300}>
-                    <PieChart>
-                      <Pie
-                        data={roleDistributionChartData.filter(role => 
-                          roleDistributionLegend.isSeriesVisible(role.name)
-                        )}
-                        cx="50%"
-                        cy="50%"
-                        labelLine={false}
-                        label={(entry) => `${entry.name}: ${entry.value}`}
-                        outerRadius={80}
-                        fill="#8884d8"
-                        dataKey="value"
-                      >
-                        {roleDistributionChartData
-                          .filter(role => roleDistributionLegend.isSeriesVisible(role.name))
-                          .map((role) => (
-                            <Cell key={`cell-${role.name}`} fill={roleColorMap[role.name]} />
-                          ))}
-                      </Pie>
-                      <Tooltip />
-                    </PieChart>
-                  </ResponsiveContainer>
+                  <PieChart
+                    data={roleDistributionChartData
+                      .filter(item => roleDistributionLegend.isSeriesVisible(item.name))
+                      .map(item => ({ title: item.name, value: item.value, color: roleColorMap[item.name] }))}
+                    segmentDescription={segment => String(segment.value)}
+                    ariaLabel="Role Distribution"
+                    i18nStrings={PIE_CHART_I18N}
+                    hideFilter
+                    hideLegend
+                  />
                 ) : (
                   <Box textAlign="center" padding="l">
                     <b>All roles are hidden. Toggle legend items to show data.</b>
@@ -1779,91 +1697,49 @@ export function EngagementDashboard({ runReportTrigger = 0, onLoadingChange }: E
                 series={geographicBreakdownLegendItems}
                 onVisibilityChange={geographicBreakdownLegend.handleVisibilityChange}
               />
-              <ResponsiveContainer width="100%" height={400}>
-              <BarChart 
-                data={geographicBreakdown} 
-                layout="vertical"
-                barGap={BAR_CHART_GAP} 
-                maxBarSize={BAR_CHART_MAX_BAR_SIZE}
-                margin={{ left: 20 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis type="number" />
-                <YAxis 
-                  type="category" 
-                  dataKey="geographicAreaName" 
-                  width={180}
-                  tick={<GeographicAreaTick 
-                    areaTypeMap={new Map(
-                      geographicBreakdown.map(area => [area.geographicAreaName, area.areaType])
-                    )}
-                  />}
-                />
-                <Tooltip 
-                  content={({ active, payload }) => {
-                    if (active && payload && payload.length) {
-                      const data = payload[0].payload;
-                      return (
-                        <div style={{ padding: '8px', backgroundColor: 'white', border: '1px solid #ccc' }}>
-                          <div style={{ marginBottom: '4px', fontWeight: 'bold' }}>{data.geographicAreaName}</div>
-                          <div style={{ marginBottom: '4px', fontSize: '12px' }}>
-                            <Badge color={getAreaTypeBadgeColor(data.areaType as AreaType)}>{data.areaType}</Badge>
-                          </div>
-                          <div>Activities: {data.activityCount}</div>
-                          <div>Participants: {data.participantCount}</div>
-                          <div>Participation: {data.participationCount}</div>
-                          {data.hasChildren && (
-                            <div style={{ marginTop: '4px', fontSize: '12px', color: '#0073bb' }}>
-                              Click to drill down
-                            </div>
-                          )}
-                        </div>
-                      );
-                    }
-                    return null;
-                  }}
-                />
-                {geographicBreakdownLegend.isSeriesVisible('Activities') && (
-                  <Bar 
-                    dataKey="activityCount" 
-                    fill="#0088FE" 
-                    name="Activities"
-                    cursor="pointer"
-                    onClick={(data: any) => {
-                      if (data && data.hasChildren) {
-                        setGeographicAreaFilter(data.geographicAreaId);
-                      }
-                    }}
-                  />
-                )}
-                {geographicBreakdownLegend.isSeriesVisible('Participants') && (
-                  <Bar 
-                    dataKey="participantCount" 
-                    fill="#00C49F" 
-                    name="Participants"
-                    cursor="pointer"
-                    onClick={(data: any) => {
-                      if (data && data.hasChildren) {
-                        setGeographicAreaFilter(data.geographicAreaId);
-                      }
-                    }}
-                  />
-                )}
-                {geographicBreakdownLegend.isSeriesVisible('Participation') && (
-                  <Bar 
-                    dataKey="participationCount" 
-                    fill="#FFBB28" 
-                    name="Participation"
-                    cursor="pointer"
-                    onClick={(data: any) => {
-                      if (data && data.hasChildren) {
-                        setGeographicAreaFilter(data.geographicAreaId);
-                      }
-                    }}
-                  />
-                )}
-              </BarChart>
-            </ResponsiveContainer>
+              <BarChart<string>
+                // Remount on drill-down so a pinned popover doesn't outlive the area it describes
+                key={selectedGeographicAreaId ?? 'all'}
+                series={geographicBreakdownLegend.getVisibleSeries().map(({ name, color, dataKey }) => ({
+                  type: 'bar' as const,
+                  title: name,
+                  color,
+                  data: geographicBreakdown.map(area => ({
+                    x: area.geographicAreaId,
+                    y: area[dataKey as 'activityCount' | 'participantCount' | 'participationCount'],
+                  })),
+                }))}
+                horizontalBars
+                xScaleType="categorical"
+                // Areas are keyed by ID because names aren't unique; axis labels only support plain text
+                xTickFormatter={id => {
+                  const area = geographicBreakdown.find(a => a.geographicAreaId === id);
+                  return area ? `${area.geographicAreaName}\n${area.areaType}` : '';
+                }}
+                detailPopoverFooter={id => {
+                  const area = geographicBreakdown.find(a => a.geographicAreaId === id);
+                  if (!area) return null;
+                  return (
+                    <SpaceBetween size="xs" direction="horizontal" alignItems="center">
+                      <Badge color={getAreaTypeBadgeColor(area.areaType as AreaType)}>{area.areaType}</Badge>
+                      {area.hasChildren && (
+                        <Button
+                          variant="inline-link"
+                          ariaLabel={`Drill down into ${area.geographicAreaName}`}
+                          onClick={() => setGeographicAreaFilter(area.geographicAreaId)}
+                        >
+                          Drill down
+                        </Button>
+                      )}
+                    </SpaceBetween>
+                  );
+                }}
+                height={Math.max(400, geographicBreakdown.length * GEOGRAPHIC_ROW_HEIGHT)}
+                ariaLabel="Geographic Breakdown"
+                i18nStrings={CARTESIAN_CHART_I18N}
+                hideFilter
+                hideLegend
+              />
             
             {/* Pagination controls for geographic breakdown */}
               {geographicBreakdownPagination && (

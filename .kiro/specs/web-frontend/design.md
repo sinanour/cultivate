@@ -985,13 +985,13 @@ src/
   - Displays area type badge underneath the geographic area name in chart labels
   - Uses getAreaTypeBadgeColor() utility function to determine badge color for each area type
   - Formats chart labels with area name on first line and area type badge on second line
-  - Implements custom tick component or label formatter for recharts to render multi-line labels with badges
+  - Uses the CloudScape BarChart tick formatter to render the area type as plain text on the second label line (axis labels cannot contain components), and shows the colored badge in the detail popover
   - Allows users to click legend items to toggle individual data series on/off
   - Visually indicates hidden series with dimmed text or reduced opacity
   - Adjusts chart scales dynamically when series are toggled
   - Provides hover states and keyboard navigation for legend items
-- Allows drilling down into child geographic areas
-- Uses recharts library for data visualization
+- Allows drilling down into child geographic areas via a link in the chart detail popover
+- Uses CloudScape chart components for data visualization
 - Displays all-time metrics when no date range specified
 - Synchronizes all filter and grouping parameters with URL query parameters:
   - Filter parameters: activityCategory, activityType, venue, geographicArea, startDate, endDate
@@ -1072,7 +1072,7 @@ src/
   - "By Category"
 - When "By Type" selected: groups and displays data by activity type
 - When "By Category" selected: groups and displays data by activity category
-- Displays two data series using recharts BarChart:
+- Displays two data series using the CloudScape BarChart (via GroupedBarChart):
   - "Started" series (activities with startDate within time period or all time) - blue color (#0088FE)
   - "Completed" series (activities with endDate within time period and status COMPLETED, or all completed) - green color (#00C49F)
 - Displays interactive legend allowing users to toggle individual data series (Started/Completed) on/off
@@ -1171,7 +1171,7 @@ src/
 - Provides info icons next to "Participant Growth" and "Participation Growth" boxes (displayed in "All" view mode)
 - When info icon next to Participant Growth is clicked, displays popover explaining "Unique Participants: The count of distinct individuals involved in activities. The same person involved in multiple activities is counted only once."
 - When info icon next to Participation Growth is clicked, displays popover explaining "Total Participation: The sum of all participant-activity associations. The same person involved in 3 activities contributes 3 to this count."
-- Uses recharts for line charts
+- Uses CloudScape AreaChart for time-series charts (via TimeSeriesAreaChart)
 - Synchronizes filter parameters with URL query parameters:
   - Period parameter: `?period=MONTH`
   - Absolute date range: `?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD`
@@ -1422,12 +1422,12 @@ src/
 
 **InteractiveLegend**
 - Reusable component for making chart legends interactive across all multi-series charts
-- Wraps recharts Legend component with click handlers and state management
+- Replaces the built-in CloudScape chart legend and filter (hidden via hideLegend and hideFilter) with click-to-toggle items
 - Maintains visibility state for each data series (visible/hidden)
 - Provides onClick handler for legend items to toggle series visibility
 - Applies visual styling to indicate hidden series (opacity: 0.5, text-decoration: line-through, or dimmed color)
 - Provides hover states (cursor: pointer, slight highlight) to indicate legend items are clickable
-- Integrates with recharts charts by controlling which series are rendered
+- Integrates with CloudScape charts by controlling which series are passed to them
 - Ensures at least one series remains visible (prevents hiding all series)
 - Provides keyboard navigation support (Tab to focus, Enter/Space to toggle)
 - Includes ARIA attributes for accessibility (role="button", aria-pressed, aria-label)
@@ -1436,7 +1436,7 @@ src/
 **Implementation Details:**
 - Accepts props: chartId (unique identifier), series (array of series names), onVisibilityChange callback
 - Returns visibility state object mapping series names to boolean values
-- Can be used with recharts LineChart, BarChart, AreaChart, PieChart, and other chart types
+- Can be used with CloudScape LineChart, BarChart, AreaChart, PieChart, and other chart types
 - Integrates seamlessly with existing chart configurations
 
 **ProgressIndicator**
