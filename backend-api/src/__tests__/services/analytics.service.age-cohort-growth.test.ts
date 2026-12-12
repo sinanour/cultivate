@@ -152,6 +152,7 @@ describe('AnalyticsService - Growth Metrics by Age Cohort', () => {
                     startDate: new Date('2025-01-01'),
                     endDate: new Date('2025-12-31'),
                     groupBy: GroupingDimension.AGE_COHORT,
+                    activityTypeIds: [activityTypeId], // Isolate to this test's data
                 }
             );
 
@@ -225,6 +226,7 @@ describe('AnalyticsService - Growth Metrics by Age Cohort', () => {
                     startDate: new Date('2025-01-01'),
                     endDate: new Date('2025-12-31'),
                     groupBy: GroupingDimension.AGE_COHORT,
+                    activityTypeIds: [activityTypeId], // Isolate to this test's data
                 }
             );
 
@@ -290,6 +292,7 @@ describe('AnalyticsService - Growth Metrics by Age Cohort', () => {
                     startDate: new Date('2024-01-01'),
                     endDate: new Date('2025-12-31'),
                     groupBy: GroupingDimension.AGE_COHORT,
+                    activityTypeIds: [activityTypeId], // Isolate to this test's data
                 }
             );
 
@@ -348,6 +351,7 @@ describe('AnalyticsService - Growth Metrics by Age Cohort', () => {
                     startDate: new Date('2025-02-01'),
                     endDate: new Date('2025-02-28'),
                     groupBy: GroupingDimension.AGE_COHORT,
+                    activityTypeIds: [activityTypeId], // Isolate to this test's data
                 }
             );
 
@@ -416,6 +420,7 @@ describe('AnalyticsService - Growth Metrics by Age Cohort', () => {
                     endDate: new Date('2025-12-31'),
                     populationIds: [population.id],
                     groupBy: GroupingDimension.AGE_COHORT,
+                    activityTypeIds: [activityTypeId], // Isolate to this test's data
                 }
             );
 
@@ -528,7 +533,7 @@ describe('AnalyticsService - Growth Metrics by Age Cohort', () => {
             );
 
             // All cohorts should have zero values
-            Object.values(AgeCohort).forEach(cohort => {
+            Object.values(AgeCohort).filter(cohort => cohort !== AgeCohort.DECEASED).forEach(cohort => {
                 const cohortData = result.groupedTimeSeries![cohort][0];
                 expect(cohortData.uniqueParticipants).toBe(0);
                 expect(cohortData.uniqueActivities).toBe(0);

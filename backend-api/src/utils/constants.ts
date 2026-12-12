@@ -46,6 +46,8 @@ export enum AgeCohort {
     YOUNG_ADULT = 'Young Adult',
     ADULT = 'Adult',
     UNKNOWN = 'Unknown',
+    /** Participants with a date of death in the past, whatever their age was. */
+    DECEASED = 'Deceased',
 }
 
 // Sync Operation Types

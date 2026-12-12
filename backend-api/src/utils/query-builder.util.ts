@@ -170,6 +170,7 @@ export function getValidFieldNames(entityType: string): string[] {
             'phone',
             'notes',
             'dateOfBirth',
+            'dateOfDeath',
             'dateOfRegistration',
             'nickname',
             'createdAt',

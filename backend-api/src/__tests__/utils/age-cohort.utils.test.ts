@@ -1,4 +1,4 @@
-import { calculateAgeCohort, convertCohortToDateRange, buildAgeCohortFilter, AgeCohort, validateAgeCohorts } from '../../utils/age-cohort.utils';
+import { calculateAgeCohort, calculateParticipantCohort, convertCohortToDateRange, buildAgeCohortFilter, AgeCohort, validateAgeCohorts } from '../../utils/age-cohort.utils';
 
 describe('Age Cohort Utils', () => {
     describe('calculateAgeCohort', () => {
@@ -108,30 +108,48 @@ describe('Age Cohort Utils', () => {
     });
 
     describe('buildAgeCohortFilter', () => {
+        const referenceDate = new Date('2026-02-14');
         it('should return empty object for empty cohorts array', () => {
             expect(buildAgeCohortFilter([])).toEqual({});
         });
 
-        it('should build filter for single cohort', () => {
-            const filter = buildAgeCohortFilter([AgeCohort.CHILD]);
-            expect(filter).toHaveProperty('dateOfBirth');
+        const living = { OR: [{ dateOfDeath: null }, { dateOfDeath: { gte: referenceDate } }] };
+        const deceased = { dateOfDeath: { lt: referenceDate } };
+
+        it('should exclude the deceased from every other cohort', () => {
+            expect(buildAgeCohortFilter([AgeCohort.UNKNOWN], referenceDate)).toEqual({
+                AND: [living, { OR: [{ dateOfBirth: null }] }],
+            });
         });
 
-        it('should build filter for Unknown cohort', () => {
-            const filter = buildAgeCohortFilter([AgeCohort.UNKNOWN]);
-            expect(filter).toEqual({ dateOfBirth: null });
+        it('should combine multiple cohorts with OR', () => {
+            const filter = buildAgeCohortFilter([AgeCohort.CHILD, AgeCohort.JUNIOR_YOUTH], referenceDate);
+            expect(filter.AND[0]).toEqual(living);
+            expect(filter.AND[1].OR).toHaveLength(2);
+            expect(filter.AND[1].OR[1].AND).toHaveLength(2); // both boundaries
         });
 
-        it('should build OR filter for multiple cohorts', () => {
-            const filter = buildAgeCohortFilter([AgeCohort.CHILD, AgeCohort.YOUTH]);
-            expect(filter).toHaveProperty('OR');
-            expect(Array.isArray(filter.OR)).toBe(true);
-            expect(filter.OR.length).toBe(2);
+        it('should match the deceased by date of death alone', () => {
+            expect(buildAgeCohortFilter([AgeCohort.DECEASED], referenceDate)).toEqual(deceased);
+            expect(buildAgeCohortFilter([AgeCohort.DECEASED, AgeCohort.UNKNOWN], referenceDate)).toEqual({
+                OR: [{ AND: [living, { OR: [{ dateOfBirth: null }] }] }, deceased],
+            });
+        });
+    });
+
+    describe('calculateParticipantCohort', () => {
+        const referenceDate = new Date('2026-02-14');
+        const dateOfBirth = new Date('2012-01-01');
+
+        it('is Deceased after the date of death, whatever the age, and the age cohort until then', () => {
+            const dateOfDeath = new Date('2025-06-01');
+            expect(calculateParticipantCohort({ dateOfBirth, dateOfDeath }, referenceDate)).toBe(AgeCohort.DECEASED);
+            expect(calculateParticipantCohort({ dateOfBirth: null, dateOfDeath }, referenceDate)).toBe(AgeCohort.DECEASED);
+            expect(calculateParticipantCohort({ dateOfBirth, dateOfDeath }, dateOfDeath)).toBe(AgeCohort.JUNIOR_YOUTH);
         });
 
-        it('should handle cohorts with both min and max boundaries', () => {
-            const filter = buildAgeCohortFilter([AgeCohort.JUNIOR_YOUTH]);
-            expect(filter).toHaveProperty('AND');
+        it('is the age cohort without a date of death', () => {
+            expect(calculateParticipantCohort({ dateOfBirth, dateOfDeath: null }, referenceDate)).toBe(AgeCohort.JUNIOR_YOUTH);
         });
     });
 

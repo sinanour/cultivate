@@ -5,13 +5,13 @@ import { AssignmentRepository } from '../repositories/assignment.repository';
 import { GeographicAuthorizationService, AccessLevel } from './geographic-authorization.service';
 import { PrismaClient } from '@prisma/client';
 import { PaginatedResponse, PaginationHelper } from '../utils/pagination';
-import { AppError } from '../types/errors.types';
+import { AppError, ValidationError } from '../types/errors.types';
 import { buildWhereClause, buildSelectClause, getValidFieldNames } from '../utils/query-builder.util';
-import { transformParticipantResponses } from '../utils/participant.utils';
+import { lifeDatesError, transformParticipantResponses } from '../utils/participant.utils';
 import { ListSort } from '../utils/list-sort';
 import { GeographicFilteringService } from './geographic-filtering.service';
 import { attachCurrentVenues } from './current-venue';
-import { calculateAgeCohort, buildAgeCohortFilter, AgeCohort } from '../utils/age-cohort.utils';
+import { calculateParticipantCohort, buildAgeCohortFilter, AgeCohort } from '../utils/age-cohort.utils';
 
 export interface CreateParticipantInput {
     name: string;
@@ -19,6 +19,7 @@ export interface CreateParticipantInput {
     phone?: string;
     notes?: string;
     dateOfBirth?: string;
+    dateOfDeath?: string;
     dateOfRegistration?: string;
     nickname?: string;
     homeVenueId?: string;
@@ -30,6 +31,7 @@ export interface UpdateParticipantInput {
     phone?: string | null;
     notes?: string | null;
     dateOfBirth?: string | null;
+    dateOfDeath?: string | null;
     dateOfRegistration?: string | null;
     nickname?: string | null;
     homeVenueId?: string | null;
@@ -289,7 +291,7 @@ export class ParticipantService {
             if (userRole === 'ADMINISTRATOR') {
                 return {
                     ...participant,
-                    ageCohort: calculateAgeCohort(participant.dateOfBirth)
+                    ageCohort: calculateParticipantCohort(participant)
                 };
             }
 
@@ -331,7 +333,7 @@ export class ParticipantService {
 
         return {
             ...participant,
-            ageCohort: calculateAgeCohort(participant.dateOfBirth)
+            ageCohort: calculateParticipantCohort(participant)
         };
     }
 
@@ -357,13 +359,10 @@ export class ParticipantService {
             }
         }
 
-        // Validate dateOfBirth is in the past if provided
-        if (data.dateOfBirth) {
-            const dob = new Date(data.dateOfBirth);
-            if (dob >= new Date()) {
-                throw new Error('Date of birth must be in the past');
-            }
-        }
+        const dateOfBirth = data.dateOfBirth ? new Date(data.dateOfBirth) : null;
+        const dateOfDeath = data.dateOfDeath ? new Date(data.dateOfDeath) : null;
+        const datesError = lifeDatesError(dateOfBirth, dateOfDeath);
+        if (datesError) throw new ValidationError(datesError);
 
         // Validate home venue if provided
         if (data.homeVenueId) {
@@ -383,7 +382,8 @@ export class ParticipantService {
                     email: data.email || null,
                     phone: data.phone,
                     notes: data.notes,
-                    dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : null,
+                    dateOfBirth,
+                    dateOfDeath,
                     dateOfRegistration: data.dateOfRegistration ? new Date(data.dateOfRegistration) : null,
                     nickname: data.nickname,
                 },
@@ -427,12 +427,15 @@ export class ParticipantService {
             }
         }
 
-        // Validate dateOfBirth is in the past if provided
-        if (data.dateOfBirth) {
-            const dob = new Date(data.dateOfBirth);
-            if (dob >= new Date()) {
-                throw new Error('Date of birth must be in the past');
-            }
+        // Validate the new dates together with the stored ones that stay
+        if (data.dateOfBirth || data.dateOfDeath) {
+            const after = (change: string | null | undefined, stored: Date | null) =>
+                change === undefined ? stored : change ? new Date(change) : null;
+            const datesError = lifeDatesError(
+                after(data.dateOfBirth, existing.dateOfBirth),
+                after(data.dateOfDeath, existing.dateOfDeath)
+            );
+            if (datesError) throw new ValidationError(datesError);
         }
 
         // Handle home venue update with simplified temporal tracking
@@ -498,6 +501,7 @@ export class ParticipantService {
             phone?: string | null;
             notes?: string | null;
             dateOfBirth?: Date | null;
+            dateOfDeath?: Date | null;
             dateOfRegistration?: Date | null;
             nickname?: string | null;
             version?: number;
@@ -508,6 +512,9 @@ export class ParticipantService {
         if ('notes' in data) updateData.notes = data.notes;
         if ('dateOfBirth' in data) {
             updateData.dateOfBirth = data.dateOfBirth ? new Date(data.dateOfBirth) : null;
+        }
+        if ('dateOfDeath' in data) {
+            updateData.dateOfDeath = data.dateOfDeath ? new Date(data.dateOfDeath) : null;
         }
         if ('dateOfRegistration' in data) {
             updateData.dateOfRegistration = data.dateOfRegistration ? new Date(data.dateOfRegistration) : null;

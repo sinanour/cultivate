@@ -8,6 +8,7 @@ interface CreateParticipantData {
     phone?: string;
     notes?: string;
     dateOfBirth?: string;
+    dateOfDeath?: string;
     dateOfRegistration?: string;
     nickname?: string;
     homeVenueId?: string;
@@ -19,6 +20,7 @@ interface UpdateParticipantData {
     phone?: string | null;
     notes?: string | null;
     dateOfBirth?: string | null;
+    dateOfDeath?: string | null;
     dateOfRegistration?: string | null;
     nickname?: string | null;
     homeVenueId?: string | null;

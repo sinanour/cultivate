@@ -14,6 +14,7 @@ export interface UpdateParticipantData {
   phone?: string | null;
   notes?: string | null;
   dateOfBirth?: Date | null;
+  dateOfDeath?: Date | null;
   dateOfRegistration?: Date | null;
   nickname?: string | null;
   version?: number;

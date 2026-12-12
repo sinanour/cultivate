@@ -39,6 +39,9 @@ export const ParticipantBulkChangesSchema = changesOf({
     dateOfBirth: z
         .union([dateInput.refine((v) => new Date(v) < new Date(), 'Date of birth must be in the past'), z.null()])
         .optional(),
+    dateOfDeath: z
+        .union([dateInput.refine((v) => new Date(v) < new Date(), 'Date of death cannot be in the future'), z.null()])
+        .optional(),
     dateOfRegistration: z.union([dateInput, z.null()]).optional(),
     /** Moves the participants to this home venue (appends an address-history record). */
     homeVenueId: uuid.optional(),

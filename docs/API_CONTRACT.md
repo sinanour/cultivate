@@ -441,6 +441,9 @@ Each item of a paginated response also has `currentVenue`: the full venue, inclu
     "email": "string",
     "phone": "string | null",
     "notes": "string | null",
+    "dateOfBirth": "string (ISO 8601) | null",
+    "dateOfDeath": "string (ISO 8601) | null",
+    "ageCohort": "Child | Junior Youth | Youth | Young Adult | Adult | Unknown | Deceased",
     "version": "number",
     "createdAt": "string (ISO 8601)",
     "updatedAt": "string (ISO 8601)"
@@ -459,6 +462,8 @@ Each item of a paginated response also has `currentVenue`: the full venue, inclu
   "email": "string",
   "phone": "string (optional)",
   "notes": "string (optional)",
+  "dateOfBirth": "string (ISO 8601) (optional)",
+  "dateOfDeath": "string (ISO 8601) (optional)",
   "homeVenueId": "string (UUID, optional)"
 }
 ```
@@ -476,6 +481,8 @@ Each item of a paginated response also has `currentVenue`: the full venue, inclu
   "email": "string (optional)",
   "phone": "string (optional)",
   "notes": "string (optional)",
+  "dateOfBirth": "string (ISO 8601) | null (optional)",
+  "dateOfDeath": "string (ISO 8601) | null (optional)",
   "homeVenueId": "string (UUID, optional)",
   "version": "number (optional, for optimistic locking)"
 }
@@ -484,6 +491,7 @@ Each item of a paginated response also has `currentVenue`: the full venue, inclu
 **Response** (200 OK): Updated participant object wrapped in `{ success: true, data: {...} }`
 
 **Errors**:
+- 400: Validation error, for example a date of birth or death in the future, or a date of death before the date of birth
 - 404: Participant not found
 - 409: Version conflict
 
@@ -720,7 +728,7 @@ Applies the same `changes` to every record (1–500 IDs), in one transaction.
 | Entity | `changes` fields |
 |---|---|
 | venues | `name`, `address`, `geographicAreaId`, `venueType` (nullable), `latitude`, `longitude` (nullable) |
-| participants | `name`, `nickname`, `email` (one participant only), `phone`, `notes`, `dateOfBirth`, `dateOfRegistration` (nullable dates as `YYYY-MM-DD` or ISO date-time), `homeVenueId` + optional `homeVenueSince` (a move: adds to the address history) or `currentHomeVenueId` (a correction: replaces the venue of the current history record, or adds a first, undated one), `addPopulationIds`, `removePopulationIds` |
+| participants | `name`, `nickname`, `email` (one participant only), `phone`, `notes`, `dateOfBirth`, `dateOfDeath`, `dateOfRegistration` (nullable dates as `YYYY-MM-DD` or ISO date-time), `homeVenueId` + optional `homeVenueSince` (a move: adds to the address history) or `currentHomeVenueId` (a correction: replaces the venue of the current history record, or adds a first, undated one), `addPopulationIds`, `removePopulationIds` |
 | activities | `name`, `activityTypeId`, `status`, `startDate`, `endDate` (nullable), `notes`, `additionalParticipantCount`, `venueId` + optional `venueSince` (a move: adds to the venue history) or `currentVenueId` (a correction: replaces the venue of the current history record, or adds a first, undated one) |
 
 Moving participants or activities (`homeVenueId`, `venueId`) appends a history record dated `…Since` (default: now)
@@ -1066,6 +1074,8 @@ POST /geographic-areas/batch-ancestors
   }
 }
 ```
+
+`totalParticipants` leaves out deceased participants.
 
 **Note**: Statistics always include descendants. The `includeDescendants` parameter and `ongoingActivities` field are not currently implemented.
 
@@ -1501,6 +1511,7 @@ Removes the participant from the activity entirely (all roles and periods).
 - The `groupBy` parameter accepts simplified values (`"type"` or `"category"`) which the backend converts to internal dimension values (`"activityType"` or `"activityCategory"`)
 - When `groupBy` is specified, `timeSeries` is empty and `groupedTimeSeries` contains the breakdown
 - When `groupBy` is omitted, `timeSeries` contains aggregate data and `groupedTimeSeries` is undefined
+- Participants count until they leave an activity or die. This applies to all analytics: the date of death still counts, later dates do not. Grouped by age cohort, participants who died during a period count in the cohort they were in when they died; there is no `Deceased` series
 - Each time period represents a snapshot of unique participants and activities engaged at that point in time (not cumulative counts)
 - Date format varies by period: YYYY-MM for MONTH, YYYY-Www for WEEK, YYYY-MM-DD for DAY, YYYY for YEAR
 
@@ -1676,7 +1687,7 @@ The activity, participant and venue lists accept `sortBy` and `sortOrder`, for e
 - Text sorts alphabetically regardless of case. Blank values come last in either direction, except that an activity without an end date sorts as if it ended in the future, and that descending `location` puts venues without coordinates first.
 - `venue*` columns of activities and participants refer to the current venue, as in `currentVenue`.
 - `venueLocation` and `location` ascending put venues that have coordinates first.
-- `ageCohort` sorts by date of birth, ascending from youngest to oldest.
+- `ageCohort` sorts by date of birth, ascending from youngest to oldest. Deceased participants come last in either direction.
 - `populations` sorts by the participant's population names in alphabetical order.
 - `status` sorts as planned, active, completed, cancelled.
 
@@ -1879,7 +1890,7 @@ Returns detailed popup content for a specific activity marker.
 
 **Endpoint**: `GET /api/v1/map/participant-homes`
 
-Returns lightweight participant home marker data grouped by venue with pagination and coordinate filtering support.
+Returns lightweight participant home marker data grouped by venue with pagination and coordinate filtering support. Participants who are deceased today, or at `endDate` if that is earlier, are left out.
 
 **Query Parameters**:
 - `page` (optional, number): Page number (default: 1)

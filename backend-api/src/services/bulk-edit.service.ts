@@ -1,6 +1,6 @@
 import { Prisma, PrismaClient } from '@prisma/client';
 import { AppError, ValidationError } from '../types/errors.types';
-import { transformParticipantResponses } from '../utils/participant.utils';
+import { lifeDatesError, transformParticipantResponses } from '../utils/participant.utils';
 import type {
     ActivityBulkUpdate,
     BulkDelete,
@@ -95,14 +95,28 @@ export class BulkEditService {
 
     async updateParticipants(request: ParticipantBulkUpdate, scope: GeographicScope): Promise<BulkUpdateResult<unknown>> {
         const ids = unique(request.ids);
-        const { homeVenueId, homeVenueSince, currentHomeVenueId, addPopulationIds, removePopulationIds, dateOfBirth, dateOfRegistration, ...scalars } =
+        const { homeVenueId, homeVenueSince, currentHomeVenueId, addPopulationIds, removePopulationIds, dateOfBirth, dateOfDeath, dateOfRegistration, ...scalars } =
             request.changes;
+        const newBirth = toDate(dateOfBirth);
+        const newDeath = toDate(dateOfDeath);
         return this.prisma.$transaction(async (tx) => {
-            const participants = await tx.participant.findMany({ where: { id: { in: ids } }, select: { id: true, version: true } });
+            const participants = await tx.participant.findMany({
+                where: { id: { in: ids } },
+                select: { id: true, name: true, version: true, dateOfBirth: true, dateOfDeath: true },
+            });
             const current = await currentParticipantVenues(tx, participants.map((p) => p.id));
             assertAllFound(ids, participants.filter((p) => scope.includesCurrentVenue(current.get(p.id))), 'participant');
             assertVersions(participants, request.versions);
 
+            if (newBirth || newDeath) {
+                for (const p of participants) {
+                    const error = lifeDatesError(
+                        newBirth === undefined ? p.dateOfBirth : newBirth,
+                        newDeath === undefined ? p.dateOfDeath : newDeath
+                    );
+                    if (error) throw new ValidationError(participants.length === 1 ? error : `${p.name}: ${error}`, { ids: [p.id] });
+                }
+            }
             if (scalars.email) {
                 const duplicate = await tx.participant.findFirst({
                     where: { email: { equals: scalars.email, mode: 'insensitive' }, id: { notIn: ids } },
@@ -125,7 +139,8 @@ export class BulkEditService {
                     where: { id: p.id, version: p.version },
                     data: {
                         ...scalars,
-                        dateOfBirth: toDate(dateOfBirth),
+                        dateOfBirth: newBirth,
+                        dateOfDeath: newDeath,
                         dateOfRegistration: toDate(dateOfRegistration),
                         version: { increment: 1 },
                     },

@@ -3,6 +3,7 @@ import "./inlineEditors.css";
 import Input from "@cloudscape-design/components/input";
 import Select, { type SelectProps } from "@cloudscape-design/components/select";
 import DatePicker from "@cloudscape-design/components/date-picker";
+import FormField from "@cloudscape-design/components/form-field";
 import type { TableProps } from "@cloudscape-design/components/table";
 
 /** Inline-edit configurations for CloudScape table columns (see useBulkEdit for saving). */
@@ -79,6 +80,8 @@ export function dateEdit<T>(
   options: {
     required?: boolean;
     validate?: (value: string, item: T) => string | undefined;
+    /** Names the date in the row, shown below the picker. For columns where it is not the same date in every row. */
+    constraintText?: (item: T) => string;
   } = {},
 ): TableProps.EditConfig<T> {
   return {
@@ -99,16 +102,18 @@ export function dateEdit<T>(
         className="cultivate-date-editor"
         style={{ minInlineSize: DATE_EDITOR_MIN_WIDTH }}
       >
-        <DatePicker
-          autoFocus
-          expandToViewport
-          placeholder="YYYY/MM/DD"
-          value={(currentValue as string | undefined) ?? toDay(get(item))}
-          onChange={({ detail }) => setValue(detail.value)}
-          openCalendarAriaLabel={(selected) =>
-            `Choose ${label.toLowerCase()}${selected ? `, selected date is ${selected}` : ""}`
-          }
-        />
+        <FormField stretch constraintText={options.constraintText?.(item)}>
+          <DatePicker
+            autoFocus
+            expandToViewport
+            placeholder="YYYY/MM/DD"
+            value={(currentValue as string | undefined) ?? toDay(get(item))}
+            onChange={({ detail }) => setValue(detail.value)}
+            openCalendarAriaLabel={(selected) =>
+              `Choose ${(options.constraintText?.(item) ?? label).toLowerCase()}${selected ? `, selected date is ${selected}` : ""}`
+            }
+          />
+        </FormField>
       </div>
     ),
   };

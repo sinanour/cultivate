@@ -52,9 +52,10 @@ export interface Participant {
     phone?: string;
     notes?: string;
     dateOfBirth?: string;
+    dateOfDeath?: string | null;
     dateOfRegistration?: string;
     nickname?: string;
-    ageCohort?: string;  // Derived field: "Child", "Junior Youth", "Youth", "Young Adult", "Adult", "Unknown"
+    ageCohort?: string;  // Derived field: "Child", "Junior Youth", "Youth", "Young Adult", "Adult", "Unknown", "Deceased"
     populations?: Array<{ id: string; name: string }>;  // Population associations included by default
     /** Where the participant lives now; null if nowhere. Lists only. */
     currentVenue?: Venue | null;

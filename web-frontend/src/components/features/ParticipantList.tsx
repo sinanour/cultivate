@@ -46,7 +46,12 @@ import {
   optionalText,
   textEdit,
   textValue,
+  toDay,
 } from "../bulk-edit/inlineEditors";
+import {
+  dateOfBirthError,
+  dateOfDeathError,
+} from "../../utils/age-cohort.utils";
 
 const ITEMS_PER_PAGE = 100;
 
@@ -167,6 +172,7 @@ export function ParticipantList() {
             },
             { propertyKey: "ageCohort", value: "Adult", label: "Adult" },
             { propertyKey: "ageCohort", value: "Unknown", label: "Unknown" },
+            { propertyKey: "ageCohort", value: "Deceased", label: "Deceased" },
           ];
         },
       },
@@ -419,8 +425,12 @@ export function ParticipantList() {
     name: (value) => ({ name: textValue(value) }),
     email: (value) => ({ email: optionalText(value) }),
     phone: (value) => ({ phone: optionalText(value) }),
-    // The age cohort is calculated from the date of birth, so editing it sets the date of birth.
-    ageCohort: (value) => ({ dateOfBirth: textValue(value) || null }),
+    // The age cohort is calculated from these dates, so editing it sets the one that decides it: the date of death of
+    // deceased participants (clearing it makes them living again), and the date of birth of everyone else.
+    ageCohort: (value, item) => ({
+      [item.dateOfDeath ? "dateOfDeath" : "dateOfBirth"]:
+        textValue(value) || null,
+    }),
     populations: (value, item) => {
       const after = value as string[];
       const before = (item.populations ?? []).map((p) => p.id);
@@ -584,12 +594,18 @@ export function ParticipantList() {
               cell: (item) => item.ageCohort || "Unknown",
               sortingField: "ageCohort",
               editConfig: canEdit()
-                ? dateEdit<Participant>("Date of birth", (p) => p.dateOfBirth, {
-                    validate: (v) =>
-                      new Date(v) < new Date()
-                        ? undefined
-                        : "Date of birth must be in the past",
-                  })
+                ? dateEdit<Participant>(
+                    "Date of birth or death",
+                    (p) => p.dateOfDeath || p.dateOfBirth,
+                    {
+                      constraintText: (p) =>
+                        p.dateOfDeath ? "Date of Death" : "Date of Birth",
+                      validate: (v, p) =>
+                        p.dateOfDeath
+                          ? dateOfDeathError(v, toDay(p.dateOfBirth))
+                          : dateOfBirthError(v),
+                    },
+                  )
                 : undefined,
             },
             {

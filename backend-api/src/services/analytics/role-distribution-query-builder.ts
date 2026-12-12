@@ -165,9 +165,9 @@ ORDER BY rc.assignment_count DESC`;
         // activity date filter applied in filtered_activities.
         let periodCondition: string;
         if (dateRangeExprs) {
-            periodCondition = sqlAssignmentOverlaps('asn', dateRangeExprs.start, dateRangeExprs.end);
+            periodCondition = sqlAssignmentOverlaps('asn', 'p."dateOfDeath"', 'fa."startDate"', dateRangeExprs.start, dateRangeExprs.end);
         } else {
-            periodCondition = sqlAssignmentActiveOn('asn', 'CURRENT_DATE');
+            periodCondition = sqlAssignmentActiveOn('asn', 'p."dateOfDeath"', 'CURRENT_DATE');
         }
 
         let cte = `role_counts_individual AS (
@@ -176,6 +176,7 @@ ORDER BY rc.assignment_count DESC`;
       COUNT(asn.id) as assignment_count
     FROM filtered_activities fa
     JOIN assignments asn ON fa.id = asn."activityId"
+    JOIN participants p ON p.id = asn."participantId"
       AND ${periodCondition}`;
 
         // EXISTS (not JOIN) so a participant in several matching populations is counted once

@@ -127,6 +127,10 @@ export const ParticipantCreateSchema = z.object({
     (date) => !date || new Date(date) < new Date(),
     { message: 'Date of birth must be in the past' }
   ),
+  dateOfDeath: z.string().datetime('Invalid date of death format').optional().refine(
+    (date) => !date || new Date(date) < new Date(),
+    { message: 'Date of death cannot be in the future' }
+  ),
   dateOfRegistration: z.string().datetime('Invalid date of registration format').optional(),
   nickname: z.string().max(100, 'Nickname must be at most 100 characters').optional(),
   homeVenueId: z.string().guid('Invalid venue ID format').optional(),
@@ -141,6 +145,13 @@ export const ParticipantUpdateSchema = z.object({
     z.string().datetime('Invalid date of birth format').refine(
       (date) => new Date(date) < new Date(),
       { message: 'Date of birth must be in the past' }
+    ),
+    z.null()
+  ]).optional(),
+  dateOfDeath: z.union([
+    z.string().datetime('Invalid date of death format').refine(
+      (date) => new Date(date) < new Date(),
+      { message: 'Date of death cannot be in the future' }
     ),
     z.null()
   ]).optional(),

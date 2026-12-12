@@ -11,8 +11,12 @@ export { AgeCohort } from './constants';
 
 export const AGE_COHORT_VALUES = Object.values(AgeCohort);
 
+/** The cohorts that follow from age alone. */
+export const LIVING_AGE_COHORTS = AGE_COHORT_VALUES.filter((cohort) => cohort !== AgeCohort.DECEASED);
+
 /**
- * Calculate age cohort from date of birth
+ * Calculate age cohort from date of birth alone. To describe a participant, use calculateParticipantCohort,
+ * which also recognizes deceased participants.
  * @param dateOfBirth - The participant's date of birth (null for unknown)
  * @param referenceDate - The date to calculate age against (defaults to current date)
  * @returns The age cohort category
@@ -41,6 +45,27 @@ export function calculateAgeCohort(
     if (adjustedAge < 21) return AgeCohort.YOUTH;
     if (adjustedAge < 30) return AgeCohort.YOUNG_ADULT;
     return AgeCohort.ADULT;
+}
+
+/** The cohort of a participant on the reference date (default: now): Deceased after their death, otherwise by age. */
+export function calculateParticipantCohort(
+    participant: { dateOfBirth?: Date | null; dateOfDeath?: Date | null },
+    referenceDate: Date = new Date()
+): AgeCohort {
+    if (participant.dateOfDeath && participant.dateOfDeath < referenceDate) {
+        return AgeCohort.DECEASED;
+    }
+    return calculateAgeCohort(participant.dateOfBirth, referenceDate);
+}
+
+/** Prisma WHERE clause: participants who are not deceased on the reference date (default: now). */
+export function livingFilter(referenceDate: Date = new Date()) {
+    return { OR: [{ dateOfDeath: null }, { dateOfDeath: { gte: referenceDate } }] };
+}
+
+/** SQL predicate: the same as livingFilter, for the given alias of the participants table. */
+export function sqlLivingFilter(referenceDate: Date, alias: string = 'p'): string {
+    return `(${alias}."dateOfDeath" IS NULL OR ${alias}."dateOfDeath" >= '${referenceDate.toISOString()}')`;
 }
 
 interface DateRange {
@@ -114,13 +139,19 @@ export function convertCohortToDateRange(
  */
 export function buildAgeCohortFilter(
     cohorts: AgeCohort[],
-    referenceDate?: Date
+    referenceDate: Date = new Date()
 ): any {
     if (cohorts.length === 0) {
         return {};
     }
 
-    const conditions = cohorts.map((cohort) => {
+    const deceased = { dateOfDeath: { lt: referenceDate } };
+    const livingCohorts = cohorts.filter((cohort) => cohort !== AgeCohort.DECEASED);
+    if (livingCohorts.length === 0) {
+        return deceased;
+    }
+
+    const conditions = livingCohorts.map((cohort) => {
         if (cohort === AgeCohort.UNKNOWN) {
             return { dateOfBirth: null };
         }
@@ -151,8 +182,50 @@ export function buildAgeCohortFilter(
         return { dateOfBirth: condition };
     });
 
-    // Apply OR logic for multiple cohorts
-    return conditions.length === 1 ? conditions[0] : { OR: conditions };
+    // The other cohorts only contain participants who are not deceased
+    const living = {
+        AND: [
+            livingFilter(referenceDate),
+            { OR: conditions },
+        ],
+    };
+    return livingCohorts.length < cohorts.length ? { OR: [living, deceased] } : living;
+}
+
+/**
+ * SQL predicate: the participant is in one of the cohorts on the reference date.
+ * @param alias table alias of the participants table
+ */
+export function sqlAgeCohortFilter(cohorts: string[], referenceDate: Date, alias: string = 'p'): string {
+    const literal = (date: Date) => `'${date.toISOString()}'`;
+    const dateOfBirth = `${alias}."dateOfBirth"`;
+    const dateOfDeath = `${alias}."dateOfDeath"`;
+    const ageConditions: string[] = [];
+
+    for (const cohort of cohorts) {
+        if (cohort === AgeCohort.DECEASED) continue;
+        const range = convertCohortToDateRange(cohort as AgeCohort, referenceDate);
+        if (!range) {
+            ageConditions.push(`${dateOfBirth} IS NULL`);
+        } else if (range.min && range.max) {
+            ageConditions.push(`(${dateOfBirth} >= ${literal(range.min)} AND ${dateOfBirth} < ${literal(range.max)})`);
+        } else if (range.min) {
+            ageConditions.push(`${dateOfBirth} > ${literal(range.min)}`);
+        } else if (range.max) {
+            ageConditions.push(`${dateOfBirth} < ${literal(range.max)}`);
+        }
+    }
+
+    const conditions: string[] = [];
+    if (ageConditions.length > 0) {
+        conditions.push(
+            `(${sqlLivingFilter(referenceDate, alias)} AND (${ageConditions.join(' OR ')}))`
+        );
+    }
+    if (cohorts.includes(AgeCohort.DECEASED)) {
+        conditions.push(`${dateOfDeath} < ${literal(referenceDate)}`);
+    }
+    return conditions.length > 0 ? `(${conditions.join(' OR ')})` : '1=1';
 }
 
 /**

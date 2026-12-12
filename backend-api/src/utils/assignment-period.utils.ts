@@ -7,7 +7,8 @@
  *
  * The effective period is therefore
  *   [COALESCE(effectiveFrom, activity.startDate), COALESCE(effectiveTo, activity.endDate)]
- * and is always intersected with the activity's own lifetime.
+ * and is always intersected with the activity's own lifetime and the participant's: participation ends on the
+ * participant's date of death, which still counts, just like the date on which a participant left.
  *
  * Comparisons are day-granular and inclusive, matching how activity start/end dates
  * are compared throughout analytics.
@@ -16,6 +17,8 @@
 export interface AssignmentPeriod {
     effectiveFrom?: Date | null;
     effectiveTo?: Date | null;
+    /** Load the participant's dateOfDeath wherever participation is counted. */
+    participant?: { dateOfDeath?: Date | null } | null;
 }
 
 export interface ActivityPeriod {
@@ -30,8 +33,14 @@ function dayOf(date: Date): number {
     return Math.floor(date.getTime() / DAY_MS);
 }
 
+/** True if the participant had died before the given date. */
+export function diedBefore(assignment: AssignmentPeriod, date: Date): boolean {
+    const dateOfDeath = assignment.participant?.dateOfDeath;
+    return !!dateOfDeath && dayOf(dateOfDeath) < dayOf(date);
+}
+
 /**
- * True if the assignment's own period bounds include the given date.
+ * True if the assignment's own period bounds, cut short by the participant's death, include the given date.
  * Does NOT check the activity's lifetime; combine with an activity check
  * (or use isAssignmentActiveOn) when the activity bounds matter.
  */
@@ -39,18 +48,21 @@ export function assignmentPeriodIncludes(assignment: AssignmentPeriod, date: Dat
     const d = dayOf(date);
     if (assignment.effectiveFrom && dayOf(assignment.effectiveFrom) > d) return false;
     if (assignment.effectiveTo && dayOf(assignment.effectiveTo) < d) return false;
-    return true;
+    return !diedBefore(assignment, date);
 }
 
 /**
- * True if the assignment's own period bounds overlap [rangeStart, rangeEnd].
- * Either range bound may be omitted for an open-ended range.
+ * True if the assignment's own period bounds, cut short by the participant's death, overlap [rangeStart, rangeEnd].
+ * Either range bound may be omitted for an open-ended range. Participants who died before they joined never overlap.
  */
 export function assignmentPeriodOverlaps(
     assignment: AssignmentPeriod,
+    activity: Pick<ActivityPeriod, 'startDate'>,
     rangeStart?: Date | null,
     rangeEnd?: Date | null
 ): boolean {
+    if (diedBefore(assignment, assignment.effectiveFrom ?? activity.startDate)) return false;
+    if (rangeStart && diedBefore(assignment, rangeStart)) return false;
     if (rangeEnd && assignment.effectiveFrom && dayOf(assignment.effectiveFrom) > dayOf(rangeEnd)) return false;
     if (rangeStart && assignment.effectiveTo && dayOf(assignment.effectiveTo) < dayOf(rangeStart)) return false;
     return true;
@@ -80,33 +92,44 @@ export function getActivityReferenceDate(activity: ActivityPeriod, now: Date = n
 }
 
 /**
- * SQL predicate: the assignment's period includes the given date expression.
- * @param alias      table alias of the assignments table (e.g. 'asn')
- * @param dateExpr   SQL expression for the date (e.g. 'CURRENT_DATE', '@startDate', '$3')
+ * SQL predicate: the assignment's period, cut short by the participant's death, includes the given date expression.
+ * @param alias            table alias of the assignments table (e.g. 'asn')
+ * @param dateOfDeathExpr  SQL expression for the participant's date of death (e.g. 'p."dateOfDeath"')
+ * @param dateExpr         SQL expression for the date (e.g. 'CURRENT_DATE', '@startDate', '$3')
  */
-export function sqlAssignmentActiveOn(alias: string, dateExpr: string): string {
+export function sqlAssignmentActiveOn(alias: string, dateOfDeathExpr: string, dateExpr: string): string {
     const day = dateExpr === 'CURRENT_DATE' ? dateExpr : `DATE(${dateExpr})`;
     return `(${alias}."effectiveFrom" IS NULL OR DATE(${alias}."effectiveFrom") <= ${day})` +
-        ` AND (${alias}."effectiveTo" IS NULL OR DATE(${alias}."effectiveTo") >= ${day})`;
+        ` AND (${alias}."effectiveTo" IS NULL OR DATE(${alias}."effectiveTo") >= ${day})` +
+        ` AND (${dateOfDeathExpr} IS NULL OR DATE(${dateOfDeathExpr}) >= ${day})`;
 }
 
 /**
- * SQL predicate: the assignment's period overlaps [rangeStartExpr, rangeEndExpr].
- * Pass undefined for an open-ended bound.
+ * SQL predicate: the assignment's period, cut short by the participant's death, overlaps
+ * [rangeStartExpr, rangeEndExpr]. Pass undefined for an open-ended bound. Participants who died before they joined
+ * never overlap.
+ * @param alias              table alias of the assignments table
+ * @param dateOfDeathExpr    SQL expression for the participant's date of death
+ * @param activityStartExpr  SQL expression for the activity's start date
  */
 export function sqlAssignmentOverlaps(
     alias: string,
+    dateOfDeathExpr: string,
+    activityStartExpr: string,
     rangeStartExpr?: string,
     rangeEndExpr?: string
 ): string {
-    const conditions: string[] = [];
+    const conditions: string[] = [
+        `(${dateOfDeathExpr} IS NULL OR DATE(${dateOfDeathExpr}) >= DATE(COALESCE(${alias}."effectiveFrom", ${activityStartExpr})))`,
+    ];
     if (rangeEndExpr) {
         conditions.push(`(${alias}."effectiveFrom" IS NULL OR DATE(${alias}."effectiveFrom") <= DATE(${rangeEndExpr}))`);
     }
     if (rangeStartExpr) {
         conditions.push(`(${alias}."effectiveTo" IS NULL OR DATE(${alias}."effectiveTo") >= DATE(${rangeStartExpr}))`);
+        conditions.push(`(${dateOfDeathExpr} IS NULL OR DATE(${dateOfDeathExpr}) >= DATE(${rangeStartExpr}))`);
     }
-    return conditions.length > 0 ? conditions.join(' AND ') : 'TRUE';
+    return conditions.join(' AND ');
 }
 
 /**

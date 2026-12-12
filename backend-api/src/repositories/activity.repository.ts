@@ -1,5 +1,5 @@
 import { PrismaClient, Activity, ActivityStatus } from '@prisma/client';
-import { calculateReferenceDate, convertCohortToDateRange, AgeCohort } from '../utils/age-cohort.utils';
+import { calculateReferenceDate, buildAgeCohortFilter, AgeCohort } from '../utils/age-cohort.utils';
 import { ACTIVITY_SORT, buildOrderBy, ListSort } from '../utils/list-sort';
 
 export interface CreateActivityData {
@@ -291,39 +291,7 @@ export class ActivityRepository {
         filters.endDate || null
       );
 
-      // Convert cohorts to date range conditions
-      const cohortConditions = filters.ageCohorts.map(cohortName => {
-        const cohort = cohortName as AgeCohort;
-
-        if (cohort === AgeCohort.UNKNOWN) {
-          return { dateOfBirth: null };
-        }
-
-        const range = convertCohortToDateRange(cohort, referenceDate);
-        if (!range) {
-          return { dateOfBirth: null };
-        }
-
-        const condition: any = {};
-
-        if (range.min && range.max) {
-          // Range with both boundaries
-          return {
-            AND: [
-              { dateOfBirth: { gte: range.min } },
-              { dateOfBirth: { lt: range.max } },
-            ],
-          };
-        } else if (range.min) {
-          // Only minimum boundary (Child cohort)
-          condition.gte = range.min;
-        } else if (range.max) {
-          // Only maximum boundary (Adult cohort)
-          condition.lt = range.max;
-        }
-
-        return { dateOfBirth: condition };
-      });
+      const cohortCondition = buildAgeCohortFilter(filters.ageCohorts as AgeCohort[], referenceDate);
 
       // Check if we already have an assignments filter
       const existingAssignmentsCondition = andConditions.find(
@@ -332,17 +300,13 @@ export class ActivityRepository {
 
       if (existingAssignmentsCondition) {
         // Merge with existing assignments filter
-        existingAssignmentsCondition.assignments.some.participant = {
-          OR: cohortConditions
-        };
+        existingAssignmentsCondition.assignments.some.participant = cohortCondition;
       } else {
         // Add new assignments filter
         andConditions.push({
           assignments: {
             some: {
-              participant: {
-                OR: cohortConditions
-              }
+              participant: cohortCondition
             }
           }
         });

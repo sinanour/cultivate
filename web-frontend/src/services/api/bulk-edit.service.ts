@@ -15,6 +15,7 @@ export interface ParticipantBulkChanges {
     email?: string | null;
     phone?: string | null;
     dateOfBirth?: string | null;
+    dateOfDeath?: string | null;
     dateOfRegistration?: string | null;
     homeVenueId?: string;
     /** YYYY-MM-DD */

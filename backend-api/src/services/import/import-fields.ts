@@ -139,6 +139,7 @@ const ALL_FIELDS: ImportField[] = [
     field('participant', 'email', 'Email', 'text'),
     field('participant', 'phone', 'Phone', 'text'),
     field('participant', 'dateOfBirth', 'Date of birth', 'date', { description: DATE_HELP }),
+    field('participant', 'dateOfDeath', 'Date of death', 'date', { description: `Empty for living participants. ${DATE_HELP}` }),
     field('participant', 'dateOfRegistration', 'Date of registration', 'date', { description: DATE_HELP }),
     field('participant', 'notes', 'Participant notes', 'text'),
     field('participant', 'populations', 'Populations', 'list', {
@@ -193,6 +194,7 @@ const SYNONYMS: Record<string, string[]> = {
     'participant.email': ['email', 'emailaddress', 'participantemail', 'mail'],
     'participant.phone': ['phone', 'phonenumber', 'telephone', 'mobile', 'cell'],
     'participant.dateOfBirth': ['dateofbirth', 'dob', 'birthdate', 'birthday', 'born'],
+    'participant.dateOfDeath': ['dateofdeath', 'dod', 'deathdate', 'died'],
     'participant.dateOfRegistration': ['dateofregistration', 'registrationdate', 'registered'],
     'participant.populations': ['populations', 'population'],
     'homeVenue.name': ['homevenuename', 'homevenue', 'home'],

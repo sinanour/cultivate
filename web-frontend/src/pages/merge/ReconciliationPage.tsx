@@ -438,6 +438,7 @@ function getEntityFields(entityType: ComplexEntityType) {
         { name: 'phone', label: 'Phone', type: 'text' as const },
         { name: 'nickname', label: 'Nickname', type: 'text' as const },
         { name: 'dateOfBirth', label: 'Date of Birth', type: 'date' as const },
+        { name: 'dateOfDeath', label: 'Date of Death', type: 'date' as const },
         { name: 'dateOfRegistration', label: 'Date of Registration', type: 'date' as const },
         { name: 'notes', label: 'Notes', type: 'text' as const },
       ];

@@ -314,6 +314,12 @@ export function ParticipantDetail() {
               <div>{formatDate(participant.dateOfBirth)}</div>
             </div>
           )}
+          {participant.dateOfDeath && (
+            <div>
+              <Box variant="awsui-key-label">Date of Death</Box>
+              <div>{formatDate(participant.dateOfDeath)}</div>
+            </div>
+          )}
             {participant.ageCohort && (
               <div>
                 <Box variant="awsui-key-label">Age Cohort</Box>

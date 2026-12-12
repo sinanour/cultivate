@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { livingFilter } from '../utils/age-cohort.utils';
 import { assignmentPeriodIncludes, getActivityReferenceDate } from '../utils/assignment-period.utils';
 import { GeographicAuthorizationService, AccessLevel } from './geographic-authorization.service';
 import { ActivityStatus } from '../utils/constants';
@@ -277,6 +278,7 @@ export class MapDataService {
                         participantId: true,
                         effectiveFrom: true,
                         effectiveTo: true,
+                        participant: { select: { dateOfDeath: true } },
                     },
                 },
             },
@@ -355,7 +357,7 @@ export class MapDataService {
             };
         }
 
-        // Calculate reference date for age cohort filtering
+        // Calculate reference date for age cohort filtering and for leaving out the deceased
         // Reference date = minimum of (current date, filter endDate)
         const { calculateReferenceDate } = require('../utils/age-cohort.utils');
         const referenceDate = calculateReferenceDate(
@@ -463,6 +465,7 @@ export class MapDataService {
         // Get participants with this venue as current home
         const participants = await this.prisma.participant.findMany({
             where: {
+                ...livingFilter(),
                 addressHistory: {
                     some: {
                         venueId: venueId,

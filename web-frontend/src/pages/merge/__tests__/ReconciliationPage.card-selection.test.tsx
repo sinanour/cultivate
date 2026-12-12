@@ -88,10 +88,10 @@ describe('ReconciliationPage - Card Selection', () => {
     const checkboxes = table.querySelectorAll('input[type="checkbox"]');
     const checkedCheckboxes = Array.from(checkboxes).filter(cb => (cb as HTMLInputElement).checked);
 
-    // We have 7 fields with 2 cards each = 14 checkboxes total
-    // Exactly 7 should be checked (one per row)
-    expect(checkboxes.length).toBe(14);
-    expect(checkedCheckboxes.length).toBe(7);
+    // We have 8 fields with 2 cards each = 16 checkboxes total
+    // Exactly 8 should be checked (one per row)
+    expect(checkboxes.length).toBe(16);
+    expect(checkedCheckboxes.length).toBe(8);
   });
 
   // Feature: record-merge, Property 4: Default destination selection
@@ -113,8 +113,8 @@ describe('ReconciliationPage - Card Selection', () => {
     const checkboxes = table.querySelectorAll('input[type="checkbox"]');
     const checkedCheckboxes = Array.from(checkboxes).filter(cb => (cb as HTMLInputElement).checked);
 
-    // All destination cards should be selected by default (7 fields = 7 checked checkboxes)
-    expect(checkedCheckboxes.length).toBe(7);
+    // All destination cards should be selected by default (8 fields = 8 checked checkboxes)
+    expect(checkedCheckboxes.length).toBe(8);
 
     // Verify destination values are present
     expect(table.textContent).toContain('Destination Name');
@@ -137,10 +137,10 @@ describe('ReconciliationPage - Card Selection', () => {
 
     const table = screen.getByRole('table');
 
-    // Initially 7 checkboxes should be checked (all destination)
+    // Initially 8 checkboxes should be checked (all destination)
     const initialCheckboxes = table.querySelectorAll('input[type="checkbox"]');
     const initialChecked = Array.from(initialCheckboxes).filter(cb => (cb as HTMLInputElement).checked);
-    expect(initialChecked.length).toBe(7);
+    expect(initialChecked.length).toBe(8);
 
     // Find and click the source name card
     const sourceNameText = screen.getAllByText('Source Name')[0];
@@ -148,10 +148,10 @@ describe('ReconciliationPage - Card Selection', () => {
     await user.click(sourceNameCard!);
 
     await waitFor(() => {
-      // Still should have 7 checked checkboxes (one per row)
+      // Still should have 8 checked checkboxes (one per row)
       const checkboxes = table.querySelectorAll('input[type="checkbox"]');
       const checkedCheckboxes = Array.from(checkboxes).filter(cb => (cb as HTMLInputElement).checked);
-      expect(checkedCheckboxes.length).toBe(7);
+      expect(checkedCheckboxes.length).toBe(8);
     });
   });
 
@@ -182,8 +182,8 @@ describe('ReconciliationPage - Card Selection', () => {
     await waitFor(() => {
       const checkboxes = table.querySelectorAll('input[type="checkbox"]');
       const checkedCheckboxes = Array.from(checkboxes).filter(cb => (cb as HTMLInputElement).checked);
-      // Should still have 7 checked (one per row)
-      expect(checkedCheckboxes.length).toBe(7);
+      // Should still have 8 checked (one per row)
+      expect(checkedCheckboxes.length).toBe(8);
     });
   });
 
@@ -207,7 +207,7 @@ describe('ReconciliationPage - Card Selection', () => {
 
     // Selected cards have checked checkboxes
     const checkedCheckboxes = Array.from(checkboxes).filter(cb => (cb as HTMLInputElement).checked);
-    expect(checkedCheckboxes.length).toBe(7);
+    expect(checkedCheckboxes.length).toBe(8);
   });
 
   // Feature: record-merge, Property 7: No manual field editing

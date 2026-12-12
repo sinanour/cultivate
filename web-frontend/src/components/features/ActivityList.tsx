@@ -257,6 +257,7 @@ export function ActivityList() {
             { value: "Young Adult", label: "Young Adult" },
             { value: "Adult", label: "Adult" },
             { value: "Unknown", label: "Unknown" },
+            { value: "Deceased", label: "Deceased" },
           ];
           const filtered = cohorts.filter(
             (c) =>

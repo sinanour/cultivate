@@ -195,6 +195,7 @@ model Participant {
   phone              String?
   notes              String?
   dateOfBirth        DateTime?
+  dateOfDeath        DateTime?
   dateOfRegistration DateTime?
   nickname           String?
   version            Int                         @default(1)

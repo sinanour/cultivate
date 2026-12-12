@@ -9,8 +9,8 @@ import {
     DimensionKeys,
     AgeCohort,
 } from '../utils/constants';
-import { calculateAgeCohort, getEvaluationDate } from '../utils/age-cohort.utils';
-import { assignmentPeriodIncludes, assignmentPeriodOverlaps } from '../utils/assignment-period.utils';
+import { calculateAgeCohort, getEvaluationDate, LIVING_AGE_COHORTS } from '../utils/age-cohort.utils';
+import { AssignmentPeriod, assignmentPeriodIncludes, assignmentPeriodOverlaps, diedBefore } from '../utils/assignment-period.utils';
 import { GeographicBreakdownQueryBuilder, GeographicBreakdownFilters, PaginationParams as GeoBreakdownPaginationParams } from './analytics/geographic-breakdown-query-builder';
 import { GeographicFilteringService } from './geographic-filtering.service';
 
@@ -169,13 +169,14 @@ export interface AnalyticsFilters {
 
 /**
  * Growth periods are half-open [start, end); a participation period overlaps if
- * it began before the period ended and had not ended before the period began.
+ * it began before the period ended and had not ended, by leaving or death, before the period began.
  */
 function assignmentOverlapsPeriod(
-    assignment: { effectiveFrom?: Date | null; effectiveTo?: Date | null },
+    assignment: AssignmentPeriod,
+    activity: { startDate: Date },
     period: { start: Date; end: Date }
 ): boolean {
-    return assignmentPeriodOverlaps(assignment, period.start, new Date(period.end.getTime() - 1));
+    return assignmentPeriodOverlaps(assignment, activity, period.start, new Date(period.end.getTime() - 1));
 }
 
 export class AnalyticsService {
@@ -389,8 +390,10 @@ export class AnalyticsService {
 
         // Calculate participant temporal metrics
         // A participant is engaged at a point in time if the activity was active at that time AND
-        // their participation period (assignment effectiveFrom/effectiveTo, null = activity bounds) includes it
+        // their participation period (assignment effectiveFrom/effectiveTo, null = activity bounds) includes it AND
+        // they had not died before it. Without an end date, the end is now.
         // When population filter is active, only count participants who belong to the specified populations
+        const now = new Date();
         const participantsAtStart = startDate
             ? new Set(
                 allActivities
@@ -415,7 +418,7 @@ export class AnalyticsService {
                     })
                     .flatMap(act => filterAssignmentsByPopulation(act.assignments).filter(asn => assignmentPeriodIncludes(asn, endDate)).map(a => a.participantId))
             ).size
-            : new Set(allActivities.flatMap(a => filterAssignmentsByPopulation(a.assignments).map(as => as.participantId))).size;
+            : new Set(allActivities.flatMap(a => filterAssignmentsByPopulation(a.assignments).filter(asn => !diedBefore(asn, now)).map(as => as.participantId))).size;
 
         // Calculate participation temporal metrics (non-unique, counts all assignments)
         // When population filter is active, only count assignments where participant belongs to specified populations
@@ -433,9 +436,9 @@ export class AnalyticsService {
                     return act.startDate <= endDate && (!act.endDate || act.endDate >= endDate);
                 })
                 .reduce((sum, act) => sum + filterAssignmentsByPopulation(act.assignments).filter(asn => assignmentPeriodIncludes(asn, endDate)).length, 0)
-            : allActivities.reduce((sum, a) => sum + filterAssignmentsByPopulation(a.assignments).length, 0);
+            : allActivities.reduce((sum, a) => sum + filterAssignmentsByPopulation(a.assignments).filter(asn => !diedBefore(asn, now)).length, 0);
 
-        // Calculate aggregate counts
+        // Calculate aggregate counts. These cover all time, so they include participants who have since left or died.
         // When population filter is active, only count participants and participation for filtered participants
         const totalActivities = allActivities.length;
         const totalParticipants = new Set(
@@ -1347,11 +1350,11 @@ export class AnalyticsService {
             const uniqueActivities = activeActivities.length;
 
             // Unique participants: participants assigned to activities that were active during this period
-            // and whose participation period (effectiveFrom/effectiveTo) overlaps this period
+            // and whose participation period (effectiveFrom/effectiveTo, or death if earlier) overlaps this period
             // When population filter is active, only count participants who belong to specified populations
             const uniqueParticipantIds = new Set<string>();
             activeActivities.forEach(activity => {
-                filterAssignmentsByPopulation(activity.assignments).filter(asn => assignmentOverlapsPeriod(asn, period)).forEach(assignment => {
+                filterAssignmentsByPopulation(activity.assignments).filter(asn => assignmentOverlapsPeriod(asn, activity, period)).forEach(assignment => {
                     uniqueParticipantIds.add(assignment.participantId);
                 });
             });
@@ -1362,7 +1365,7 @@ export class AnalyticsService {
             // When population filter is active, only count assignments where participant belongs to specified populations
             // PLUS additionalParticipantCount from each activity
             const totalParticipation = activeActivities.reduce((sum, activity) => {
-                const assignmentCount = filterAssignmentsByPopulation(activity.assignments).filter(asn => assignmentOverlapsPeriod(asn, period)).length;
+                const assignmentCount = filterAssignmentsByPopulation(activity.assignments).filter(asn => assignmentOverlapsPeriod(asn, activity, period)).length;
                 const additionalCount = (activity as any).additionalParticipantCount ?? 0;
                 return sum + assignmentCount + additionalCount;
             }, 0);
@@ -1400,6 +1403,7 @@ export class AnalyticsService {
                 effectiveTo?: Date | null;
                 participant: {
                     dateOfBirth: Date | null;
+                    dateOfDeath?: Date | null;
                     participantPopulations?: Array<{
                         populationId: string;
                         population: any;
@@ -1410,7 +1414,8 @@ export class AnalyticsService {
         populationIds: string[] | undefined,
         timePeriod: TimePeriod
     ): Record<string, GrowthPeriodData[]> {
-        // Initialize grouped time series for all six age cohorts
+        // Initialize grouped time series for all age cohorts. Participants only count while they are alive, so there is
+        // no series for the deceased.
         const groupedTimeSeries: Record<string, GrowthPeriodData[]> = {
             [AgeCohort.CHILD]: [],
             [AgeCohort.JUNIOR_YOUTH]: [],
@@ -1436,6 +1441,13 @@ export class AnalyticsService {
             // Determine evaluation date for this period (last day of period)
             const evaluationDate = getEvaluationDate(timePeriod, period.end);
 
+            // Participants who died during the period are counted in the cohort they were in when they died
+            const cohortOf = ({ participant }: AssignmentPeriod & { participant: { dateOfBirth: Date | null } }) =>
+                calculateAgeCohort(
+                    participant.dateOfBirth,
+                    diedBefore({ participant }, evaluationDate) ? participant.dateOfDeath! : evaluationDate
+                );
+
             // Filter activities active during this period
             const activeActivities = activities.filter(activity => {
                 const startedBeforePeriodEnd = activity.startDate < period.end;
@@ -1452,8 +1464,8 @@ export class AnalyticsService {
             }>();
 
             // Initialize all cohorts
-            Object.values(AgeCohort).forEach(cohort => {
-                cohortMetrics.set(cohort as AgeCohort, {
+            LIVING_AGE_COHORTS.forEach(cohort => {
+                cohortMetrics.set(cohort, {
                     uniqueParticipants: new Set(),
                     fractionalActivities: 0,
                     totalParticipation: 0,
@@ -1463,7 +1475,7 @@ export class AnalyticsService {
             // Process each active activity
             for (const activity of activeActivities) {
                 // Filter assignments by population if needed
-                const filteredAssignments = filterAssignmentsByPopulation(activity.assignments).filter(asn => assignmentOverlapsPeriod(asn, period));
+                const filteredAssignments = filterAssignmentsByPopulation(activity.assignments).filter(asn => assignmentOverlapsPeriod(asn, activity, period));
 
                 if (filteredAssignments.length === 0) continue;
 
@@ -1472,10 +1484,7 @@ export class AnalyticsService {
                 let totalParticipantsInActivity = 0;
 
                 for (const assignment of filteredAssignments) {
-                    const cohort = calculateAgeCohort(
-                        assignment.participant.dateOfBirth,
-                        evaluationDate
-                    );
+                    const cohort = cohortOf(assignment);
                     cohortCounts.set(cohort, (cohortCounts.get(cohort) || 0) + 1);
                     totalParticipantsInActivity++;
                 }
@@ -1490,11 +1499,7 @@ export class AnalyticsService {
 
                     // Unique participants: add participant IDs to set
                     filteredAssignments.forEach(assignment => {
-                        const participantCohort = calculateAgeCohort(
-                            assignment.participant.dateOfBirth,
-                            evaluationDate
-                        );
-                        if (participantCohort === cohort) {
+                        if (cohortOf(assignment) === cohort) {
                             metrics.uniqueParticipants.add(assignment.participantId);
                         }
                     });
@@ -1505,8 +1510,8 @@ export class AnalyticsService {
             }
 
             // Build time series data for each cohort
-            for (const cohort of Object.values(AgeCohort)) {
-                const metrics = cohortMetrics.get(cohort as AgeCohort)!;
+            for (const cohort of LIVING_AGE_COHORTS) {
+                const metrics = cohortMetrics.get(cohort)!;
                 groupedTimeSeries[cohort].push({
                     date: period.label,
                     uniqueParticipants: metrics.uniqueParticipants.size,

@@ -44,8 +44,9 @@ Modelled on Parsimony's expenses page, using CloudScape's Table features:
   target rows the user is currently looking at.
 * **Inline cell editing** (`submitEdit` + `editConfig`) on every stored field the tables show. Each cell edit
   is saved immediately through the bulk endpoint with a single ID and the row's version, so inline and bulk edits
-  share one authorization path. The calculated Age Cohort column edits the date of birth it is calculated from, and
-  the Populations column saves the populations added and removed.
+  share one authorization path. The calculated Age Cohort column edits the date of birth it is calculated from, or
+  the date of death of deceased participants (clearing it makes them living again), and names the date below the picker.
+  The Populations column saves the populations added and removed.
 * **Current venue columns.** The Participants and Activities tables also show the name, address, location, geographic
   area and type of the current home or venue (`currentVenue` in the list responses). The Participants table titles the
   name and address *Home* and *Home Address*. The name is a venue lookup: it
@@ -89,7 +90,7 @@ Changeable fields:
 | Entity      | Inline                                                  | Set values on N…                                                |
 |-------------|---------------------------------------------------------|-----------------------------------------------------------------|
 | Venue       | name, address, geographic area, venue type              | geographic area, venue type                                     |
-| Participant | name, email, phone, date of birth (through the Age Cohort column), populations | home venue (+ since date), add/remove populations, registration |
+| Participant | name, email, phone, date of birth or death (through the Age Cohort column), populations | home venue (+ since date), add/remove populations, registration |
 | Activity    | name, type, start date, end date, status                | status, activity type, end date, venue (+ since date)           |
 
 Email cannot be set on more than one participant at once (it is unique). Moving a participant or activity

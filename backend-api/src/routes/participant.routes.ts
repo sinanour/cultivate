@@ -15,6 +15,7 @@ import {
     UuidParamSchema,
 } from '../utils/validation.schemas';
 import { AuthenticatedRequest } from '../types/express.types';
+import { ValidationError } from '../types/errors.types';
 import { z } from 'zod';
 import { parsePaginationParams, QUERY_PARAMS } from '../utils/query-params.utils';
 import { extractAuthorizationContext } from '../utils/auth.utils';
@@ -302,7 +303,7 @@ export class ParticipantRoutes {
                         details: {},
                     });
                 }
-                if (error.message.includes('required') || error.message.includes('Invalid email')) {
+                if (error instanceof ValidationError || error.message.includes('required') || error.message.includes('Invalid email')) {
                     return res.status(400).json({
                         code: 'VALIDATION_ERROR',
                         message: error.message,
@@ -368,7 +369,7 @@ export class ParticipantRoutes {
                         details: {},
                     });
                 }
-                if (error.message.includes('Invalid email')) {
+                if (error instanceof ValidationError || error.message.includes('Invalid email')) {
                     return res.status(400).json({
                         code: 'VALIDATION_ERROR',
                         message: error.message,

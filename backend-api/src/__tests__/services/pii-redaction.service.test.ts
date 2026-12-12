@@ -16,6 +16,7 @@ describe('PIIRedactionService', () => {
             phone: '+1234567890',
             notes: 'Some notes',
             dateOfBirth: new Date('1990-01-01'),
+            dateOfDeath: new Date('2020-01-01'),
             dateOfRegistration: new Date('2020-01-01'),
             nickname: 'Johnny',
             createdAt: new Date(),
@@ -46,6 +47,7 @@ describe('PIIRedactionService', () => {
             expect(result.phone).toBeNull();
             expect(result.notes).toBeNull();
             expect(result.dateOfBirth).toBeNull();
+            expect(result.dateOfDeath).toBeNull();
             expect(result.dateOfRegistration).toBeNull();
             expect(result.nickname).toBeNull();
         });

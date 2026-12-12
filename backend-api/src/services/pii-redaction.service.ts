@@ -26,6 +26,7 @@ export class PIIRedactionService {
             phone: null,
             notes: null,
             dateOfBirth: null,
+            dateOfDeath: null,
             dateOfRegistration: null,
             nickname: null,
             // Address history is PII - return empty array
@@ -101,7 +102,7 @@ export class PIIRedactionService {
 
     /**
      * Type guard to check if an object is a Participant
-     * Participants have email, phone, dateOfBirth, or nickname fields
+     * Participants have email, phone, dateOfBirth, dateOfDeath, or nickname fields
      */
     private isParticipant(obj: any): boolean {
         return (
@@ -109,7 +110,7 @@ export class PIIRedactionService {
             typeof obj === 'object' &&
             'id' in obj &&
             // Must have at least one participant-specific field
-            ('email' in obj || 'phone' in obj || 'dateOfBirth' in obj || 'nickname' in obj || 'dateOfRegistration' in obj) &&
+            ('email' in obj || 'phone' in obj || 'dateOfBirth' in obj || 'dateOfDeath' in obj || 'nickname' in obj || 'dateOfRegistration' in obj) &&
             // Must NOT have venue-specific fields
             !('address' in obj && 'geographicAreaId' in obj)
         );
@@ -127,7 +128,7 @@ export class PIIRedactionService {
             'address' in obj &&
             'geographicAreaId' in obj &&
             // Must NOT have participant-specific fields
-            !('email' in obj || 'phone' in obj || 'dateOfBirth' in obj || 'nickname' in obj || 'dateOfRegistration' in obj)
+            !('email' in obj || 'phone' in obj || 'dateOfBirth' in obj || 'dateOfDeath' in obj || 'nickname' in obj || 'dateOfRegistration' in obj)
         );
     }
 }

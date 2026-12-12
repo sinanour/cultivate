@@ -68,9 +68,9 @@ describe('import column suggestions', () => {
         expect(suggestMapping(venues, 'venues')).toEqual({
             0: 'venue.id', 1: 'venue.name', 2: 'venue.address', 3: 'venue.geographicArea', 5: 'venue.latitude', 6: 'venue.longitude', 7: 'venue.venueType',
         });
-        const participants = ['id', 'name', 'nickname', 'email', 'phone', 'notes', 'dateOfBirth', 'ageCohort', 'dateOfRegistration',
+        const participants = ['id', 'name', 'nickname', 'email', 'phone', 'notes', 'dateOfBirth', 'dateOfDeath', 'ageCohort', 'dateOfRegistration',
             'homeVenueName', 'homeVenueAddress', 'homeVenueGeographicArea', 'populations'];
-        expect(Object.values(suggestMapping(participants, 'participants'))).toHaveLength(12);
+        expect(Object.values(suggestMapping(participants, 'participants'))).toHaveLength(13);
         const activities = ['id', 'name', 'activityTypeId', 'activityTypeName', 'startDate', 'endDate', 'status', 'additionalParticipantCount',
             'notes', 'venueName', 'venueAddress', 'venueGeographicArea'];
         expect(Object.values(suggestMapping(activities, 'activities'))).toHaveLength(11);

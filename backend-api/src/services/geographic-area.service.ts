@@ -8,6 +8,7 @@ import { GeographicAreaImportSchema } from '../utils/validation.schemas';
 import { AppError } from '../types/errors.types';
 import { buildWhereClause, buildSelectClause, getValidFieldNames } from '../utils/query-builder.util';
 import { GeographicFilteringService } from './geographic-filtering.service';
+import { livingFilter } from '../utils/age-cohort.utils';
 
 export interface CreateGeographicAreaInput {
     name: string;
@@ -1494,11 +1495,12 @@ export class GeographicAreaService {
             },
         });
 
-        // Count unique participants with home addresses in these venues
+        // Count unique living participants with home addresses in these venues
         // Get the most recent address for each participant
         const participantAddresses = await this.prisma.participantAddressHistory.findMany({
             where: {
                 venueId: { in: venueIds },
+                participant: livingFilter(),
             },
             orderBy: {
                 effectiveFrom: 'desc',

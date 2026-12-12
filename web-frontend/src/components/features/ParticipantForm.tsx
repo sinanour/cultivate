@@ -29,7 +29,7 @@ import { EntitySelectorWithActions } from '../common/EntitySelectorWithActions';
 import { PopulationMembershipManager } from '../participants/PopulationMembershipManager';
 import { ParticipantPopulationService } from '../../services/api/population.service';
 import { useAuth } from '../../hooks/useAuth';
-import { calculateAgeCohort } from '../../utils/age-cohort.utils';
+import { calculateAgeCohort, dateOfBirthError, dateOfDeathError } from '../../utils/age-cohort.utils';
 
 interface ParticipantFormProps {
   participant: Participant | null;
@@ -45,17 +45,19 @@ export function ParticipantForm({ participant, onSuccess, onCancel }: Participan
   const [phone, setPhone] = useState('');
   const [notes, setNotes] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
+  const [dateOfDeath, setDateOfDeath] = useState('');
   const [dateOfRegistration, setDateOfRegistration] = useState('');
   const [nickname, setNickname] = useState('');
   
-  // Computed age cohort from dateOfBirth
+  // Computed age cohort from dateOfBirth and dateOfDeath
   const ageCohort = useMemo(() => {
-    return calculateAgeCohort(dateOfBirth || null);
-  }, [dateOfBirth]);
+    return calculateAgeCohort(dateOfBirth, dateOfDeath);
+  }, [dateOfBirth, dateOfDeath]);
 
   const [nameError, setNameError] = useState('');
   const [emailError, setEmailError] = useState('');
-  const [dateOfBirthError, setDateOfBirthError] = useState('');
+  const [dateOfBirthErrorText, setDateOfBirthErrorText] = useState('');
+  const [dateOfDeathErrorText, setDateOfDeathErrorText] = useState('');
   const [dateOfRegistrationError, setDateOfRegistrationError] = useState('');
   const [nicknameError, setNicknameError] = useState('');
   const [error, setError] = useState('');
@@ -91,6 +93,7 @@ export function ParticipantForm({ participant, onSuccess, onCancel }: Participan
     phone: string;
     notes: string;
     dateOfBirth: string;
+    dateOfDeath: string;
     dateOfRegistration: string;
     nickname: string;
     populationIds: string[];
@@ -129,11 +132,12 @@ export function ParticipantForm({ participant, onSuccess, onCancel }: Participan
       phone !== initialFormState.phone ||
       notes !== initialFormState.notes ||
       dateOfBirth !== initialFormState.dateOfBirth ||
+      dateOfDeath !== initialFormState.dateOfDeath ||
       dateOfRegistration !== initialFormState.dateOfRegistration ||
       nickname !== initialFormState.nickname ||
       populationsChanged
     );
-  }, [name, email, phone, notes, dateOfBirth, dateOfRegistration, nickname, populationIds, initialFormState, bypassNavigationGuard]);
+  }, [name, email, phone, notes, dateOfBirth, dateOfDeath, dateOfRegistration, nickname, populationIds, initialFormState, bypassNavigationGuard]);
 
   // Navigation blocker
   const blocker = useBlocker(
@@ -183,6 +187,7 @@ export function ParticipantForm({ participant, onSuccess, onCancel }: Participan
         phone: participant.phone || '',
         notes: participant.notes || '',
         dateOfBirth: participant.dateOfBirth ? participant.dateOfBirth.split('T')[0] : '',
+        dateOfDeath: participant.dateOfDeath ? participant.dateOfDeath.split('T')[0] : '',
         dateOfRegistration: participant.dateOfRegistration ? participant.dateOfRegistration.split('T')[0] : '',
         nickname: participant.nickname || '',
         populationIds: [], // Will be set by PopulationMembershipManager
@@ -192,6 +197,7 @@ export function ParticipantForm({ participant, onSuccess, onCancel }: Participan
       setPhone(values.phone);
       setNotes(values.notes);
       setDateOfBirth(values.dateOfBirth);
+      setDateOfDeath(values.dateOfDeath);
       setDateOfRegistration(values.dateOfRegistration);
       setNickname(values.nickname);
       setInitialFormState(values);
@@ -203,6 +209,7 @@ export function ParticipantForm({ participant, onSuccess, onCancel }: Participan
         phone: '',
         notes: '',
         dateOfBirth: '',
+        dateOfDeath: '',
         dateOfRegistration: '',
         nickname: '',
         populationIds: [],
@@ -212,6 +219,7 @@ export function ParticipantForm({ participant, onSuccess, onCancel }: Participan
       setPhone(emptyValues.phone);
       setNotes(emptyValues.notes);
       setDateOfBirth(emptyValues.dateOfBirth);
+      setDateOfDeath(emptyValues.dateOfDeath);
       setDateOfRegistration(emptyValues.dateOfRegistration);
       setNickname(emptyValues.nickname);
       setAddressHistory([]);
@@ -221,7 +229,8 @@ export function ParticipantForm({ participant, onSuccess, onCancel }: Participan
     // Clear errors when switching modes
     setNameError('');
     setEmailError('');
-    setDateOfBirthError('');
+    setDateOfBirthErrorText('');
+    setDateOfDeathErrorText('');
     setDateOfRegistrationError('');
     setNicknameError('');
     setError('');
@@ -248,6 +257,7 @@ export function ParticipantForm({ participant, onSuccess, onCancel }: Participan
       phone?: string;
       notes?: string;
       dateOfBirth?: string;
+      dateOfDeath?: string;
       dateOfRegistration?: string;
       nickname?: string;
     }) => ParticipantService.createParticipant(data),
@@ -268,6 +278,7 @@ export function ParticipantForm({ participant, onSuccess, onCancel }: Participan
       phone?: string;
       notes?: string;
       dateOfBirth?: string | null;
+      dateOfDeath?: string | null;
       dateOfRegistration?: string | null;
       nickname?: string;
       version?: number;
@@ -278,6 +289,7 @@ export function ParticipantForm({ participant, onSuccess, onCancel }: Participan
         phone: data.phone,
         notes: data.notes,
         dateOfBirth: data.dateOfBirth,
+        dateOfDeath: data.dateOfDeath,
         dateOfRegistration: data.dateOfRegistration,
         nickname: data.nickname,
         version: data.version,
@@ -332,17 +344,15 @@ export function ParticipantForm({ participant, onSuccess, onCancel }: Participan
   };
 
   const validateDateOfBirth = (value: string): boolean => {
-    if (!value) {
-      setDateOfBirthError('');
-      return true;
-    }
-    const date = new Date(value);
-    if (date >= new Date()) {
-      setDateOfBirthError('Date of birth must be in the past');
-      return false;
-    }
-    setDateOfBirthError('');
-    return true;
+    const errorText = dateOfBirthError(value) ?? '';
+    setDateOfBirthErrorText(errorText);
+    return !errorText;
+  };
+
+  const validateDateOfDeath = (value: string, birth = dateOfBirth): boolean => {
+    const errorText = dateOfDeathError(value, birth) ?? '';
+    setDateOfDeathErrorText(errorText);
+    return !errorText;
   };
 
   const validateDateOfRegistration = (value: string): boolean => {
@@ -511,10 +521,11 @@ export function ParticipantForm({ participant, onSuccess, onCancel }: Participan
     const isNameValid = validateName(name);
     const isEmailValid = validateEmail(email);
     const isDateOfBirthValid = validateDateOfBirth(dateOfBirth);
+    const isDateOfDeathValid = validateDateOfDeath(dateOfDeath);
     const isDateOfRegistrationValid = validateDateOfRegistration(dateOfRegistration);
     const isNicknameValid = validateNickname(nickname);
 
-    if (!isNameValid || !isEmailValid || !isDateOfBirthValid || !isDateOfRegistrationValid || !isNicknameValid) {
+    if (!isNameValid || !isEmailValid || !isDateOfBirthValid || !isDateOfDeathValid || !isDateOfRegistrationValid || !isNicknameValid) {
       return;
     }
 
@@ -550,6 +561,12 @@ export function ParticipantForm({ participant, onSuccess, onCancel }: Participan
       data.dateOfBirth = new Date(dateOfBirth).toISOString();
     } else if (participant && participant.dateOfBirth) {
       data.dateOfBirth = null;
+    }
+
+    if (dateOfDeath) {
+      data.dateOfDeath = new Date(dateOfDeath).toISOString();
+    } else if (participant && participant.dateOfDeath) {
+      data.dateOfDeath = null;
     }
 
     if (dateOfRegistration) {
@@ -728,19 +745,32 @@ export function ParticipantForm({ participant, onSuccess, onCancel }: Participan
                 disabled={isSubmitting}
               />
             </FormField>
-            <FormField label="Date of Birth" errorText={dateOfBirthError} constraintText="Optional">
+            <FormField label="Date of Birth" errorText={dateOfBirthErrorText} constraintText="Optional">
               <DatePicker
                 value={dateOfBirth}
                 onChange={({ detail }) => {
                   setDateOfBirth(detail.value);
-                  if (dateOfBirthError) validateDateOfBirth(detail.value);
+                  if (dateOfBirthErrorText) validateDateOfBirth(detail.value);
+                  if (dateOfDeathErrorText) validateDateOfDeath(dateOfDeath, detail.value);
                 }}
                 onBlur={() => validateDateOfBirth(dateOfBirth)}
                 placeholder="YYYY-MM-DD"
                 disabled={isSubmitting}
               />
             </FormField>
-            <FormField label="Age Cohort" constraintText="Calculated from Date of Birth">
+            <FormField label="Date of Death" errorText={dateOfDeathErrorText} constraintText="Optional">
+              <DatePicker
+                value={dateOfDeath}
+                onChange={({ detail }) => {
+                  setDateOfDeath(detail.value);
+                  if (dateOfDeathErrorText) validateDateOfDeath(detail.value);
+                }}
+                onBlur={() => validateDateOfDeath(dateOfDeath)}
+                placeholder="YYYY-MM-DD"
+                disabled={isSubmitting}
+              />
+            </FormField>
+            <FormField label="Age Cohort" constraintText="Calculated from Date of Birth and Date of Death">
               <Input
                 value={ageCohort}
                 disabled

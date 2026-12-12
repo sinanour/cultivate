@@ -12,6 +12,7 @@ import {
     GeographicScope,
 } from '../geographic-scope.service';
 import { setVenueFrom } from '../venue-history';
+import { lifeDatesError } from '../../utils/participant.utils';
 import {
     FIELDS,
     FIELDS_BY_KEY,
@@ -772,7 +773,9 @@ class ImportRun {
         const id = this.idOf(plan, 'participant');
         if (v.email !== undefined && !isEmail(v.email)) plan.errors.push(`Email: ${q(v.email)} is not an email address`);
         const dateOfBirth = this.date(plan, 'participant', 'dateOfBirth');
-        if (dateOfBirth && dateOfBirth >= this.now) plan.errors.push('Date of birth: must be in the past');
+        const dateOfDeath = this.date(plan, 'participant', 'dateOfDeath');
+        const datesError = lifeDatesError(dateOfBirth, dateOfDeath, this.now);
+        if (datesError) plan.errors.push(datesError);
         const dateOfRegistration = this.date(plan, 'participant', 'dateOfRegistration');
         const homeSince = this.date(plan, 'homeVenue', 'since');
         const populations = v.populations ? parseList(v.populations).map((name) => this.populations.find(name)) : [];
@@ -841,12 +844,20 @@ class ImportRun {
             phone: v.phone,
             notes: v.notes,
             dateOfBirth: dateOfBirth ?? undefined,
+            dateOfDeath: dateOfDeath ?? undefined,
             dateOfRegistration: dateOfRegistration ?? undefined,
         };
         const ref: ParticipantRef = { id: existing?.id ?? null, label: existing && !v.name ? existing.name : v.name!, isNew: !existing };
 
         if (existing) {
             if (!this.options.updateExisting) return ref;
+            const mergedDatesError =
+                (dateOfBirth || dateOfDeath) &&
+                lifeDatesError(dateOfBirth ?? existing.dateOfBirth, dateOfDeath ?? existing.dateOfDeath, this.now);
+            if (mergedDatesError) {
+                plan.errors.push(mergedDatesError);
+                return undefined;
+            }
             const changes: Prisma.ParticipantUpdateInput = {};
             const changed: string[] = [];
             for (const [key, value] of Object.entries(scalars) as Array<[keyof typeof scalars, string | Date | undefined]>) {

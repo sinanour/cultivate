@@ -47,7 +47,7 @@ The Backend API package provides the RESTful API service that implements all bus
 - **Additional_Participant_Count**: An optional positive integer field on activities that represents approximate attendance beyond individually tracked participants, used for high-level participation tracking in large gatherings
 - **Token_Invalidation**: A security mechanism that revokes all authorization tokens issued before a specific timestamp, forcing users to re-authenticate
 - **Last_Invalidation_Timestamp**: A persistent field in the User model that stores the most recent time when all tokens were invalidated for that user
-- **Age_Cohort**: A derived field calculated from a participant's date of birth that categorizes participants into age groups (Child, Junior Youth, Youth, Young Adult, Adult, Unknown) for demographic analysis and filtering
+- **Age_Cohort**: A derived field calculated from a participant's date of birth and date of death that categorizes participants into age groups (Child, Junior Youth, Youth, Young Adult, Adult, Unknown) or as Deceased for demographic analysis and filtering
 - **Fractional_Activity_Count**: A calculated metric used when grouping activities by age cohort, where each activity is divided proportionally among age cohorts based on the distribution of participants' ages at a specific evaluation date (e.g., an activity with 1 Youth and 3 Junior Youth participants contributes 0.25 activities to Youth and 0.75 activities to Junior Youth)
 - **Historical_Age_Cohort_Evaluation**: The process of calculating a participant's age cohort at a specific point in time (evaluation date) rather than using their current age, ensuring accurate age-based analytics for activities spanning multiple years where participants may transition between age cohorts
 - **Evaluation_Date**: The reference date used for calculating age cohorts in time-series analytics, typically the last day of the time period being analyzed (e.g., last day of week, month, or year)
@@ -130,7 +130,7 @@ The Backend API package provides the RESTful API service that implements all bus
 4. THE API SHALL provide a PUT /api/participants/:id endpoint that updates a participant
 5. THE API SHALL provide a DELETE /api/participants/:id endpoint that deletes a participant
 6. WHEN creating a participant, THE API SHALL require name
-7. WHEN creating a participant, THE API SHALL accept optional email, phone, notes, dateOfBirth, dateOfRegistration, and nickname fields
+7. WHEN creating a participant, THE API SHALL accept optional email, phone, notes, dateOfBirth, dateOfDeath, dateOfRegistration, and nickname fields
 8. WHEN creating a participant with an email, THE API SHALL validate email format and uniqueness
 9. WHEN updating a participant with an email, THE API SHALL validate email format and uniqueness
 10. WHEN creating a participant, THE API SHALL accept an optional home venue ID
@@ -164,6 +164,7 @@ The Backend API package provides the RESTful API service that implements all bus
    - "Young Adult": participants with age >= 21 and < 30 years
    - "Adult": participants with age >= 30 years
    - "Unknown": participants with null dateOfBirth
+   - "Deceased": participants whose dateOfDeath is before the reference date, regardless of their dateOfBirth
 4. WHEN calculating age for a participant in a general context (participant list, participant detail), THE API SHALL use the current date as the reference point
 5. WHEN calculating age for a participant associated with an activity that has a non-null endDate, THE API SHALL use the activity's endDate as the reference point
 6. WHEN calculating age for a participant associated with an activity that has a null endDate (ongoing activity), THE API SHALL use the current date as the reference point
@@ -190,6 +191,11 @@ The Backend API package provides the RESTful API service that implements all bus
 24. THE API SHALL include ageCohort in CSV export responses for participants
 25. THE API SHALL NOT accept ageCohort in CSV import requests (it is a derived field, not an input field)
 26. THE API SHALL calculate ageCohort consistently across all participant response contexts (list, detail, nested in activities/venues)
+27. WHEN filtering by any cohort other than "Deceased", THE API SHALL exclude deceased participants
+28. THE API SHALL reject a dateOfBirth or dateOfDeath in the future, and a dateOfDeath before the dateOfBirth, when creating, updating, bulk editing and importing participants
+29. THE API SHALL end a participant's participation on their dateOfDeath in all growth and engagement analytics: they count up to and including that date, and not in activities that started after it
+30. WHEN grouping growth metrics by age cohort, THE API SHALL count participants who died during a period in the cohort they were in when they died, and SHALL NOT return a "Deceased" series
+31. THE API SHALL leave deceased participants out of the participant homes on the map (as of today, or the end of the selected date range if earlier) and out of the totalParticipants of geographic area statistics
 
 ### Requirement 4: Create and Manage Activities
 
@@ -938,7 +944,7 @@ The Backend API package provides the RESTful API service that implements all bus
 
 #### Acceptance Criteria
 
-1. WHEN updating a participant, THE API SHALL accept null or empty string values for optional fields (email, phone, notes, dateOfBirth, dateOfRegistration, nickname) to clear them
+1. WHEN updating a participant, THE API SHALL accept null or empty string values for optional fields (email, phone, notes, dateOfBirth, dateOfDeath, dateOfRegistration, nickname) to clear them
 2. WHEN updating a venue, THE API SHALL accept null or empty string values for optional fields (latitude, longitude, venueType) to clear them
 3. WHEN updating an activity, THE API SHALL accept null value for endDate to convert a finite activity to an ongoing activity
 4. WHEN updating an assignment, THE API SHALL accept null or empty string value for notes to clear the notes field
@@ -958,7 +964,7 @@ The Backend API package provides the RESTful API service that implements all bus
 2. THE API SHALL provide a GET /api/v1/venues/export endpoint that exports all venues to CSV format
 3. THE API SHALL provide a GET /api/v1/activities/export endpoint that exports all activities to CSV format
 4. THE API SHALL provide a GET /api/v1/geographic-areas/export endpoint that exports all geographic areas to CSV format
-5. WHEN exporting participants, THE API SHALL include columns for: id, name, email, phone, notes, dateOfBirth, dateOfRegistration, nickname, createdAt, updatedAt
+5. WHEN exporting participants, THE API SHALL include columns for: id, name, email, phone, notes, dateOfBirth, dateOfDeath, dateOfRegistration, nickname, createdAt, updatedAt
 6. WHEN exporting venues, THE API SHALL include columns for: id, name, address, geographicAreaId, geographicAreaName, latitude, longitude, venueType, createdAt, updatedAt
 7. WHEN exporting activities, THE API SHALL include columns for: id, name, activityTypeId, activityTypeName, activityCategoryId, activityCategoryName, startDate, endDate, status, additionalParticipantCount, createdAt, updatedAt
 8. WHEN exporting geographic areas, THE API SHALL include columns for: id, name, areaType, parentGeographicAreaId, parentGeographicAreaName, createdAt, updatedAt
@@ -969,7 +975,7 @@ The Backend API package provides the RESTful API service that implements all bus
 13. THE API SHALL provide a POST /api/v1/venues/import endpoint that accepts CSV file uploads
 14. THE API SHALL provide a POST /api/v1/activities/import endpoint that accepts CSV file uploads
 15. THE API SHALL provide a POST /api/v1/geographic-areas/import endpoint that accepts CSV file uploads
-16. WHEN importing participants, THE API SHALL accept CSV files with columns: name, email, phone, notes, dateOfBirth, dateOfRegistration, nickname
+16. WHEN importing participants, THE API SHALL accept CSV files with columns: name, email, phone, notes, dateOfBirth, dateOfDeath, dateOfRegistration, nickname
 17. WHEN importing venues, THE API SHALL accept CSV files with columns: name, address, geographicAreaId, latitude, longitude, venueType
 18. WHEN importing activities, THE API SHALL accept CSV files with columns: name, activityTypeId, startDate, endDate, status, additionalParticipantCount
 19. WHEN importing geographic areas, THE API SHALL accept CSV files with columns: name, areaType, parentGeographicAreaId

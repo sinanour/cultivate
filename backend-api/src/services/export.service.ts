@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import { calculateAgeCohort } from '../utils/age-cohort.utils';
+import { calculateParticipantCohort } from '../utils/age-cohort.utils';
 import { formatDateForCSV, generateCSV } from '../utils/csv.utils';
 import {
     currentActivityVenues,
@@ -52,7 +52,7 @@ export class ExportService {
         const venues = await this.venuesById([...current.values()]);
         return generateCSV({
             columns: [
-                'id', 'name', 'nickname', 'email', 'phone', 'notes', 'dateOfBirth', 'ageCohort', 'dateOfRegistration',
+                'id', 'name', 'nickname', 'email', 'phone', 'notes', 'dateOfBirth', 'dateOfDeath', 'ageCohort', 'dateOfRegistration',
                 'homeVenueName', 'homeVenueAddress', 'homeVenueGeographicArea', 'populations', 'createdAt', 'updatedAt',
             ],
             data: participants.map((p) => {
@@ -65,7 +65,8 @@ export class ExportService {
                     phone: p.phone ?? '',
                     notes: p.notes ?? '',
                     dateOfBirth: formatDateForCSV(p.dateOfBirth),
-                    ageCohort: calculateAgeCohort(p.dateOfBirth),
+                    dateOfDeath: formatDateForCSV(p.dateOfDeath),
+                    ageCohort: calculateParticipantCohort(p),
                     dateOfRegistration: formatDateForCSV(p.dateOfRegistration),
                     homeVenueName: home?.name ?? '',
                     homeVenueAddress: home?.address ?? '',

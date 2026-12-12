@@ -10,7 +10,7 @@ export interface ListSort {
 
 export interface SortDefinition<OrderBy> {
     /** How to order by each column the client may name. */
-    columns: Record<string, (order: SortOrder) => OrderBy>;
+    columns: Record<string, (order: SortOrder) => OrderBy | OrderBy[]>;
     /**
      * The order of rows that are equal in the sorted column. It must end in a unique field: otherwise PostgreSQL may
      * order equal rows differently for each page, so that some rows appear on two pages and others on none.
@@ -50,8 +50,12 @@ export const VENUE_SORT: SortDefinition<Prisma.VenueOrderByWithRelationInput> = 
 export const PARTICIPANT_SORT: SortDefinition<Prisma.ParticipantOrderByWithRelationInput> = {
     columns: {
         name: (order) => ({ name: order }),
-        // The cohort follows from the date of birth. Ascending: youngest first, and unknown last either way.
-        ageCohort: (order) => ({ dateOfBirth: blanksLast(opposite(order)) }),
+        // The cohort follows from the date of birth, except for the deceased. Ascending: youngest first. Either way,
+        // unknown comes after the known ages, and the deceased last, by date of death.
+        ageCohort: (order) => [
+            { dateOfDeath: { sort: order, nulls: 'first' } },
+            { dateOfBirth: blanksLast(opposite(order)) },
+        ],
         populations: (order) => ({ populationNames: { names: blanksLast(order) } }),
         email: (order) => ({ email: blanksLast(order) }),
         phone: (order) => ({ phone: blanksLast(order) }),
@@ -77,7 +81,7 @@ export const ACTIVITY_SORT: SortDefinition<Prisma.ActivityOrderByWithRelationInp
 /** The complete order of a list: the requested column, if any, then the tie-breakers, which are the default order. */
 export function buildOrderBy<OrderBy>(definition: SortDefinition<OrderBy>, sort?: ListSort): OrderBy[] {
     return sort
-        ? [definition.columns[sort.by](sort.order), ...definition.tieBreakers]
+        ? [definition.columns[sort.by](sort.order), definition.tieBreakers].flat() as OrderBy[]
         : definition.tieBreakers;
 }
 

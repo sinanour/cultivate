@@ -58,7 +58,7 @@ The Web Frontend package provides a responsive React-based web application that 
 - **Pull_To_Refresh**: A mobile-friendly gesture where users can pull down on a page to trigger a refresh of the current view, clearing all cached data and forcing a re-fetch from the backend
 - **Token_Invalidation**: A security mechanism that revokes all authorization tokens issued before a specific timestamp, forcing users to re-authenticate across all devices
 - **Multi_Device_Logout**: A user action that invalidates all authorization tokens for a user across all devices, requiring re-authentication on all sessions
-- **Age_Cohort**: A derived field calculated from a participant's date of birth that categorizes participants into age groups (Child, Junior Youth, Youth, Young Adult, Adult, Unknown) for demographic analysis and filtering
+- **Age_Cohort**: A derived field calculated from a participant's date of birth and date of death that categorizes participants into age groups (Child, Junior Youth, Youth, Young Adult, Adult, Unknown) or as Deceased for demographic analysis and filtering
 - **Fractional_Activity_Count**: A calculated metric used when grouping activities by age cohort, where each activity is divided proportionally among age cohorts based on the distribution of participants' ages at a specific evaluation date (e.g., an activity with 1 Youth and 3 Junior Youth participants contributes 0.25 activities to Youth and 0.75 activities to Junior Youth)
 - **Historical_Age_Cohort_Evaluation**: The process of calculating a participant's age cohort at a specific point in time (evaluation date) rather than using their current age, ensuring accurate age-based analytics for activities spanning multiple years where participants may transition between age cohorts
 
@@ -191,9 +191,11 @@ The Web Frontend package provides a responsive React-based web application that 
 6. THE Web_App SHALL provide a delete button for participants
 7. THE Web_App SHALL validate that participant name is provided
 8. WHEN a participant email is provided, THE Web_App SHALL validate email format
-9. THE Web_App SHALL allow optional email, phone, notes, dateOfBirth, dateOfRegistration, and nickname fields
+9. THE Web_App SHALL allow optional email, phone, notes, dateOfBirth, dateOfDeath, dateOfRegistration, and nickname fields
 10. WHEN dateOfBirth is provided, THE Web_App SHALL validate that it is a valid date in the past
 11. WHEN dateOfRegistration is provided, THE Web_App SHALL validate that it is a valid date
+11a. THE Web_App SHALL NOT accept a dateOfBirth or dateOfDeath in the future, or a dateOfDeath before the dateOfBirth
+11b. THE Web_App SHALL display the dateOfDeath, if any, on the participant detail view
 12. THE Web_App SHALL display a detail view showing participant information and their activities
 12a. WHEN displaying a participant's email address on the detail view, THE Web_App SHALL render it as a clickable mailto link
 12b. WHEN displaying a participant's phone number on the detail view, THE Web_App SHALL render it as a clickable tel link
@@ -226,10 +228,10 @@ The Web Frontend package provides a responsive React-based web application that 
 1. THE Web_App SHALL display an "Age Cohort" column in the ParticipantList table
 2. THE Web_App SHALL retrieve the ageCohort derived field from the backend API for each participant
 3. THE Web_App SHALL display the ageCohort value in the Age Cohort column for each participant
-4. THE Web_App SHALL display one of the following cohort values: "Child", "Junior Youth", "Youth", "Young Adult", "Adult", "Unknown"
+4. THE Web_App SHALL display one of the following cohort values: "Child", "Junior Youth", "Youth", "Young Adult", "Adult", "Unknown", "Deceased"
 5. THE Web_App SHALL render the Age Cohort column between the Name column and the Populations column in the participant list table
 6. THE Web_App SHALL add Age Cohort as a filter property in the FilterGroupingPanel on the ParticipantList page
-7. THE Age Cohort filter property SHALL provide predefined options without async loading: "Child", "Junior Youth", "Youth", "Young Adult", "Adult", "Unknown"
+7. THE Age Cohort filter property SHALL provide predefined options without async loading: "Child", "Junior Youth", "Youth", "Young Adult", "Adult", "Unknown", "Deceased"
 8. WHEN a user selects one or more age cohorts in the filter, THE Web_App SHALL send the selected cohorts to the backend API using ?filter[ageCohorts]=cohort1,cohort2 parameter
 9. WHEN multiple age cohorts are selected, THE Web_App SHALL apply OR logic within the age cohort filter dimension
 10. WHEN age cohort filter is combined with other filters, THE Web_App SHALL apply AND logic across filter dimensions
@@ -244,7 +246,8 @@ The Web Frontend package provides a responsive React-based web application that 
 19. THE Web_App SHALL NOT provide an input field for ageCohort in the ParticipantFormPage (it is a derived field, not editable)
 20. THE Web_App SHALL calculate and display the ageCohort value based on the dateOfBirth field in the form preview or detail view
 21. WHEN dateOfBirth is null or not provided, THE Web_App SHALL display "Unknown" as the age cohort
-22. THE Web_App SHALL update the displayed age cohort value when the user changes the dateOfBirth field in the form
+22. THE Web_App SHALL update the displayed age cohort value when the user changes the dateOfBirth or dateOfDeath field in the form
+23. WHEN editing the Age Cohort column of the ParticipantList inline, THE Web_App SHALL edit the dateOfDeath of participants who have one, where clearing it makes them living again, and the dateOfBirth of all others, and SHALL name the date being edited below the field
 
 ### Requirement 4B: Consistent Participant List Columns
 
@@ -2022,7 +2025,7 @@ The Web Frontend package provides a responsive React-based web application that 
 
 #### Acceptance Criteria
 
-1. THE Web_App SHALL provide a way to clear optional email, phone, notes, dateOfBirth, dateOfRegistration, and nickname fields in the participant form
+1. THE Web_App SHALL provide a way to clear optional email, phone, notes, dateOfBirth, dateOfDeath, dateOfRegistration, and nickname fields in the participant form
 2. THE Web_App SHALL provide a way to clear optional latitude, longitude, and venueType fields in the venue form
 3. THE Web_App SHALL provide a way to clear the endDate field in the activity form to convert a finite activity to an ongoing activity
 4. THE Web_App SHALL provide a way to clear the notes field in the assignment form

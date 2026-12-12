@@ -54,9 +54,10 @@ export class QueryBuilder {
             return `DATE(fa."startDate") <= ${day} AND (fa."endDate" IS NULL OR DATE(fa."endDate") >= ${day})`;
         };
         // An assignment counts on a date only if the activity is active AND the
-        // participant's own participation period (effectiveFrom/effectiveTo) includes it.
+        // participant's own participation period (effectiveFrom/effectiveTo) includes it,
+        // and the participant had not died before it.
         const participationActiveOn = (dateExpr: string) =>
-            `${activityActiveOn(dateExpr)} AND ${sqlAssignmentActiveOn('asn', dateExpr)}`;
+            `${activityActiveOn(dateExpr)} AND ${sqlAssignmentActiveOn('asn', 'asn."dateOfDeath"', dateExpr)}`;
 
         const activitiesOn = (dateExpr: string) =>
             `COUNT(DISTINCT fa.id) FILTER (WHERE ${activityActiveOn(dateExpr)})`;
@@ -323,8 +324,9 @@ LIMIT ${effectivePageSize} OFFSET ${offset}`;
         }
 
         return `${hasPopulationFilter ? 'INNER' : 'LEFT'} JOIN (
-          SELECT a.*, ROW_NUMBER() OVER (PARTITION BY a."activityId" ORDER BY a.id) AS rn
+          SELECT a.*, p."dateOfDeath", ROW_NUMBER() OVER (PARTITION BY a."activityId" ORDER BY a.id) AS rn
           FROM assignments a
+          JOIN participants p ON p.id = a."participantId"
           WHERE a."activityId" IN (SELECT id FROM filtered_activities)${populationCondition}
         ) asn ON fa.id = asn."activityId"`;
     }

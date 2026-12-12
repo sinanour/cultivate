@@ -60,7 +60,7 @@ export class GeographicBreakdownQueryBuilder {
 
         // Participation periods: only count assignments whose period overlaps the date range
         // (reusing the date parameters already bound for the activity filter)
-        const assignmentPeriodCondition = sqlAssignmentOverlaps('asn', startDateExpr, endDateExpr);
+        const assignmentPeriodCondition = sqlAssignmentOverlaps('asn', 'p."dateOfDeath"', 'act."startDate"', startDateExpr, endDateExpr);
 
         const areaMetricsCTE = this.buildAreaMetricsCTE(assignmentPeriodCondition, populationIdsExpr);
         const paginationClause = this.buildPaginationClause(pagination);
@@ -273,6 +273,8 @@ ${values.join(',\n')}
     LEFT JOIN (
       SELECT asn.*, ROW_NUMBER() OVER (PARTITION BY asn."activityId" ORDER BY asn.id) AS rn
       FROM assignments asn
+      JOIN activities act ON act.id = asn."activityId"
+      JOIN participants p ON p.id = asn."participantId"
       WHERE asn."activityId" IN (SELECT id FROM filtered_activities)
         AND ${assignmentPeriodCondition}${populationCondition}
     ) asn ON fa.id = asn."activityId"

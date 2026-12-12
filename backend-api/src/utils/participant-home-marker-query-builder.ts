@@ -1,3 +1,5 @@
+import { sqlAgeCohortFilter, sqlLivingFilter } from './age-cohort.utils';
+
 export interface BoundingBox {
     minLat: number;
     maxLat: number;
@@ -15,7 +17,7 @@ export interface ParticipantHomeMarkerQueryParams {
     boundingBox?: BoundingBox;
     limit: number;
     skip: number;
-    referenceDate: Date; // NEW: For age cohort calculations
+    referenceDate: Date; // For age cohorts and for leaving out the deceased
 }
 
 /**
@@ -141,7 +143,8 @@ ${mainQuery}
         // Start WHERE clause
         const whereConditions: string[] = [
             'v.latitude IS NOT NULL',
-            'v.longitude IS NOT NULL'
+            'v.longitude IS NOT NULL',
+            sqlLivingFilter(this.queryParams.referenceDate)
         ];
 
         // Add coordinate filters
@@ -332,45 +335,13 @@ LIMIT $${limitParam} OFFSET $${skipParam}`;
 
     /**
      * Build age cohort filter SQL fragment
-     * Converts age cohort names to date range conditions on dateOfBirth using reference date
+     * Converts age cohort names to conditions on dateOfBirth and dateOfDeath using reference date
      */
     private buildAgeCohortFilter(): string {
         if (!this.queryParams.ageCohorts || this.queryParams.ageCohorts.length === 0) {
             return '1=1';
         }
 
-        // Import the conversion function
-        const { convertCohortToDateRange } = require('./age-cohort.utils');
-
-        const cohortConditions: string[] = [];
-
-        for (const cohortName of this.queryParams.ageCohorts) {
-            if (cohortName === 'Unknown') {
-                cohortConditions.push(`p."dateOfBirth" IS NULL`);
-                continue;
-            }
-
-            const range = convertCohortToDateRange(cohortName, this.queryParams.referenceDate);
-
-            if (!range) {
-                continue;
-            }
-
-            if (range.min && range.max) {
-                // Range with both boundaries
-                cohortConditions.push(
-                    `(p."dateOfBirth" >= '${range.min.toISOString()}' AND p."dateOfBirth" < '${range.max.toISOString()}')`
-                );
-            } else if (range.min) {
-                // Only minimum boundary (Child cohort)
-                cohortConditions.push(`p."dateOfBirth" > '${range.min.toISOString()}'`);
-            } else if (range.max) {
-                // Only maximum boundary (Adult cohort)
-                cohortConditions.push(`p."dateOfBirth" < '${range.max.toISOString()}'`);
-            }
-        }
-
-        // Combine with OR logic
-        return cohortConditions.length > 0 ? `(${cohortConditions.join(' OR ')})` : '1=1';
+        return sqlAgeCohortFilter(this.queryParams.ageCohorts, this.queryParams.referenceDate);
     }
 }
