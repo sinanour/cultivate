@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, MemoryRouter } from 'react-router-dom';
@@ -506,5 +506,54 @@ describe('MapView - Viewport Change During Paused Loading', () => {
     await waitFor(() => {
       expect(vi.mocked(MapDataService.getActivityMarkers).mock.calls[0]?.[0]).toMatchObject({ status: 'ACTIVE' });
     });
+  });
+
+  it('should stop after a later batch fails and continue from that batch on retry', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let failing = true;
+    vi.mocked(MapDataService.getActivityMarkers).mockImplementation(async (_filters, _bounds, page = 1) => {
+      if (page === 2 && failing) throw new Error('Network down');
+      return {
+        data: [{
+          id: `activity-${page}`,
+          latitude: 1,
+          longitude: 1,
+          activityTypeId: 'type-1',
+          activityCategoryId: 'cultivate-1',
+        }],
+        pagination: { page, limit: 100, total: 2, totalPages: 2 },
+      };
+    });
+
+    render(
+      <BrowserRouter>
+        <QueryClientProvider client={queryClient}>
+          <GlobalGeographicFilterProvider>
+            <MapView mode="activitiesByType" onLoadingStateChange={mockOnLoadingStateChange as any} />
+          </GlobalGeographicFilterProvider>
+        </QueryClientProvider>
+      </BrowserRouter>
+    );
+
+    // Let the initial viewport calculation and its fetches settle
+    await new Promise(resolve => setTimeout(resolve, 600));
+    expect(screen.getByText('Network down')).toBeInTheDocument();
+    expect(mockOnLoadingStateChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ loadedCount: 1, totalCount: 2, isSettled: true })
+    );
+
+    vi.mocked(MapDataService.getActivityMarkers).mockClear();
+    await new Promise(resolve => setTimeout(resolve, 300));
+    expect(MapDataService.getActivityMarkers).not.toHaveBeenCalled();
+
+    failing = false;
+    fireEvent.click(screen.getByText(/retry/i));
+    await waitFor(() => {
+      expect(mockOnLoadingStateChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ loadedCount: 2, totalCount: 2, isSettled: false })
+      );
+    });
+    expect(MapDataService.getActivityMarkers).toHaveBeenCalledTimes(1);
+    consoleError.mockRestore();
   });
 });

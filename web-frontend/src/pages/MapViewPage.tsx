@@ -34,7 +34,7 @@ export default function MapViewPage() {
     loadedCount: number; 
     totalCount: number; 
     isCancelled: boolean;
-    isSettled: boolean; // First fetch finished with zero results or an error
+    isSettled: boolean; // Loading stopped with zero results or an error
   }>({ loadedCount: 0, totalCount: 0, isCancelled: false, isSettled: false });
   
   // Initialize from URL

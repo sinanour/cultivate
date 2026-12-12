@@ -641,8 +641,8 @@ export function MapView({
     } else if (!externalIsCancelled && loadedCount < totalCount && totalCount > 0) {
       // Resume loading
       setHasMorePages(true);
-      // Trigger next batch fetch if not already loading
-      if (!isLoadingBatch && !isFetchingRef.current) {
+      // Trigger next batch fetch if not already loading (after an error, wait for the user to retry)
+      if (!isLoadingBatch && !isFetchingRef.current && !loadingError) {
         fetchNextBatch();
       }
     } else if (!hasCompletedFetch) {
@@ -650,7 +650,7 @@ export function MapView({
       // Undo the pause; the first-batch effects below will start the fetch.
       setHasMorePages(true);
     }
-  }, [externalIsCancelled, loadedCount, totalCount, isLoadingBatch, hasCompletedFetch, fetchNextBatch]);
+  }, [externalIsCancelled, loadedCount, totalCount, isLoadingBatch, loadingError, hasCompletedFetch, fetchNextBatch]);
 
   // Fetch first batch on mount or when dependencies change
   useEffect(() => {
@@ -667,7 +667,8 @@ export function MapView({
   useEffect(() => {
     // CRITICAL: Only fetch next batch if it belongs to the current viewport generation
     // This prevents old viewport batches from continuing after viewport changes
-    if (!isLoadingBatch && hasMorePages && currentPageRef.current > 1) {
+    // After an error, wait for the user to retry rather than refetching in a loop
+    if (!isLoadingBatch && hasMorePages && !loadingError && currentPageRef.current > 1) {
       // Check if the last completed fetch was for the current viewport
       if (currentFetchGenerationRef.current !== viewportGenerationRef.current) {
         // Last fetch was for an old viewport - don't continue
@@ -683,7 +684,7 @@ export function MapView({
       }, 50);
       return () => clearTimeout(timer);
     }
-  }, [isLoadingBatch, hasMorePages, fetchNextBatch]);
+  }, [isLoadingBatch, hasMorePages, loadingError, fetchNextBatch]);
 
   // Trigger fetch when viewport changes (after state is reset)
   useEffect(() => {
@@ -703,8 +704,13 @@ export function MapView({
   // Retry function
   const handleRetry = useCallback(() => {
     setLoadingError(undefined);
-    fetchNextBatch();
-  }, [fetchNextBatch]);
+    if (isCancelled) {
+      // Loading was paused before the error; resuming restarts the fetch
+      onResumeRequest?.();
+    } else {
+      fetchNextBatch();
+    }
+  }, [fetchNextBatch, isCancelled, onResumeRequest]);
 
   // Fetch activity types and categories for legend
   const { data: activityTypesData = [] } = useQuery({
@@ -723,9 +729,9 @@ export function MapView({
     }
   });
 
-  // The first fetch finished without a total to progress towards (zero results or
-  // an error), as opposed to the total simply not being known yet
-  const isSettled = totalCount === 0 && (hasCompletedFetch || loadingError !== undefined);
+  // Loading has stopped with no progress left to show: either a fetch failed, or it
+  // completed with zero results (as opposed to the total not being known yet)
+  const isSettled = loadingError !== undefined || (hasCompletedFetch && totalCount === 0);
 
   // Notify parent of loading state changes
   useEffect(() => {
