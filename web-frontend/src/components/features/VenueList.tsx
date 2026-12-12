@@ -12,7 +12,7 @@ import Alert from '@cloudscape-design/components/alert';
 import type { PropertyFilterProps } from '@cloudscape-design/components/property-filter';
 import type { Venue } from '../../types';
 import type { VenueCoordinates } from './VenueLocationPopover';
-import { VenueLocationCell } from './VenueLocationCell';
+import { VenueLocationCell, VenueLocationHeader } from './VenueLocationCell';
 import { VenueTypeBadge } from './VenueTypeBadge';
 import { VenueService } from '../../services/api/venue.service';
 import { usePermissions } from '../../hooks/usePermissions';
@@ -29,6 +29,7 @@ import { pluralize, useBulkEdit } from '../bulk-edit/useBulkEdit';
 import { CellLink } from '../bulk-edit/CellLink';
 import { BulkActions } from '../bulk-edit/BulkActions';
 import { BulkEditModal } from '../bulk-edit/BulkEditModal';
+import { MergeInitiationModal } from '../merge/MergeInitiationModal';
 import { venueBulkFields, VENUE_TYPE_OPTIONS } from '../bulk-edit/bulkEditFields';
 import { customEdit, optionalText, selectEdit, textEdit, textValue } from '../bulk-edit/inlineEditors';
 import { AreaPicker } from '../bulk-edit/pickers';
@@ -47,6 +48,7 @@ export function VenueList() {
   const [isExporting, setIsExporting] = useState(false);
   const [csvError, setCsvError] = useState('');
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
+  const [mergeSource, setMergeSource] = useState<Venue | null>(null);
   const [locationError, setLocationError] = useState('');
 
   // Batched loading state removed - using React Query pagination instead
@@ -395,8 +397,8 @@ export function VenueList() {
           },
           {
             id: 'geocoded',
-            header: 'Location',
-            width: 110,
+            header: <VenueLocationHeader canEdit={canEdit()} />,
+            width: 130, // room for the pencil icon in the header
             cell: (item) => (
               <VenueLocationCell
                 venue={item}
@@ -507,6 +509,7 @@ export function VenueList() {
                       count={bulk.selectedItems.length}
                       noun={['venue', 'venues']}
                       onEdit={() => handleEdit(bulk.selectedItems[0])}
+                      onMerge={() => setMergeSource(bulk.selectedItems[0])}
                       onSetValues={() => setBulkEditOpen(true)}
                       onDelete={() => bulk.remove(bulk.selectedItems)}
                       deleteWarning="Venues that are still someone's home or an activity's venue cannot be removed, and then nothing is removed."
@@ -560,6 +563,16 @@ export function VenueList() {
           />
         }
       />
+      {mergeSource && (
+        <MergeInitiationModal
+          entityType="venue"
+          currentEntityId={mergeSource.id}
+          currentEntityName={mergeSource.name}
+          isOpen
+          onDismiss={() => setMergeSource(null)}
+          onConfirm={() => setMergeSource(null)}
+        />
+      )}
       <BulkEditModal
         visible={bulkEditOpen}
         subject={pluralize(bulk.selectedItems.length, 'venue', 'venues')}

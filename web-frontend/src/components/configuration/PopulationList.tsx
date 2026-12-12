@@ -15,6 +15,7 @@ import { PopulationForm } from './PopulationForm';
 import { ResponsiveButton } from '../common/ResponsiveButton';
 import { useAuth } from '../../hooks/useAuth';
 import { ConfirmationDialog } from '../common/ConfirmationDialog';
+import { SingleRowActions } from '../bulk-edit/SingleRowActions';
 import { MergeInitiationModal } from '../merge/MergeInitiationModal';
 
 export function PopulationList() {
@@ -23,6 +24,7 @@ export function PopulationList() {
   const [isFormVisible, setIsFormVisible] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<Population | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [showMergeModal, setShowMergeModal] = useState(false);
   const [mergeSourcePopulation, setMergeSourcePopulation] = useState<Population | null>(null);
   const queryClient = useQueryClient();
@@ -34,6 +36,9 @@ export function PopulationList() {
     queryKey: ['populations'],
     queryFn: PopulationService.getPopulations,
   });
+
+  // Looked up by ID, so that removed and merged records drop out of the selection.
+  const selectedItems = populations.filter(({ id }) => selectedIds.includes(id));
 
   const deleteMutation = useMutation({
     mutationFn: PopulationService.deletePopulation,
@@ -85,7 +90,16 @@ export function PopulationList() {
     <SpaceBetween size="l">
       <Table
         resizableColumns
-        ariaLabels={{ resizerRoleDescription: 'resize button' }}
+        trackBy="id"
+        selectionType={isAdmin ? 'multi' : undefined}
+        selectedItems={selectedItems}
+        onSelectionChange={({ detail }) => setSelectedIds(detail.selectedItems.map(({ id }) => id))}
+        ariaLabels={{
+          resizerRoleDescription: 'resize button',
+          selectionGroupLabel: 'Population selection',
+          allItemsSelectionLabel: () => 'Select all populations',
+          itemSelectionLabel: (_data, item) => `Select ${item.name}`,
+        }}
         wrapLines={false}
         columnDefinitions={[
           {
@@ -149,13 +163,22 @@ export function PopulationList() {
           <Header
             actions={
               isAdmin && (
-                <ResponsiveButton 
-                  onClick={handleCreate}
-                  mobileIcon="add-plus"
-                  mobileAriaLabel="Create new population"
-                >
-                  Create Population
-                </ResponsiveButton>
+                <SpaceBetween direction="horizontal" size="xs">
+                  <SingleRowActions
+                    selectedItems={selectedItems}
+                    noun="population"
+                    onEdit={handleEdit}
+                    onMerge={handleMerge}
+                    onDelete={handleDelete}
+                  />
+                  <ResponsiveButton 
+                    onClick={handleCreate}
+                    mobileIcon="add-plus"
+                    mobileAriaLabel="Create new population"
+                  >
+                    Create Population
+                  </ResponsiveButton>
+                </SpaceBetween>
               )
             }
           >

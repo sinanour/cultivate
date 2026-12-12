@@ -16,6 +16,7 @@ import { ActivityTypeForm } from './ActivityTypeForm';
 import { ResponsiveButton } from '../common/ResponsiveButton';
 import { usePermissions } from '../../hooks/usePermissions';
 import { ConfirmationDialog } from '../common/ConfirmationDialog';
+import { SingleRowActions } from '../bulk-edit/SingleRowActions';
 import { MergeInitiationModal } from '../merge/MergeInitiationModal';
 
 export function ActivityTypeList() {
@@ -26,6 +27,7 @@ export function ActivityTypeList() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState<ActivityType | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [showMergeModal, setShowMergeModal] = useState(false);
   const [mergeSourceType, setMergeSourceType] = useState<ActivityType | null>(null);
 
@@ -43,6 +45,9 @@ export function ActivityTypeList() {
   //   acc[categoryName].push(type);
   //   return acc;
   // }, {} as Record<string, ActivityType[]>);
+
+  // Looked up by ID, so that removed and merged records drop out of the selection.
+  const selectedItems = activityTypes.filter(({ id }) => selectedIds.includes(id));
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => ActivityTypeService.deleteActivityType(id),
@@ -99,7 +104,16 @@ export function ActivityTypeList() {
       )}
       <Table
         resizableColumns
-        ariaLabels={{ resizerRoleDescription: 'resize button' }}
+        trackBy="id"
+        selectionType={canEdit() ? 'multi' : undefined}
+        selectedItems={selectedItems}
+        onSelectionChange={({ detail }) => setSelectedIds(detail.selectedItems.map(({ id }) => id))}
+        ariaLabels={{
+          resizerRoleDescription: 'resize button',
+          selectionGroupLabel: 'Activity type selection',
+          allItemsSelectionLabel: () => 'Select all activity types',
+          itemSelectionLabel: (_data, item) => `Select ${item.name}`,
+        }}
         wrapLines={false}
         columnDefinitions={[
           {
@@ -197,13 +211,23 @@ export function ActivityTypeList() {
             counter={`(${activityTypes.length})`}
             actions={
               canCreate() && (
-                <ResponsiveButton 
-                  onClick={handleCreate}
-                  mobileIcon="add-plus"
-                  mobileAriaLabel="Create new activity type"
-                >
-                  Create activity type
-                </ResponsiveButton>
+                <SpaceBetween direction="horizontal" size="xs">
+                  <SingleRowActions
+                    selectedItems={selectedItems}
+                    noun="activity type"
+                    onEdit={handleEdit}
+                    onMerge={handleMerge}
+                    onDelete={handleDelete}
+                    deleteDisabledReason={(type) => (type.isPredefined ? 'Predefined activity types cannot be removed' : undefined)}
+                  />
+                  <ResponsiveButton 
+                    onClick={handleCreate}
+                    mobileIcon="add-plus"
+                    mobileAriaLabel="Create new activity type"
+                  >
+                    Create activity type
+                  </ResponsiveButton>
+                </SpaceBetween>
               )
             }
           >

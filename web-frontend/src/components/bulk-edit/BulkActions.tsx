@@ -9,6 +9,8 @@ interface BulkActionsProps {
     noun: [singular: string, plural: string];
     /** Open the selected record's edit page (offered when exactly one row is selected). */
     onEdit: () => void;
+    /** Merge the selected record with another (offered when exactly one row is selected). */
+    onMerge: () => void;
     /** Set the same values on every selected record. */
     onSetValues: () => void;
     onDelete: () => Promise<unknown>;
@@ -18,9 +20,9 @@ interface BulkActionsProps {
 
 /**
  * "Actions" menu for the selected rows of a list table. Edit opens the record's edit page, like each row's
- * Edit button; "Set values" changes the same fields on every selected record; Remove deletes them.
+ * Edit button; Merge opens the dialog for merging the record with another; "Set values" changes the same fields on every selected record; Remove deletes them.
  */
-export function BulkActions({ count, noun, onEdit, onSetValues, onDelete, deleteWarning }: BulkActionsProps) {
+export function BulkActions({ count, noun, onEdit, onMerge, onSetValues, onDelete, deleteWarning }: BulkActionsProps) {
     const { showNotification } = useNotification();
     const [confirming, setConfirming] = useState(false);
     const [deleting, setDeleting] = useState(false);
@@ -54,11 +56,19 @@ export function BulkActions({ count, noun, onEdit, onSetValues, onDelete, delete
                         disabled: count !== 1,
                         disabledReason: `Select one ${noun[0]} to open its edit page`,
                     },
+                    {
+                        id: 'merge',
+                        text: 'Merge',
+                        iconName: 'shrink',
+                        disabled: count !== 1,
+                        disabledReason: `Select one ${noun[0]} to merge it with another`,
+                    },
                     { id: 'set', text: `Set values on ${subject}…`, iconName: 'settings' },
                     { id: 'delete', text: `Remove ${subject}…`, iconName: 'remove' },
                 ]}
                 onItemClick={({ detail }) => {
                     if (detail.id === 'edit') onEdit();
+                    else if (detail.id === 'merge') onMerge();
                     else if (detail.id === 'set') onSetValues();
                     else setConfirming(true);
                 }}

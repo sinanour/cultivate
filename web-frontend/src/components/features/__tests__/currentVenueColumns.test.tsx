@@ -48,9 +48,9 @@ const rowsOf = (extra: object) => [
 const page = (data: any[]) => ({ data, pagination: { page: 1, limit: 100, total: data.length, totalPages: 1 } });
 
 describe.each([
-    ['ActivityList', ActivityList, /This activity has no venue/, 'activities', 'currentVenueId'],
-    ['ParticipantList', ParticipantList, /This participant has no home address/, 'participants', 'currentHomeVenueId'],
-])('%s current venue columns', (_name, List, missingReason, entity, venueField) => {
+    ['ActivityList', ActivityList, /This activity has no venue/, 'activities', 'currentVenueId', 'Venue Name', 'Venue Address'],
+    ['ParticipantList', ParticipantList, /This participant has no home address/, 'participants', 'currentHomeVenueId', 'Home', 'Home Address'],
+])('%s current venue columns', (_name, List, missingReason, entity, venueField, nameHeader, addressHeader) => {
     beforeEach(() => {
         vi.clearAllMocks();
         permissions.canEdit = true;
@@ -77,7 +77,7 @@ describe.each([
         return row(name).children[headers.findIndex((h) => h?.startsWith(header))] as HTMLElement;
     };
     const editVenueAddress = async (user: ReturnType<typeof userEvent.setup>, text: string) => {
-        await user.click(within(cell('First', 'Venue Address')).getByRole('button'));
+        await user.click(within(cell('First', addressHeader)).getByRole('button'));
         const input = screen.getByDisplayValue('123 Main St');
         await user.clear(input);
         await user.type(input, `${text}{Enter}`);
@@ -87,10 +87,10 @@ describe.each([
         await show();
         expect(within(row('First')).getByRole('link', { name: 'Community Center' })).toHaveAttribute('href', '/venues/venue-1');
         expect(within(row('First')).getByRole('link', { name: 'Downtown' })).toHaveAttribute('href', '/geographic-areas/area-1');
-        expect(cell('First', 'Venue Address')).toHaveTextContent('123 Main St');
+        expect(cell('First', addressHeader)).toHaveTextContent('123 Main St');
         expect(cell('First', 'Venue Type')).toHaveTextContent('Public Building');
         expect(within(row('First')).getByRole('button', { name: 'Edit location of Community Center' })).toBeInTheDocument();
-        for (const header of ['Venue Name', 'Venue Address', 'Location', 'Geographic Area', 'Venue Type']) {
+        for (const header of [nameHeader, addressHeader, 'Location', 'Geographic Area', 'Venue Type']) {
             expect(cell('Unplaced', header)).toHaveTextContent('-');
         }
     });
@@ -126,7 +126,7 @@ describe.each([
         expect(vi.mocked(BulkEditService.update).mock.calls[0].slice(1, 3)).toEqual([['1'], { name: 'First!' }]);
     });
 
-    it.each(['Venue Address', 'Geographic Area', 'Venue Type'])('does not edit %s without a venue', async (header) => {
+    it.each([addressHeader, 'Geographic Area', 'Venue Type'])('does not edit %s without a venue', async (header) => {
         const user = await show();
         await user.click(within(cell('Unplaced', header)).getByRole('button'));
         expect(within(cell('Unplaced', header)).getAllByText(missingReason).length).toBeGreaterThan(0);
@@ -146,8 +146,8 @@ describe.each([
             vi.mocked(ActivityService.getActivitiesFlexible).mockReturnValue(new Promise(() => {}));
             vi.mocked(ParticipantService.getParticipantsFlexible).mockReturnValue(new Promise(() => {}));
 
-            await user.click(within(cell(name, 'Venue Name')).getByRole('button'));
-            const input = screen.getByRole('combobox', { name: /venue/i });
+            await user.click(within(cell(name, nameHeader)).getByRole('button'));
+            const input = screen.getByRole('combobox', { name: new RegExp(nameHeader) });
             expect(input).toHaveValue(shown);
             await user.clear(input);
             await user.type(input, 'Local');
@@ -162,25 +162,33 @@ describe.each([
                 versions: { [id]: 1 },
                 geographicAreaId: 'area-0',
             });
-            await waitFor(() => expect(cell(name, 'Venue Address')).toHaveTextContent('5 Side St'));
-            expect(cell(name, 'Venue Name')).toHaveTextContent('Local Hall');
+            await waitFor(() => expect(cell(name, addressHeader)).toHaveTextContent('5 Side St'));
+            expect(cell(name, nameHeader)).toHaveTextContent('Local Hall');
             expect(cell(name, 'Venue Type')).toHaveTextContent('Private Residence');
             // Unlike an edit of the venue itself, this leaves other rows alone.
-            expect(cell('Second', 'Venue Name')).toHaveTextContent('Community Center');
+            expect(cell('Second', nameHeader)).toHaveTextContent('Community Center');
         });
 
         it('opens from the cell but not from the link', async () => {
             const user = await show();
-            await user.click(within(cell('First', 'Venue Name')).getByRole('link'));
-            expect(screen.queryByRole('combobox', { name: /venue/i })).toBeNull();
-            await user.click(cell('First', 'Venue Name'));
-            expect(screen.getByRole('combobox', { name: /venue/i })).toBeInTheDocument();
+            await user.click(within(cell('First', nameHeader)).getByRole('link'));
+            expect(screen.queryByRole('combobox', { name: new RegExp(nameHeader) })).toBeNull();
+            await user.click(cell('First', nameHeader));
+            expect(screen.getByRole('combobox', { name: new RegExp(nameHeader) })).toBeInTheDocument();
         });
+    });
+
+    const locationHeader = () => screen.getAllByRole('columnheader').find((h) => h.textContent?.startsWith('Location'))!;
+
+    it('marks the location column as editable', async () => {
+        await show();
+        expect(within(locationHeader()).getByRole('img', { name: 'editable' })).toBeInTheDocument();
     });
 
     it('is read-only for users who cannot edit', async () => {
         permissions.canEdit = false;
         await show();
-        expect(within(cell('First', 'Venue Name')).queryByRole('button')).toBeNull();
+        expect(within(cell('First', nameHeader)).queryByRole('button')).toBeNull();
+        expect(within(locationHeader()).queryByRole('img', { name: 'editable' })).toBeNull();
     });
 });

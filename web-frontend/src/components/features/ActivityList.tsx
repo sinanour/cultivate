@@ -47,6 +47,7 @@ import { useCurrentVenueColumns } from "./useCurrentVenueColumns";
 import { CellLink } from "../bulk-edit/CellLink";
 import { BulkActions } from "../bulk-edit/BulkActions";
 import { BulkEditModal } from "../bulk-edit/BulkEditModal";
+import { MergeInitiationModal } from "../merge/MergeInitiationModal";
 import { activityBulkFields, ACTIVITY_STATUS_OPTIONS } from "../bulk-edit/bulkEditFields";
 import { customEdit, dateEdit, selectEdit, textEdit, textValue, toDay } from "../bulk-edit/inlineEditors";
 import { ActivityTypePicker } from "../bulk-edit/pickers";
@@ -74,6 +75,7 @@ export function ActivityList() {
   const [currentPageIndex, setCurrentPageIndex] = useState(1);
   const [isExporting, setIsExporting] = useState(false);
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
+  const [mergeSource, setMergeSource] = useState<Activity | null>(null);
   const [csvError, setCsvError] = useState("");
 
   // Separate state variables (like EngagementDashboard) - NOT a single filterState object
@@ -837,6 +839,7 @@ export function ActivityList() {
                         count={bulk.selectedItems.length}
                         noun={["activity", "activities"]}
                         onEdit={() => handleEdit(bulk.selectedItems[0])}
+                        onMerge={() => setMergeSource(bulk.selectedItems[0])}
                         onSetValues={() => setBulkEditOpen(true)}
                         onDelete={() => bulk.remove(bulk.selectedItems)}
                         deleteWarning="Their venue history and participation records are removed with them."
@@ -901,6 +904,16 @@ export function ActivityList() {
             />
           }
         />
+        {mergeSource && (
+          <MergeInitiationModal
+            entityType="activity"
+            currentEntityId={mergeSource.id}
+            currentEntityName={mergeSource.name}
+            isOpen
+            onDismiss={() => setMergeSource(null)}
+            onConfirm={() => setMergeSource(null)}
+          />
+        )}
         <BulkEditModal
           key="bulk-edit-modal"
           visible={bulkEditOpen}

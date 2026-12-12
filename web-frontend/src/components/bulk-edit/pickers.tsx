@@ -80,17 +80,29 @@ export function MovePicker({ value, onChange, sinceLabel }: { value: MoveValue; 
     );
 }
 
-export function PopulationPicker({ value, onChange }: { value: string[]; onChange: (ids: string[]) => void }) {
+export function PopulationPicker({ value, onChange, initialPopulations = [], disabled, inTableCell = false }: {
+    value: string[];
+    onChange: (ids: string[]) => void;
+    /** The initial populations, if known, so that they show right away instead of once the options have loaded. */
+    initialPopulations?: Array<{ id: string; name: string }>;
+    disabled?: boolean;
+    inTableCell?: boolean;
+}) {
     const { data = [], isLoading } = useQuery({ queryKey: ['populations'], queryFn: () => PopulationService.getPopulations() });
     const options = data.map((p) => ({ value: p.id, label: p.name }));
+    const known = [...options, ...initialPopulations.map((p) => ({ value: p.id, label: p.name }))];
     return (
         <Multiselect
-            selectedOptions={options.filter((o) => value.includes(o.value))}
+            selectedOptions={value.flatMap((id) => known.find((o) => o.value === id) ?? [])}
             options={options}
             statusType={isLoading ? 'loading' : 'finished'}
             onChange={({ detail }) => onChange(detail.selectedOptions.map((o) => o.value!))}
-            placeholder="Choose populations"
+            placeholder="Select populations"
             filteringType="auto"
+            tokenLimit={3}
+            disabled={disabled}
+            autoFocus={inTableCell}
+            expandToViewport={inTableCell}
         />
     );
 }

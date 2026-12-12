@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import Box from "@cloudscape-design/components/box";
 import Link from "@cloudscape-design/components/link";
 import type { TableProps } from "@cloudscape-design/components/table";
 import type { Venue } from "../../types";
@@ -23,7 +24,7 @@ import {
 import { AreaPicker, VenuePicker } from "../bulk-edit/pickers";
 import { errorMessage } from "../bulk-edit/useBulkEdit";
 import { VenueDisplay } from "../common/VenueDisplay";
-import { VenueLocationCell } from "./VenueLocationCell";
+import { VenueLocationCell, VenueLocationHeader } from "./VenueLocationCell";
 import { VenueTypeBadge } from "./VenueTypeBadge";
 
 interface HasCurrentVenue {
@@ -67,10 +68,14 @@ const toVenueChanges: Record<
 export function useCurrentVenueColumns<T extends HasCurrentVenue>({
   canEdit,
   missingReason,
+  nameHeader = "Venue Name",
+  addressHeader = "Venue Address",
 }: {
   canEdit: boolean;
   /** Why the other venue cells of a row without a current venue cannot be edited. */
   missingReason: string;
+  nameHeader?: string;
+  addressHeader?: string;
 }) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -158,7 +163,7 @@ export function useCurrentVenueColumns<T extends HasCurrentVenue>({
     const definitions: TableProps.ColumnDefinition<T>[] = [
       {
         id: "venueName",
-        header: "Venue Name",
+        header: nameHeader,
         width: 240,
         minWidth: 240, // room for the venue lookup
         cell: ({ currentVenue }) =>
@@ -173,7 +178,7 @@ export function useCurrentVenueColumns<T extends HasCurrentVenue>({
           ),
         editConfig: canEdit
           ? customEdit<T>(
-              "Venue",
+              nameHeader,
               (i) => i.currentVenue?.id,
               (value, setValue, item) => (
                 <VenuePicker
@@ -189,11 +194,11 @@ export function useCurrentVenueColumns<T extends HasCurrentVenue>({
       },
       {
         id: "venueAddress",
-        header: "Venue Address",
+        header: addressHeader,
         width: 260,
         cell: ({ currentVenue }) => currentVenue?.address ?? "-",
         editConfig: editable(
-          textEdit<T>("Venue address", (i) => i.currentVenue?.address, {
+          textEdit<T>(addressHeader, (i) => i.currentVenue?.address, {
             required: true,
             maxLength: 500,
           }),
@@ -201,10 +206,10 @@ export function useCurrentVenueColumns<T extends HasCurrentVenue>({
       },
       {
         id: "venueLocation",
-        header: "Location",
-        width: 110,
+        header: <VenueLocationHeader canEdit={canEdit} />,
+        width: 130, // room for the pencil icon in the header
         cell: ({ currentVenue: venue }) => {
-          if (!venue) return "-";
+          if (!venue) return <Box textAlign="center">-</Box>;
           const label = role === "PII_RESTRICTED" ? venue.address : venue.name;
           return (
             <VenueLocationCell
@@ -285,7 +290,15 @@ export function useCurrentVenueColumns<T extends HasCurrentVenue>({
       },
     ];
     return definitions;
-  }, [canEdit, mergeVenue, missingReason, role, showNotification]);
+  }, [
+    addressHeader,
+    canEdit,
+    mergeVenue,
+    missingReason,
+    nameHeader,
+    role,
+    showNotification,
+  ]);
 
   return { columns, withVenueEdits };
 }

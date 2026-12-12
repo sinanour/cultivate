@@ -44,9 +44,11 @@ Modelled on Parsimony's expenses page, using CloudScape's Table features:
   target rows the user is currently looking at.
 * **Inline cell editing** (`submitEdit` + `editConfig`) on every stored field the tables show. Each cell edit
   is saved immediately through the bulk endpoint with a single ID and the row's version, so inline and bulk edits
-  share one authorization path. The calculated Age Cohort column edits the date of birth it is calculated from.
+  share one authorization path. The calculated Age Cohort column edits the date of birth it is calculated from, and
+  the Populations column saves the populations added and removed.
 * **Current venue columns.** The Participants and Activities tables also show the name, address, location, geographic
-  area and type of the current home or venue (`currentVenue` in the list responses). The name is a venue lookup: it
+  area and type of the current home or venue (`currentVenue` in the list responses). The Participants table titles the
+  name and address *Home* and *Home Address*. The name is a venue lookup: it
   replaces the venue of the current history record, keeping its date, or adds a first, undated record. The other
   columns edit the venue itself, through the venue endpoints, so every row sharing the venue changes; they are
   disabled while a row has no venue. Moves are recorded with *Set values on N…* or on the record's own pages, where
@@ -56,6 +58,7 @@ Modelled on Parsimony's expenses page, using CloudScape's Table features:
   link navigates, and a click elsewhere in the cell or on its pencil button edits.
 * **Actions ▾** in the table header:
   * *Edit* opens the selected record's edit page, exactly like each row's Edit button (one row selected).
+  * *Merge* opens the dialog for merging the selected record with another (one row selected).
   * *Set values on N…* opens a modal of opt-in "Set <field>" checkboxes; only ticked fields change, on every
     selected record.
   * *Remove N…* asks for confirmation.
@@ -86,7 +89,7 @@ Changeable fields:
 | Entity      | Inline                                                  | Set values on N…                                                |
 |-------------|---------------------------------------------------------|-----------------------------------------------------------------|
 | Venue       | name, address, geographic area, venue type              | geographic area, venue type                                     |
-| Participant | name, email, phone, date of birth (through the Age Cohort column) | home venue (+ since date), add/remove populations, registration |
+| Participant | name, email, phone, date of birth (through the Age Cohort column), populations | home venue (+ since date), add/remove populations, registration |
 | Activity    | name, type, start date, end date, status                | status, activity type, end date, venue (+ since date)           |
 
 Email cannot be set on more than one participant at once (it is unique). Moving a participant or activity

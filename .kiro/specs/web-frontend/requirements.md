@@ -227,7 +227,7 @@ The Web Frontend package provides a responsive React-based web application that 
 2. THE Web_App SHALL retrieve the ageCohort derived field from the backend API for each participant
 3. THE Web_App SHALL display the ageCohort value in the Age Cohort column for each participant
 4. THE Web_App SHALL display one of the following cohort values: "Child", "Junior Youth", "Youth", "Young Adult", "Adult", "Unknown"
-5. THE Web_App SHALL render the Age Cohort column between the Name column and the Email column in the participant list table
+5. THE Web_App SHALL render the Age Cohort column between the Name column and the Populations column in the participant list table
 6. THE Web_App SHALL add Age Cohort as a filter property in the FilterGroupingPanel on the ParticipantList page
 7. THE Age Cohort filter property SHALL provide predefined options without async loading: "Child", "Junior Youth", "Youth", "Young Adult", "Adult", "Unknown"
 8. WHEN a user selects one or more age cohorts in the filter, THE Web_App SHALL send the selected cohorts to the backend API using ?filter[ageCohorts]=cohort1,cohort2 parameter
@@ -266,7 +266,7 @@ The Web Frontend package provides a responsive React-based web application that 
 12. WHEN displaying the Phone column, THE Web_App SHALL render phone numbers as clickable tel links when phone is present
 13. WHEN displaying the Phone column, THE Web_App SHALL display an empty cell or placeholder when phone is null
 14. THE Web_App MAY include additional context-specific columns after the minimum column set (e.g., Role in activity context, Population badges)
-15. WHEN additional columns are included, THE Web_App SHALL position them after the Phone column
+15. WHEN additional columns are included, THE Web_App SHALL position them after the Phone column, except for the Populations column of the main ParticipantList page, which immediately follows the Age Cohort column
 16. THE Web_App SHALL maintain consistent column widths and visual styling across all participant list contexts
 17. THE Web_App SHALL ensure all participant list tables are responsive and work on tablet and desktop viewports
 
@@ -2195,7 +2195,7 @@ The Web Frontend package provides a responsive React-based web application that 
 
 #### Acceptance Criteria
 
-1. THE Web_App SHALL display population badges beside each participant's name in the ParticipantList component
+1. THE Web_App SHALL display population badges in the Populations column of the ParticipantList component, and not beside the participant's name
 2. THE Web_App SHALL display population badges beside each participant's name in the VenueDetail component's participant list (participants with venue as home address)
 3. THE Web_App SHALL display population badges beside each participant's name in the ActivityDetail component's assigned participants list
 4. THE Web_App SHALL display population badges beside each participant's name in the AssignmentList component (embedded in ActivityForm)
@@ -2213,7 +2213,7 @@ The Web Frontend package provides a responsive React-based web application that 
 16. THE Web_App SHALL sort population badges alphabetically by population name for consistent display
 17. THE Web_App SHALL provide appropriate spacing between multiple population badges (e.g., 4-8px gap)
 18. THE Web_App SHALL ensure population badges do not interfere with the clickability of the participant name hyperlink
-19. THE Web_App SHALL display population badges in all participant list contexts consistently (list pages, detail pages, embedded lists)
+19. THE Web_App SHALL display population badges beside the participant's name consistently in detail pages and embedded lists
 20. THE Web_App SHALL use the populations data already included in the API response without requiring additional data fetching or transformation
 
 

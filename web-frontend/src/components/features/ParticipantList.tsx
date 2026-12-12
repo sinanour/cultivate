@@ -36,9 +36,12 @@ import { useCurrentVenueColumns } from "./useCurrentVenueColumns";
 import { CellLink } from "../bulk-edit/CellLink";
 import { BulkActions } from "../bulk-edit/BulkActions";
 import { BulkEditModal } from "../bulk-edit/BulkEditModal";
+import { MergeInitiationModal } from "../merge/MergeInitiationModal";
+import { PopulationPicker } from "../bulk-edit/pickers";
 import { participantBulkFields } from "../bulk-edit/bulkEditFields";
 import {
   dateEdit,
+  multiEdit,
   optionalText,
   textEdit,
   textValue,
@@ -58,6 +61,7 @@ export function ParticipantList() {
   const [isExporting, setIsExporting] = useState(false);
   const [csvError, setCsvError] = useState("");
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
+  const [mergeSource, setMergeSource] = useState<Participant | null>(null);
 
   // Separate state variables for date range and property filters
   const [dateRange, setDateRange] =
@@ -403,11 +407,24 @@ export function ParticipantList() {
     phone: (value) => ({ phone: optionalText(value) }),
     // The age cohort is calculated from the date of birth, so editing it sets the date of birth.
     ageCohort: (value) => ({ dateOfBirth: textValue(value) || null }),
+    populations: (value, item) => {
+      const after = value as string[];
+      const before = (item.populations ?? []).map((p) => p.id);
+      const added = after.filter((id) => !before.includes(id));
+      const removed = before.filter((id) => !after.includes(id));
+      if (!added.length && !removed.length) return undefined;
+      return {
+        ...(added.length ? { addPopulationIds: added } : {}),
+        ...(removed.length ? { removePopulationIds: removed } : {}),
+      };
+    },
   });
 
   const currentVenue = useCurrentVenueColumns<Participant>({
     canEdit: canEdit(),
-    missingReason: "This participant has no home address. Choose one under Venue Name first.",
+    missingReason: "This participant has no home address. Choose one under Home first.",
+    nameHeader: "Home",
+    addressHeader: "Home Address",
   });
 
   const deleteMutation = useMutation({
@@ -529,17 +546,14 @@ export function ParticipantList() {
               header: "Name",
               width: 280,
               cell: (item) => (
-                <>
-                  <CellLink>
-                    <Link href={`/participants/${item.id}`}>
-                      <ParticipantDisplay
-                        participant={item}
-                        currentUserRole={user?.role || "READ_ONLY"}
-                      />
-                    </Link>
-                  </CellLink>
-                  {renderPopulationBadges(item.populations)}
-                </>
+                <CellLink>
+                  <Link href={`/participants/${item.id}`}>
+                    <ParticipantDisplay
+                      participant={item}
+                      currentUserRole={user?.role || "READ_ONLY"}
+                    />
+                  </Link>
+                </CellLink>
               ),
               sortingField: "name",
               editConfig: canEdit()
@@ -562,6 +576,28 @@ export function ParticipantList() {
                         ? undefined
                         : "Date of birth must be in the past",
                   })
+                : undefined,
+            },
+            {
+              id: "populations",
+              header: "Populations",
+              width: 240,
+              minWidth: 240, // room for the population picker
+              cell: (item) =>
+                renderPopulationBadges(item.populations, false) ?? "-",
+              editConfig: canEdit()
+                ? multiEdit<Participant>(
+                    "Populations",
+                    (p) => (p.populations ?? []).map(({ id }) => id),
+                    (value, setValue, participant) => (
+                      <PopulationPicker
+                        value={value}
+                        onChange={setValue}
+                        initialPopulations={participant.populations}
+                        inTableCell
+                      />
+                    ),
+                  )
                 : undefined,
             },
             {
@@ -680,6 +716,7 @@ export function ParticipantList() {
                         count={bulk.selectedItems.length}
                         noun={["participant", "participants"]}
                         onEdit={() => handleEdit(bulk.selectedItems[0])}
+                        onMerge={() => setMergeSource(bulk.selectedItems[0])}
                         onSetValues={() => setBulkEditOpen(true)}
                         onDelete={() => bulk.remove(bulk.selectedItems)}
                         deleteWarning="Their address history, population memberships and activity participation are removed with them."
@@ -734,6 +771,16 @@ export function ParticipantList() {
             />
           }
         />
+        {mergeSource && (
+          <MergeInitiationModal
+            entityType="participant"
+            currentEntityId={mergeSource.id}
+            currentEntityName={mergeSource.name}
+            isOpen
+            onDismiss={() => setMergeSource(null)}
+            onConfirm={() => setMergeSource(null)}
+          />
+        )}
         <BulkEditModal
           visible={bulkEditOpen}
           subject={pluralize(

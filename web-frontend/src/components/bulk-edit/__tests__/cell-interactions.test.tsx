@@ -5,6 +5,7 @@ import Link from '@cloudscape-design/components/link';
 import createWrapper from '@cloudscape-design/components/test-utils/dom';
 import { CellLink } from '../CellLink';
 import { BulkActions } from '../BulkActions';
+import { SingleRowActions } from '../SingleRowActions';
 import { textEdit } from '../inlineEditors';
 
 vi.mock('../../../hooks/useNotification', () => ({
@@ -81,14 +82,14 @@ describe('BulkActions', () => {
         const onEdit = vi.fn();
         const onSetValues = vi.fn();
         const first = render(
-            <BulkActions count={2} noun={['venue', 'venues']} onEdit={onEdit} onSetValues={onSetValues} onDelete={vi.fn()} deleteWarning="" />
+            <BulkActions count={2} noun={['venue', 'venues']} onEdit={onEdit} onMerge={vi.fn()} onSetValues={onSetValues} onDelete={vi.fn()} deleteWarning="" />
         );
         open(first.container).findItemById('edit')!.click();
         expect(onEdit).not.toHaveBeenCalled();
         first.unmount();
 
         const { container } = render(
-            <BulkActions count={1} noun={['venue', 'venues']} onEdit={onEdit} onSetValues={onSetValues} onDelete={vi.fn()} deleteWarning="" />
+            <BulkActions count={1} noun={['venue', 'venues']} onEdit={onEdit} onMerge={vi.fn()} onSetValues={onSetValues} onDelete={vi.fn()} deleteWarning="" />
         );
         open(container).findItemById('edit')!.click();
         expect(onEdit).toHaveBeenCalledTimes(1);
@@ -98,11 +99,57 @@ describe('BulkActions', () => {
     it('offers setting values on several rows as a separate action', () => {
         const onSetValues = vi.fn();
         const { container } = render(
-            <BulkActions count={3} noun={['venue', 'venues']} onEdit={vi.fn()} onSetValues={onSetValues} onDelete={vi.fn()} deleteWarning="" />
+            <BulkActions count={3} noun={['venue', 'venues']} onEdit={vi.fn()} onMerge={vi.fn()} onSetValues={onSetValues} onDelete={vi.fn()} deleteWarning="" />
         );
         const item = open(container).findItemById('set')!;
         expect(item.getElement().textContent).toContain('Set values on 3 venues');
         item.click();
         expect(onSetValues).toHaveBeenCalled();
+    });
+
+    it.each([[1, 1], [2, 0]])('with %i selected, Merge runs %i times', (count, calls) => {
+        const onMerge = vi.fn();
+        const { container } = render(
+            <BulkActions count={count} noun={['venue', 'venues']} onEdit={vi.fn()} onMerge={onMerge} onSetValues={vi.fn()} onDelete={vi.fn()} deleteWarning="" />
+        );
+        open(container).findItemById('merge')!.click();
+        expect(onMerge).toHaveBeenCalledTimes(calls);
+    });
+});
+
+describe('SingleRowActions', () => {
+    const show = (selectedItems: string[], deleteDisabledReason?: () => string) => {
+        const handlers = { onEdit: vi.fn(), onMerge: vi.fn(), onDelete: vi.fn() };
+        const { container } = render(
+            <SingleRowActions selectedItems={selectedItems} noun="population" deleteDisabledReason={deleteDisabledReason} {...handlers} />
+        );
+        const dropdown = createWrapper(container).findButtonDropdown()!;
+        const choose = (id: string) => {
+            dropdown.openDropdown();
+            dropdown.findItemById(id)!.click();
+        };
+        return { ...handlers, dropdown, choose };
+    };
+
+    it('is disabled without a selection', () => {
+        expect(show([]).dropdown.findNativeButton().getElement()).toBeDisabled();
+    });
+
+    it('merges the one selected row', () => {
+        const { choose, onMerge } = show(['a']);
+        choose('merge');
+        expect(onMerge).toHaveBeenCalledExactlyOnceWith('a');
+    });
+
+    it('does not merge with several rows selected', () => {
+        const { choose, onMerge } = show(['a', 'b']);
+        choose('merge');
+        expect(onMerge).not.toHaveBeenCalled();
+    });
+
+    it('does not remove a row that cannot be removed', () => {
+        const { choose, onDelete } = show(['a'], () => 'Predefined');
+        choose('remove');
+        expect(onDelete).not.toHaveBeenCalled();
     });
 });

@@ -10,9 +10,10 @@ export interface Population {
 /**
  * Renders population badges for a participant
  * @param populations - Array of population objects from API response
+ * @param besideName - Whether the badges follow a name, and so need a gap before them
  * @returns JSX element with sorted population badges or null if no populations
  */
-export function renderPopulationBadges(populations: Population[] | undefined | null): React.ReactNode {
+export function renderPopulationBadges(populations: Population[] | undefined | null, besideName = true): React.ReactNode {
   if (!populations || populations.length === 0) {
     return null;
   }
@@ -21,7 +22,7 @@ export function renderPopulationBadges(populations: Population[] | undefined | n
   const sortedPopulations = [...populations].sort((a, b) => a.name.localeCompare(b.name));
 
   return (
-    <Box display="inline" margin={{ left: 'xs' }}>
+    <Box display="inline" margin={besideName ? { left: 'xs' } : undefined}>
       {sortedPopulations.map((pop, index) => (
         <React.Fragment key={pop.id}>
           <Badge color="blue">{pop.name}</Badge>

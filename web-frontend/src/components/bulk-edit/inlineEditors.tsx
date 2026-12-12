@@ -118,6 +118,23 @@ export function dateEdit<T>(
 export const textValue = (value: unknown) => String(value).trim();
 export const optionalText = (value: unknown) => textValue(value) || null;
 
+/** Like customEdit, for a field that holds a list of IDs. */
+export function multiEdit<T>(
+  label: string,
+  get: (item: T) => string[],
+  render: (
+    value: string[],
+    setValue: (value: string[]) => void,
+    item: T,
+  ) => ReactNode,
+): TableProps.EditConfig<T> {
+  return {
+    ...base(label),
+    editingCell: (item, { currentValue, setValue }) =>
+      render((currentValue as string[] | undefined) ?? get(item), setValue, item),
+  };
+}
+
 /** An editor rendered by a component of your own (e.g. a picker that loads its options). */
 export function customEdit<T>(
   label: string,

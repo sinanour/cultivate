@@ -1,11 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
-import {
-  FormField,
-  Multiselect,
-  type MultiselectProps,
-} from '@cloudscape-design/components';
+import { FormField } from '@cloudscape-design/components';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { PopulationService, ParticipantPopulationService } from '../../services/api/population.service';
+import { ParticipantPopulationService } from '../../services/api/population.service';
+import { PopulationPicker } from '../bulk-edit/pickers';
 import { EntitySelectorWithActions } from '../common/EntitySelectorWithActions';
 import { useAuth } from '../../hooks/useAuth';
 
@@ -26,7 +23,6 @@ export function PopulationMembershipManager({
 }: PopulationMembershipManagerProps) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const [selectedOptions, setSelectedOptions] = useState<MultiselectProps.Options>([]);
   const hasInitialized = useRef(false);
   const [isRefreshingPopulations, setIsRefreshingPopulations] = useState(false);
 
@@ -42,36 +38,12 @@ export function PopulationMembershipManager({
     }
   };
 
-  // Fetch all available populations
-  const { data: allPopulations = [] } = useQuery({
-    queryKey: ['populations'],
-    queryFn: PopulationService.getPopulations,
-  });
-
   // Fetch participant's current populations (only if editing existing participant)
   const { data: participantPopulations = [] } = useQuery({
     queryKey: ['participantPopulations', participantId],
     queryFn: () => participantId ? ParticipantPopulationService.getParticipantPopulations(participantId) : Promise.resolve([]),
     enabled: !!participantId,
   });
-
-  // Convert all populations to options
-  const allOptions: MultiselectProps.Options = allPopulations.map((pop) => ({
-    label: pop.name,
-    value: pop.id,
-  }));
-
-  // Update selected options when value prop changes or populations load
-  useEffect(() => {
-    const selected = value
-      .map((id) => {
-        const pop = allPopulations.find((p) => p.id === id);
-        return pop ? { label: pop.name, value: pop.id } : null;
-      })
-      .filter(Boolean) as MultiselectProps.Options;
-    
-    setSelectedOptions(selected);
-  }, [value, allPopulations]);
 
   // Initialize value from fetched participant populations (only once when editing)
   useEffect(() => {
@@ -92,15 +64,6 @@ export function PopulationMembershipManager({
     hasInitialized.current = false;
   }, [participantId]);
 
-  const handleChange = ({ detail }: { detail: MultiselectProps.MultiselectChangeDetail }) => {
-    const newSelection = detail.selectedOptions;
-    setSelectedOptions(newSelection);
-    
-    // Extract population IDs and notify parent
-    const populationIds = newSelection.map(opt => opt.value!);
-    onChange(populationIds);
-  };
-
   return (
     <FormField
       label="Populations"
@@ -113,15 +76,7 @@ export function PopulationMembershipManager({
         isRefreshing={isRefreshingPopulations}
         entityTypeName="population"
       >
-        <Multiselect
-          selectedOptions={selectedOptions}
-          onChange={handleChange}
-          options={allOptions}
-          placeholder="Select populations"
-          disabled={disabled}
-          filteringType="auto"
-          tokenLimit={3}
-        />
+        <PopulationPicker value={value} onChange={onChange} disabled={disabled} />
       </EntitySelectorWithActions>
     </FormField>
   );
