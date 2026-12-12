@@ -146,6 +146,8 @@ Clients should refresh the access token before it expires using the refresh toke
 **Query Parameters**:
 - `page` (optional, default: 1): Page number
 - `limit` (optional, default: 50, max: 100): Items per page
+- `sortBy` (optional): Column to sort by: `name`, `type`, `startDate`, `endDate`, `status`, `venueName`, `venueAddress`, `venueLocation`, `venueGeographicArea`, `venueType`. Default order: `startDate` descending, or the last update descending when filtering by `updatedAt`. See [Sorting](#sorting)
+- `sortOrder` (optional, default: `asc`): `asc` or `desc`; requires `sortBy`
 
 **Response** (200 OK):
 
@@ -385,6 +387,8 @@ Each item of a paginated response also has `currentVenue`: the full venue, inclu
 **Query Parameters**:
 - `page` (optional, default: 1): Page number
 - `limit` (optional, default: 50, max: 100): Items per page
+- `sortBy` (optional): Column to sort by: `name`, `ageCohort`, `populations`, `email`, `phone`, `venueName`, `venueAddress`, `venueLocation`, `venueGeographicArea`, `venueType`. Default order: `name`. See [Sorting](#sorting)
+- `sortOrder` (optional, default: `asc`): `asc` or `desc`; requires `sortBy`
 
 **Response** (200 OK):
 
@@ -566,6 +570,8 @@ Each item of a paginated response also has `currentVenue`: the full venue, inclu
 **Query Parameters**:
 - `page` (optional, default: 1): Page number
 - `limit` (optional, default: 50, max: 100): Items per page
+- `sortBy` (optional): Column to sort by: `name`, `address`, `location`, `geographicArea`, `venueType`. Default order: `name`. See [Sorting](#sorting)
+- `sortOrder` (optional, default: `asc`): `asc` or `desc`; requires `sortBy`
 
 **Response** (200 OK):
 
@@ -1658,6 +1664,21 @@ Pagination is implemented on all list endpoints:
 ```
 
 **Note**: Pagination is optional. If `page` or `limit` parameters are not provided, all results are returned without pagination metadata.
+
+## Sorting
+
+The activity, participant and venue lists accept `sortBy` and `sortOrder`, for example
+`GET /participants?page=1&limit=100&sortBy=venueAddress&sortOrder=desc`. The whole list is sorted before it is paginated.
+
+- An unknown column or order is a 400 `VALIDATION_ERROR`.
+- With `sortBy`, the response is always paginated.
+- Rows that are equal in the sorted column follow the default order and then their ID, so no row is repeated or missed between pages.
+- Text sorts alphabetically regardless of case. Blank values come last in either direction, except that an activity without an end date sorts as if it ended in the future, and that descending `location` puts venues without coordinates first.
+- `venue*` columns of activities and participants refer to the current venue, as in `currentVenue`.
+- `venueLocation` and `location` ascending put venues that have coordinates first.
+- `ageCohort` sorts by date of birth, ascending from youngest to oldest.
+- `populations` sorts by the participant's population names in alphabetical order.
+- `status` sorts as planned, active, completed, cancelled.
 
 ## Timestamps
 

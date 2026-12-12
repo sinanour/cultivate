@@ -29,6 +29,7 @@ import { activityCategoryService } from "../../services/api/activity-category.se
 import { PopulationService } from "../../services/api/population.service";
 import { usePermissions } from "../../hooks/usePermissions";
 import { useGlobalGeographicFilter } from "../../hooks/useGlobalGeographicFilter";
+import { useListSorting } from "../../hooks/useListSorting";
 import { formatDate } from "../../utils/date.utils";
 import {
   FilterGroupingPanel,
@@ -502,6 +503,15 @@ export function ActivityList() {
     return params;
   }, [dateRange, propertyFilterQuery, selectedGeographicAreaId, labelToUuid]);
 
+  const resetToFirstPage = useCallback(() => setCurrentPageIndex(1), []);
+  const { sort, tableProps: sortingProps } = useListSorting<Activity>({
+    // With a filter on the last update, the latest updates come first, which no column shows.
+    defaultSort: filterParams.filter?.updatedAt
+      ? undefined
+      : { by: "startDate", order: "desc" },
+    onChange: resetToFirstPage,
+  });
+
   // Fetch activities using React Query with pagination
   const {
     data: activitiesData,
@@ -509,12 +519,19 @@ export function ActivityList() {
     error,
     refetch,
   } = useQuery({
-    queryKey: ["activities", currentPageIndex, ITEMS_PER_PAGE, filterParams],
+    queryKey: [
+      "activities",
+      currentPageIndex,
+      ITEMS_PER_PAGE,
+      filterParams,
+      sort,
+    ],
     queryFn: async () => {
       const response = await ActivityService.getActivitiesFlexible({
         page: currentPageIndex,
         limit: ITEMS_PER_PAGE,
         ...filterParams,
+        sort,
       });
       return response;
     },
@@ -530,7 +547,7 @@ export function ActivityList() {
   const bulk = useBulkEdit<Activity, "activities">({
     entity: "activities",
     queryKey: "activities",
-    resetOn: [currentPageIndex, filterParams],
+    resetOn: [currentPageIndex, filterParams, sort],
   });
   const submitEdit = bulk.submitEdit({
     venueName: (value) => (value ? { currentVenueId: String(value) } : undefined),
@@ -696,6 +713,7 @@ export function ActivityList() {
             {
               id: "type",
               header: "Type",
+              sortingField: "type",
               width: 220,
               minWidth: 180,
               cell: (item) => item.activityType?.name || "-",
@@ -708,6 +726,7 @@ export function ActivityList() {
             {
               id: "startDate",
               header: "Start date",
+              sortingField: "startDate",
               width: 150,
               cell: (item) => formatDate(item.startDate),
               editConfig: canEdit()
@@ -720,6 +739,7 @@ export function ActivityList() {
             {
               id: "endDate",
               header: "End date",
+              sortingField: "endDate",
               width: 150,
               cell: (item) => (item.endDate ? formatDate(item.endDate) : "Ongoing"),
               editConfig: canEdit()
@@ -731,6 +751,7 @@ export function ActivityList() {
             {
               id: "status",
               header: "Status",
+              sortingField: "status",
               width: 200,
               minWidth: 180,
               cell: (item) => {
@@ -797,7 +818,7 @@ export function ActivityList() {
           trackBy={(item) => item.id}
           loading={isLoading}
           loadingText="Loading activities"
-          sortingDisabled
+          {...sortingProps}
           empty={
             <Box textAlign="center" color="inherit">
               <b>No activities</b>

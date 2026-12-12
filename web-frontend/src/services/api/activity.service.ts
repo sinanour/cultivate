@@ -1,5 +1,6 @@
 import type { Activity } from '../../types';
 import { ApiClient } from './api.client';
+import { appendSortParams, type ListSort } from '../../utils/list-sort.utils';
 
 interface CreateActivityData {
     name: string;
@@ -35,6 +36,7 @@ export interface ActivityFilterParams {
     endDate?: string;
     filter?: Record<string, any>;
     fields?: string[];
+    sort?: ListSort;
 }
 
 export class ActivityService {
@@ -104,6 +106,8 @@ export class ActivityService {
                 }
             }
         }
+
+        appendSortParams(params, options.sort);
 
         // Add fields param
         if (options.fields && options.fields.length > 0) {

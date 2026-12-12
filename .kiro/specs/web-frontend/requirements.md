@@ -1920,6 +1920,13 @@ The Web Frontend package provides a responsive React-based web application that 
 26. WHEN user clicks to page 5, THE VenueList SHALL fetch page 5 data from backend
 27. THE VenueList component SHALL reset to page 1 when filters change
 
+**Sorting:**
+
+27a. THE ParticipantList, ActivityList and VenueList components SHALL let the user sort by any column except Actions
+27b. WHEN the user sorts, THE Web_App SHALL request the sorted list from the backend, return to page 1 and clear the selection
+27c. WHEN the user changes page or filters, THE Web_App SHALL keep the sort
+27d. THE Web_App SHALL indicate the default order in the table header until the user sorts
+
 **Performance and Caching:**
 
 28. THE Web_App SHALL use React Query's caching to avoid refetching already-loaded pages

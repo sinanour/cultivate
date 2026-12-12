@@ -7,7 +7,8 @@ import { PrismaClient } from '@prisma/client';
 import { PaginatedResponse, PaginationHelper } from '../utils/pagination';
 import { AppError } from '../types/errors.types';
 import { buildWhereClause, buildSelectClause, getValidFieldNames } from '../utils/query-builder.util';
-import { transformParticipantResponses, transformParticipantResponse } from '../utils/participant.utils';
+import { transformParticipantResponses } from '../utils/participant.utils';
+import { ListSort } from '../utils/list-sort';
 import { GeographicFilteringService } from './geographic-filtering.service';
 import { attachCurrentVenues } from './current-venue';
 import { calculateAgeCohort, buildAgeCohortFilter, AgeCohort } from '../utils/age-cohort.utils';
@@ -52,6 +53,7 @@ export interface FlexibleParticipantQuery {
     // Removed legacy search parameter - use filter.name or filter.email instead
     filter?: Record<string, any>;
     fields?: string[];
+    sort?: ListSort;
     authorizedAreaIds?: string[];
     hasGeographicRestrictions?: boolean;
 }
@@ -124,7 +126,7 @@ export class ParticipantService {
      * Supports unified filter[fieldName] + fields parameters
      */
     async getParticipantsFlexible(query: FlexibleParticipantQuery): Promise<PaginatedResponse<Participant>> {
-        const { page, limit, geographicAreaId, filter, fields, authorizedAreaIds = [], hasGeographicRestrictions = false } = query;
+        const { page, limit, geographicAreaId, filter, fields, sort, authorizedAreaIds = [], hasGeographicRestrictions = false } = query;
         const { page: validPage, limit: validLimit } = PaginationHelper.validateAndNormalize({ page, limit });
 
         // Validate roleIds if provided
@@ -242,15 +244,6 @@ export class ParticipantService {
         // Build flexible filter where clause (without populationIds, ageCohorts, roleIds, and activity dates)
         const flexibleWhere = filterWithoutAssignments ? buildWhereClause('participant', filterWithoutAssignments) : undefined;
 
-        // Merge all filters using AND logic
-        const whereClauses = [ageCohortWhere, populationWhere, assignmentWhere, flexibleWhere].filter(Boolean);
-        let combinedWhere: any = undefined;
-        if (whereClauses.length > 1) {
-            combinedWhere = { AND: whereClauses };
-        } else if (whereClauses.length === 1) {
-            combinedWhere = whereClauses[0];
-        }
-
         // Build select clause for attribute selection
         let select: any = undefined;
         if (fields && fields.length > 0) {
@@ -269,109 +262,19 @@ export class ParticipantService {
             hasGeographicRestrictions
         );
 
-        if (!effectiveAreaIds) {
-            // No geographic filter, just apply flexible filters
-            // Use DISTINCT when assignment-based filters are present to avoid duplicates
-            const useDistinct = assignmentWhere !== undefined;
-            const { data, total } = await this.participantRepository.findAllPaginated(validPage, validLimit, combinedWhere, select, useDistinct);
-            const transformedData = select
-                ? data
-                : await attachCurrentVenues(this.prisma, 'participant', transformParticipantResponses(data));
+        // Where the participant lives now decides which area they belong to
+        const areaWhere = effectiveAreaIds && { venueView: { geographicAreaId: { in: effectiveAreaIds } } };
 
-            return PaginationHelper.createResponse(transformedData, validPage, validLimit, total);
-        }
+        // Merge all filters using AND logic
+        const whereClauses = [areaWhere, ageCohortWhere, populationWhere, assignmentWhere, flexibleWhere].filter(Boolean);
+        const where = whereClauses.length > 0 ? { AND: whereClauses } : undefined;
 
-        // Use effective area IDs for filtering
-        const areaIds = effectiveAreaIds;
+        const { data, total } = await this.participantRepository.findAllPaginated(validPage, validLimit, where, select, sort);
+        const items = select
+            ? data
+            : await attachCurrentVenues(this.prisma, 'participant', transformParticipantResponses(data));
 
-        // Get all participants with their most recent address
-        type ParticipantWithAddress = Participant & {
-            addressHistory: Array<{
-                venue: { id: string; geographicAreaId: string };
-            }>;
-        };
-
-        // Build query options
-        const queryOptions: any = {
-            where: combinedWhere,
-            orderBy: { name: 'asc' }
-        };
-
-        if (select) {
-            queryOptions.select = select;
-        } else {
-            queryOptions.include = {
-                addressHistory: {
-                    where: {
-                        venue: {}, // Only include address history with valid venues
-                    },
-                    orderBy: { effectiveFrom: { sort: 'desc', nulls: 'last' } },
-                    take: 1,
-                    include: { venue: true }
-                },
-                participantPopulations: {
-                    include: {
-                        population: {
-                            select: { id: true, name: true }
-                        }
-                    }
-                }
-            };
-        }
-
-        const allParticipants = await this.prisma.participant.findMany(queryOptions) as any;
-
-        // When using select, we need to fetch address history separately for filtering
-        let filteredParticipants: any[];
-        if (select) {
-            // Fetch participant IDs that match geographic filter
-            const participantsWithAddress = await this.prisma.participant.findMany({
-                where: combinedWhere,
-                include: {
-                    addressHistory: {
-                        where: { venue: {} },
-                        orderBy: { effectiveFrom: { sort: 'desc', nulls: 'last' } },
-                        take: 1,
-                        include: { venue: true }
-                    }
-                }
-            }) as ParticipantWithAddress[];
-
-            const matchingIds = participantsWithAddress
-                .filter(p =>
-                    p.addressHistory.length > 0 &&
-                    p.addressHistory[0].venue &&
-                    areaIds.includes(p.addressHistory[0].venue.geographicAreaId)
-                )
-                .map(p => p.id);
-
-            // Filter selected participants to only those matching geographic filter
-            filteredParticipants = allParticipants.filter((p: any) => matchingIds.includes(p.id));
-        } else {
-            // Filter to only those whose current address is in the geographic area
-            filteredParticipants = allParticipants.filter((p: ParticipantWithAddress) =>
-                p.addressHistory.length > 0 &&
-                p.addressHistory[0].venue &&
-                areaIds.includes(p.addressHistory[0].venue.geographicAreaId)
-            );
-        }
-
-        // Apply pagination
-        const total = filteredParticipants.length;
-        const skip = (validPage - 1) * validLimit;
-        const paginatedParticipants = filteredParticipants.slice(skip, skip + validLimit);
-
-        // Remove the included relations for the response (if not using select) and transform populations + add ageCohort
-        const data = select
-            ? paginatedParticipants
-            : await attachCurrentVenues(
-                this.prisma,
-                'participant',
-                // Transform to include flattened populations array and ageCohort
-                paginatedParticipants.map(({ addressHistory, ...participant }: any) => transformParticipantResponse(participant))
-            );
-
-        return PaginationHelper.createResponse(data, validPage, validLimit, total);
+        return PaginationHelper.createResponse(items, validPage, validLimit, total);
     }
 
     async getParticipantById(id: string, userId?: string, userRole?: string): Promise<Participant & { ageCohort: string }> {

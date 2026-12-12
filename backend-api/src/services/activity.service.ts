@@ -7,6 +7,7 @@ import { GeographicAuthorizationService, AccessLevel } from './geographic-author
 import { PaginatedResponse, PaginationHelper } from '../utils/pagination';
 import { AppError } from '../types/errors.types';
 import { buildSelectClause, getValidFieldNames } from '../utils/query-builder.util';
+import { ListSort } from '../utils/list-sort';
 import { GeographicFilteringService } from './geographic-filtering.service';
 import { attachCurrentVenues } from './current-venue';
 
@@ -45,6 +46,7 @@ export interface FlexibleActivityQuery {
   endDate?: string;
   filter?: Record<string, any>;
   fields?: string[];
+  sort?: ListSort;
   authorizedAreaIds?: string[];
   hasGeographicRestrictions?: boolean;
 }
@@ -135,71 +137,6 @@ export class ActivityService {
     return activities.map((a) => this.addComputedFields(a));
   }
 
-  async getAllActivitiesPaginated(
-    page?: number,
-    limit?: number,
-    geographicAreaId?: string,
-    authorizedAreaIds: string[] = [],
-    hasGeographicRestrictions: boolean = false
-  ): Promise<PaginatedResponse<Activity>> {
-    const { page: validPage, limit: validLimit } = PaginationHelper.validateAndNormalize({ page, limit });
-
-    // Determine effective geographic area IDs using shared service
-    const effectiveAreaIds = await this.geographicFilteringService.getEffectiveGeographicAreaIds(
-      geographicAreaId,
-      authorizedAreaIds,
-      hasGeographicRestrictions
-    );
-
-    if (!effectiveAreaIds) {
-    // No geographic filter
-      const { data, total } = await this.activityRepository.findAllPaginated(validPage, validLimit);
-      const activitiesWithComputed = data.map((a) => this.addComputedFields(a));
-      const items = await attachCurrentVenues(this.prisma, 'activity', activitiesWithComputed);
-      return PaginationHelper.createResponse(items, validPage, validLimit, total);
-    }
-
-    // Use effective area IDs for filtering
-    const areaIds = effectiveAreaIds;
-
-    // Get all activities with their most recent venue and activityType
-    const allActivities = await this.prisma.activity.findMany({
-      include: {
-        activityType: {
-          include: {
-            activityCategory: true,
-          },
-        },
-        activityVenueHistory: {
-          orderBy: { effectiveFrom: { sort: 'desc', nulls: 'last' } },
-          take: 1,
-          include: { venue: true }
-        }
-      },
-      orderBy: { name: 'asc' }
-    });
-
-    // Filter to only those whose current venue is in the geographic area
-    const filteredActivities = allActivities.filter(a =>
-      a.activityVenueHistory.length > 0 &&
-      areaIds.includes(a.activityVenueHistory[0].venue.geographicAreaId)
-    );
-
-    // Apply pagination
-    const total = filteredActivities.length;
-    const skip = (validPage - 1) * validLimit;
-    const paginatedActivities = filteredActivities.slice(skip, skip + validLimit);
-
-    // Remove the activityVenueHistory from the response (keep activityType)
-    const data = paginatedActivities.map((a) => {
-      const { activityVenueHistory, ...activity } = a;
-      return activity;
-    });
-    const activitiesWithComputed = data.map((a) => this.addComputedFields(a));
-    const items = await attachCurrentVenues(this.prisma, 'activity', activitiesWithComputed);
-    return PaginationHelper.createResponse(items, validPage, validLimit, total);
-  }
-
   async getAllActivitiesWithFilters(
     page?: number,
     limit?: number,
@@ -247,6 +184,7 @@ export class ActivityService {
       endDate,
       filter,
       fields,
+      sort,
       authorizedAreaIds = [],
       hasGeographicRestrictions = false
     } = query;
@@ -316,7 +254,8 @@ export class ActivityService {
       repositoryFilters,
       validPage,
       validLimit,
-      select
+      select,
+      sort
     );
 
     const activitiesWithComputed = data.map((a) => this.addComputedFields(a));

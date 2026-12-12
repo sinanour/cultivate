@@ -1,5 +1,6 @@
 import type { Participant, Assignment } from '../../types';
 import { ApiClient } from './api.client';
+import { appendSortParams, type ListSort } from '../../utils/list-sort.utils';
 
 interface CreateParticipantData {
     name: string;
@@ -40,6 +41,7 @@ export interface FlexibleQueryOptions {
     geographicAreaId?: string | null;
     filter?: Record<string, any>;
     fields?: string[];
+    sort?: ListSort;
 }
 
 export class ParticipantService {
@@ -68,6 +70,8 @@ export class ParticipantService {
                 }
             }
         }
+
+        appendSortParams(params, options.sort);
 
         // Add fields param
         if (options.fields && options.fields.length > 0) {

@@ -1,4 +1,5 @@
 import { PrismaClient, Venue, VenueType } from '@prisma/client';
+import { buildOrderBy, ListSort, VENUE_SORT } from '../utils/list-sort';
 
 export interface CreateVenueData {
   name: string;
@@ -31,14 +32,14 @@ export class VenueRepository {
     });
   }
 
-  async findAllPaginated(page: number, limit: number, where?: any, select?: any): Promise<{ data: any[]; total: number }> {
+  async findAllPaginated(page: number, limit: number, where?: any, select?: any, sort?: ListSort): Promise<{ data: any[]; total: number }> {
     const skip = (page - 1) * limit;
 
     const queryOptions: any = {
       where,
       skip,
       take: limit,
-      orderBy: { name: 'asc' },
+      orderBy: buildOrderBy(VENUE_SORT, sort),
     };
 
     if (select) {
@@ -206,33 +207,9 @@ export class VenueRepository {
     });
   }
 
-  async findByGeographicAreaIdsPaginated(areaIds: string[], page: number, limit: number, searchWhere?: any, select?: any): Promise<{ data: any[]; total: number }> {
-    const skip = (page - 1) * limit;
-    const where = {
-      geographicAreaId: { in: areaIds },
-      ...searchWhere
-    };
-
-    const queryOptions: any = {
-      where,
-      skip,
-      take: limit,
-      orderBy: { name: 'asc' },
-    };
-
-    if (select) {
-      queryOptions.select = select;
-    } else {
-      queryOptions.include = {
-        geographicArea: true,
-      };
-    }
-
-    const [data, total] = await Promise.all([
-      this.prisma.venue.findMany(queryOptions),
-      this.prisma.venue.count({ where }),
-    ]);
-
-    return { data, total };
+  async findByGeographicAreaIdsPaginated(areaIds: string[], page: number, limit: number, searchWhere?: any, select?: any, sort?: ListSort): Promise<{ data: any[]; total: number }> {
+    // AND, so that a filter on the area cannot replace the areas the user is confined to.
+    const where = { AND: [{ geographicAreaId: { in: areaIds } }, searchWhere ?? {}] };
+    return this.findAllPaginated(page, limit, where, select, sort);
   }
 }

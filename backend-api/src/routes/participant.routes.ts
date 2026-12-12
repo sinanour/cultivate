@@ -5,6 +5,8 @@ import { AuthorizationMiddleware } from '../middleware/authorization.middleware'
 import { AuditLoggingMiddleware } from '../middleware/audit-logging.middleware';
 import { ValidationMiddleware } from '../middleware/validation.middleware';
 import { parseFilterParameters, ParsedFilterRequest } from '../middleware/filter-parser.middleware';
+import { parseSortParameters, ParsedSortRequest } from '../middleware/sort-parser.middleware';
+import { PARTICIPANT_SORT } from '../utils/list-sort';
 import {
     ParticipantCreateSchema,
     ParticipantUpdateSchema,
@@ -36,6 +38,7 @@ export class ParticipantRoutes {
             this.authMiddleware.authenticate(),
             this.authorizationMiddleware.requireAuthenticated(),
             parseFilterParameters,
+            parseSortParameters(PARTICIPANT_SORT),
             this.getAll.bind(this)
         );
 
@@ -126,7 +129,7 @@ export class ParticipantRoutes {
         );
     }
 
-    private async getAll(req: AuthenticatedRequest & ParsedFilterRequest, res: Response) {
+    private async getAll(req: AuthenticatedRequest & ParsedFilterRequest & ParsedSortRequest, res: Response) {
         try {
             // Parse pagination parameters
             const { pagination, errors } = parsePaginationParams(req.query);
@@ -144,6 +147,7 @@ export class ParticipantRoutes {
             // Extract parsed filter and fields from middleware
             const filter = req.parsedFilter;
             const fields = req.parsedFields;
+            const sort = req.parsedSort;
 
             // Extract authorization context
             const { authorizedAreaIds, hasGeographicRestrictions } = extractAuthorizationContext(req);
@@ -168,13 +172,14 @@ export class ParticipantRoutes {
                 }
             }
 
-            if (pagination.page !== undefined || pagination.limit !== undefined) {
+            if (pagination.page !== undefined || pagination.limit !== undefined || sort) {
                 const result = await this.participantService.getParticipantsFlexible({
                     page: pagination.page,
                     limit: pagination.limit,
                     geographicAreaId,
                     filter,
                     fields,
+                    sort,
                     authorizedAreaIds,
                     hasGeographicRestrictions
                 });

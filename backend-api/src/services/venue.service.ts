@@ -5,6 +5,7 @@ import { GeographicAuthorizationService, AccessLevel } from './geographic-author
 import { PaginatedResponse, PaginationHelper } from '../utils/pagination';
 import { AppError } from '../types/errors.types';
 import { buildWhereClause, buildSelectClause, getValidFieldNames } from '../utils/query-builder.util';
+import { ListSort } from '../utils/list-sort';
 import { transformParticipantResponses } from '../utils/participant.utils';
 import { GeographicFilteringService } from './geographic-filtering.service';
 import { PrismaClient } from '@prisma/client';
@@ -35,6 +36,7 @@ export interface FlexibleVenueQuery {
     // Removed legacy search parameter - use filter.name or filter.address instead
     filter?: Record<string, any>;
     fields?: string[];
+    sort?: ListSort;
     authorizedAreaIds?: string[];
     hasGeographicRestrictions?: boolean;
 }
@@ -78,7 +80,7 @@ export class VenueService {
      * Get venues with flexible filtering and customizable attribute selection
      */
     async getVenuesFlexible(query: FlexibleVenueQuery): Promise<PaginatedResponse<Venue>> {
-        const { page, limit, geographicAreaId, filter, fields, authorizedAreaIds = [], hasGeographicRestrictions = false } = query;
+        const { page, limit, geographicAreaId, filter, fields, sort, authorizedAreaIds = [], hasGeographicRestrictions = false } = query;
         const { page: validPage, limit: validLimit } = PaginationHelper.validateAndNormalize({ page, limit });
 
         // Removed legacy search parameter handling - use filter.name or filter.address instead
@@ -106,12 +108,12 @@ export class VenueService {
 
         if (!effectiveAreaIds) {
             // No geographic filter, just apply flexible filters
-            const { data, total } = await this.venueRepository.findAllPaginated(validPage, validLimit, flexibleWhere, select);
+            const { data, total } = await this.venueRepository.findAllPaginated(validPage, validLimit, flexibleWhere, select, sort);
             return PaginationHelper.createResponse(data, validPage, validLimit, total);
         }
 
         // Filter venues by geographic area with pagination and flexible filters
-        const { data, total } = await this.venueRepository.findByGeographicAreaIdsPaginated(effectiveAreaIds, validPage, validLimit, flexibleWhere, select);
+        const { data, total } = await this.venueRepository.findByGeographicAreaIdsPaginated(effectiveAreaIds, validPage, validLimit, flexibleWhere, select, sort);
         return PaginationHelper.createResponse(data, validPage, validLimit, total);
     }
 

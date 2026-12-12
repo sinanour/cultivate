@@ -5,6 +5,8 @@ import { AuthorizationMiddleware } from '../middleware/authorization.middleware'
 import { AuditLoggingMiddleware } from '../middleware/audit-logging.middleware';
 import { ValidationMiddleware } from '../middleware/validation.middleware';
 import { parseFilterParameters, ParsedFilterRequest } from '../middleware/filter-parser.middleware';
+import { parseSortParameters, ParsedSortRequest } from '../middleware/sort-parser.middleware';
+import { ACTIVITY_SORT } from '../utils/list-sort';
 import {
     ActivityCreateSchema,
     ActivityUpdateSchema,
@@ -36,6 +38,7 @@ export class ActivityRoutes {
             this.authMiddleware.authenticate(),
             this.authorizationMiddleware.requireAuthenticated(),
             parseFilterParameters,
+            parseSortParameters(ACTIVITY_SORT),
             ValidationMiddleware.validateQuery(ActivityQuerySchema),
             this.getAll.bind(this)
         );
@@ -112,7 +115,7 @@ export class ActivityRoutes {
       );
   }
 
-    private async getAll(req: AuthenticatedRequest & ParsedFilterRequest, res: Response) {
+    private async getAll(req: AuthenticatedRequest & ParsedFilterRequest & ParsedSortRequest, res: Response) {
         try {
             // Query parameters are already validated and normalized by ActivityQuerySchema
             const {
@@ -128,6 +131,7 @@ export class ActivityRoutes {
             // Extract parsed filter and fields from middleware
             const filter = req.parsedFilter;
             const fields = req.parsedFields;
+            const sort = req.parsedSort;
 
             // Extract authorization context
             const { authorizedAreaIds, hasGeographicRestrictions } = extractAuthorizationContext(req);
@@ -144,40 +148,18 @@ export class ActivityRoutes {
                 }
             }
 
-            // Check if any filters are provided (beyond pagination and geographic area)
-            const hasAdvancedFilters = filter && Object.keys(filter).length > 0;
-
-            if (hasAdvancedFilters || fields) {
-                // Use flexible filtering method
-                const result = await this.activityService.getActivitiesFlexible({
-                    page,
-                    limit,
-                    geographicAreaId,
-                    filter,
-                    fields,
-                    authorizedAreaIds,
-                    hasGeographicRestrictions
-                });
-                res.status(200).json({ success: true, ...result });
-            } else if (page !== undefined || limit !== undefined) {
-                // Use simple pagination with geographic filter only
-                const result = await this.activityService.getAllActivitiesPaginated(
-                    page,
-                    limit,
-                    geographicAreaId,
-                    authorizedAreaIds,
-                    hasGeographicRestrictions
-                );
-                res.status(200).json({ success: true, ...result });
-            } else {
-                // No pagination, no advanced filters
-                const activities = await this.activityService.getAllActivities(
-                    geographicAreaId,
-                    authorizedAreaIds,
-                    hasGeographicRestrictions
-                );
-                res.status(200).json({ success: true, data: activities });
-            }
+            // ActivityQuerySchema gives page and limit defaults, so the response is always paginated
+            const result = await this.activityService.getActivitiesFlexible({
+                page,
+                limit,
+                geographicAreaId,
+                filter,
+                fields,
+                sort,
+                authorizedAreaIds,
+                hasGeographicRestrictions
+            });
+            res.status(200).json({ success: true, ...result });
         } catch (error) {
             if (error instanceof Error && error.message.includes('GEOGRAPHIC_AUTHORIZATION_DENIED')) {
                 res.status(403).json({

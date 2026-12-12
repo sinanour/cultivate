@@ -3,6 +3,7 @@
 
 generator client {
   provider = "prisma-client-js"
+  previewFeatures = ["views"]
 }
 
 datasource db {
@@ -202,8 +203,9 @@ model Participant {
   assignments        Assignment[]
   addressHistory     ParticipantAddressHistory[]
   participantPopulations ParticipantPopulation[]
+  venueView              ParticipantCurrentVenue?
+  populationNames        ParticipantPopulationNames?
 
-  @@index([email])
   @@index([name])
   @@map("participants")
 }
@@ -222,7 +224,53 @@ model ParticipantAddressHistory {
   @@index([participantId])
   @@index([venueId])
   @@index([effectiveFrom])
+  // The migration adds NULLS LAST to effectiveFrom, which Prisma cannot express, for participant_current_venues.
+  @@index([participantId, effectiveFrom(sort: Desc), venueId], map: "participant_address_history_current_idx")
   @@map("participant_address_history")
+}
+
+// The database views below let the list endpoints sort and filter by what the tables do not store directly. They are
+// created by hand in migrations, as Prisma Migrate does not manage views. Text columns are declared optional, though
+// they are not, so that Prisma lets us put rows without a match last when sorting.
+// PostgreSQL refuses to change the type of a column a view uses, so such a migration must drop and recreate the view.
+
+/// Where each participant lives now; participants with no address history have no row.
+view ParticipantCurrentVenue {
+  participantId      String      @unique
+  venueId            String
+  name               String?
+  address            String?
+  hasLocation        Boolean?
+  venueType          VenueType?
+  geographicAreaId   String
+  geographicAreaName String?
+  participant        Participant @relation(fields: [participantId], references: [id])
+
+  @@map("participant_current_venues")
+}
+
+/// Where each activity takes place now; activities with no venue history have no row.
+view ActivityCurrentVenue {
+  activityId         String     @unique
+  venueId            String
+  name               String?
+  address            String?
+  hasLocation        Boolean?
+  venueType          VenueType?
+  geographicAreaId   String
+  geographicAreaName String?
+  activity           Activity   @relation(fields: [activityId], references: [id])
+
+  @@map("activity_current_venues")
+}
+
+/// Each participant's population names in alphabetical order, joined; participants without populations have no row.
+view ParticipantPopulationNames {
+  participantId String      @unique
+  names         String?
+  participant   Participant @relation(fields: [participantId], references: [id])
+
+  @@map("participant_population_names")
 }
 
 // Activity model
@@ -242,7 +290,9 @@ model Activity {
   activityType              ActivityType           @relation(fields: [activityTypeId], references: [id])
   assignments               Assignment[]
   activityVenueHistory      ActivityVenueHistory[]
+  venueView                  ActivityCurrentVenue?
 
+  @@index([name])
   @@index([activityTypeId])
   @@index([status])
   @@index([startDate])
@@ -272,7 +322,8 @@ model ActivityVenueHistory {
   @@index([activityId])
   @@index([venueId])
   @@index([effectiveFrom])
-  @@index([activityId, effectiveFrom(sort: Desc)])
+  // The migration adds NULLS LAST to effectiveFrom, which Prisma cannot express, for activity_current_venues.
+  @@index([activityId, effectiveFrom(sort: Desc), venueId], map: "activity_venue_history_current_idx")
   @@map("activity_venue_history")
 }
 

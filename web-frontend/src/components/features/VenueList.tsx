@@ -18,6 +18,7 @@ import { VenueService } from '../../services/api/venue.service';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useAuth } from '../../hooks/useAuth';
 import { useGlobalGeographicFilter } from '../../hooks/useGlobalGeographicFilter';
+import { useListSorting } from '../../hooks/useListSorting';
 import { FilterGroupingPanel, type FilterGroupingState, type FilterProperty } from '../common/FilterGroupingPanel';
 import { ResponsiveButton } from '../common/ResponsiveButton';
 import { VenueDisplay } from '../common/VenueDisplay';
@@ -191,6 +192,12 @@ export function VenueList() {
     return params;
   }, [propertyFilterQuery, selectedGeographicAreaId]);
 
+  const resetToFirstPage = useCallback(() => setCurrentPageIndex(1), []);
+  const { sort, tableProps: sortingProps } = useListSorting<Venue>({
+    defaultSort: { by: 'name', order: 'asc' },
+    onChange: resetToFirstPage,
+  });
+
   // Fetch venues using React Query with pagination
   const {
     data: venuesData,
@@ -203,13 +210,15 @@ export function VenueList() {
       currentPageIndex,
       ITEMS_PER_PAGE,
       filterParams,
+      sort,
     ],
     queryFn: async () => {
       const response = await VenueService.getVenuesFlexible({
         page: currentPageIndex,
         limit: ITEMS_PER_PAGE,
         geographicAreaId: filterParams.geographicAreaId,
-        filter: filterParams.filter
+        filter: filterParams.filter,
+        sort,
       });
       return response;
     },
@@ -225,7 +234,7 @@ export function VenueList() {
   const bulk = useBulkEdit<Venue, 'venues'>({
     entity: 'venues',
     queryKey: 'venues',
-    resetOn: [currentPageIndex, filterParams],
+    resetOn: [currentPageIndex, filterParams, sort],
   });
   const submitEdit = bulk.submitEdit({
     name: (value) => ({ name: textValue(value) }),
@@ -398,7 +407,8 @@ export function VenueList() {
           {
             id: 'geocoded',
             header: <VenueLocationHeader canEdit={canEdit()} />,
-            width: 130, // room for the pencil icon in the header
+            sortingField: 'location',
+            width: 150, // room for the pencil and sorting icons in the header
             cell: (item) => (
               <VenueLocationCell
                 venue={item}
@@ -414,6 +424,7 @@ export function VenueList() {
           {
             id: 'geographicArea',
             header: 'Geographic Area',
+            sortingField: 'geographicArea',
             width: 240,
             minWidth: 240, // room for the area picker
             cell: (item) => 
@@ -431,6 +442,7 @@ export function VenueList() {
           {
             id: 'venueType',
             header: 'Venue Type',
+            sortingField: 'venueType',
             width: 180,
             minWidth: 180,
             cell: (item) => <VenueTypeBadge venueType={item.venueType} />,
@@ -481,7 +493,7 @@ export function VenueList() {
           items={venues}
         loading={isLoading}
         loadingText="Loading venues"
-        sortingDisabled
+        {...sortingProps}
         empty={
           <Box textAlign="center" color="inherit">
             <b>No venues</b>

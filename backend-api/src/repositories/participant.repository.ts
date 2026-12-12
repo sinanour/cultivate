@@ -1,4 +1,5 @@
 import { PrismaClient, Participant } from '@prisma/client';
+import { buildOrderBy, ListSort, PARTICIPANT_SORT } from '../utils/list-sort';
 
 export interface CreateParticipantData {
   name: string;
@@ -32,7 +33,7 @@ export class ParticipantRepository {
     limit: number,
     where?: any,
     select?: any,
-    useDistinct?: boolean
+    sort?: ListSort
   ): Promise<{ data: any[]; total: number }> {
     const skip = (page - 1) * limit;
 
@@ -41,13 +42,8 @@ export class ParticipantRepository {
       where,
       skip,
       take: limit,
-      orderBy: { name: 'asc' },
+      orderBy: buildOrderBy(PARTICIPANT_SORT, sort),
     };
-
-    // Add DISTINCT when assignment-based filters are present to avoid duplicates
-    if (useDistinct) {
-      queryOptions.distinct = ['id'];
-    }
 
     // If select is provided, use it; otherwise include populations by default
     if (select) {

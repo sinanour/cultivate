@@ -5,6 +5,8 @@ import { AuthorizationMiddleware } from '../middleware/authorization.middleware'
 import { AuditLoggingMiddleware } from '../middleware/audit-logging.middleware';
 import { ValidationMiddleware } from '../middleware/validation.middleware';
 import { parseFilterParameters, ParsedFilterRequest } from '../middleware/filter-parser.middleware';
+import { parseSortParameters, ParsedSortRequest } from '../middleware/sort-parser.middleware';
+import { VENUE_SORT } from '../utils/list-sort';
 import {
     VenueCreateSchema,
     VenueUpdateSchema,
@@ -33,6 +35,7 @@ export class VenueRoutes {
             this.authMiddleware.authenticate(),
             this.authorizationMiddleware.requireAuthenticated(),
             parseFilterParameters,
+            parseSortParameters(VENUE_SORT),
             this.getAll.bind(this)
         );
 
@@ -91,7 +94,7 @@ export class VenueRoutes {
         );
     }
 
-    private async getAll(req: AuthenticatedRequest & ParsedFilterRequest, res: Response) {
+    private async getAll(req: AuthenticatedRequest & ParsedFilterRequest & ParsedSortRequest, res: Response) {
         try {
             // Parse pagination parameters
             const { pagination, errors } = parsePaginationParams(req.query);
@@ -109,6 +112,7 @@ export class VenueRoutes {
             // Extract parsed filter and fields from middleware
             const filter = req.parsedFilter;
             const fields = req.parsedFields;
+            const sort = req.parsedSort;
 
             // Extract authorization context
             const { authorizedAreaIds, hasGeographicRestrictions } = extractAuthorizationContext(req);
@@ -125,13 +129,14 @@ export class VenueRoutes {
                 }
             }
 
-            if (pagination.page !== undefined || pagination.limit !== undefined) {
+            if (pagination.page !== undefined || pagination.limit !== undefined || sort) {
                 const result = await this.venueService.getVenuesFlexible({
                     page: pagination.page,
                     limit: pagination.limit,
                     geographicAreaId,
                     filter,
                     fields,
+                    sort,
                     authorizedAreaIds,
                     hasGeographicRestrictions
                 });

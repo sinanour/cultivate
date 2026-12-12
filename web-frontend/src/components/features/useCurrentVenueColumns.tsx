@@ -164,6 +164,7 @@ export function useCurrentVenueColumns<T extends HasCurrentVenue>({
       {
         id: "venueName",
         header: nameHeader,
+        sortingField: "venueName",
         width: 240,
         minWidth: 240, // room for the venue lookup
         cell: ({ currentVenue }) =>
@@ -195,6 +196,7 @@ export function useCurrentVenueColumns<T extends HasCurrentVenue>({
       {
         id: "venueAddress",
         header: addressHeader,
+        sortingField: "venueAddress",
         width: 260,
         cell: ({ currentVenue }) => currentVenue?.address ?? "-",
         editConfig: editable(
@@ -207,7 +209,8 @@ export function useCurrentVenueColumns<T extends HasCurrentVenue>({
       {
         id: "venueLocation",
         header: <VenueLocationHeader canEdit={canEdit} />,
-        width: 130, // room for the pencil icon in the header
+        sortingField: "venueLocation",
+        width: 150, // room for the pencil and sorting icons in the header
         cell: ({ currentVenue: venue }) => {
           if (!venue) return <Box textAlign="center">-</Box>;
           const label = role === "PII_RESTRICTED" ? venue.address : venue.name;
@@ -239,6 +242,7 @@ export function useCurrentVenueColumns<T extends HasCurrentVenue>({
       {
         id: "venueGeographicArea",
         header: "Geographic Area",
+        sortingField: "venueGeographicArea",
         width: 240,
         minWidth: 240, // room for the area picker
         cell: ({ currentVenue }) =>
@@ -272,6 +276,7 @@ export function useCurrentVenueColumns<T extends HasCurrentVenue>({
       {
         id: "venueType",
         header: "Venue Type",
+        sortingField: "venueType",
         width: 180,
         minWidth: 180,
         cell: ({ currentVenue }) =>

@@ -17,6 +17,7 @@ import { PopulationService } from "../../services/api/population.service";
 import { usePermissions } from "../../hooks/usePermissions";
 import { useAuth } from "../../hooks/useAuth";
 import { useGlobalGeographicFilter } from "../../hooks/useGlobalGeographicFilter";
+import { useListSorting } from "../../hooks/useListSorting";
 import {
   FilterGroupingPanel,
   type FilterGroupingState,
@@ -370,6 +371,12 @@ export function ParticipantList() {
     return params;
   }, [propertyFilterQuery, dateRange, selectedGeographicAreaId, labelToUuid]);
 
+  const resetToFirstPage = useCallback(() => setCurrentPageIndex(1), []);
+  const { sort, tableProps: sortingProps } = useListSorting<Participant>({
+    defaultSort: { by: "name", order: "asc" },
+    onChange: resetToFirstPage,
+  });
+
   // Fetch participants using React Query with pagination
   const {
     data: participantsData,
@@ -377,12 +384,19 @@ export function ParticipantList() {
     error,
     refetch,
   } = useQuery({
-    queryKey: ["participants", currentPageIndex, ITEMS_PER_PAGE, filterParams],
+    queryKey: [
+      "participants",
+      currentPageIndex,
+      ITEMS_PER_PAGE,
+      filterParams,
+      sort,
+    ],
     queryFn: async () => {
       const response = await ParticipantService.getParticipantsFlexible({
         page: currentPageIndex,
         limit: ITEMS_PER_PAGE,
         ...filterParams,
+        sort,
       });
       return response;
     },
@@ -398,7 +412,7 @@ export function ParticipantList() {
   const bulk = useBulkEdit<Participant, "participants">({
     entity: "participants",
     queryKey: "participants",
-    resetOn: [currentPageIndex, filterParams],
+    resetOn: [currentPageIndex, filterParams, sort],
   });
   const submitEdit = bulk.submitEdit({
     venueName: (value) => (value ? { currentHomeVenueId: String(value) } : undefined),
@@ -581,6 +595,7 @@ export function ParticipantList() {
             {
               id: "populations",
               header: "Populations",
+              sortingField: "populations",
               width: 240,
               minWidth: 240, // room for the population picker
               cell: (item) =>
@@ -627,6 +642,7 @@ export function ParticipantList() {
             {
               id: "phone",
               header: "Phone",
+              sortingField: "phone",
               width: 180,
               cell: (item) =>
                 item.phone ? (
@@ -674,7 +690,7 @@ export function ParticipantList() {
           items={participants}
           loading={isLoading}
           loadingText="Loading participants"
-          sortingDisabled
+          {...sortingProps}
           empty={
             <Box textAlign="center" color="inherit">
               <b>No participants</b>

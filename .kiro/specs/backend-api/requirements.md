@@ -890,6 +890,10 @@ The Backend API package provides the RESTful API service that implements all bus
 10. THE API SHALL optimize total count queries to avoid performance degradation on large datasets
 11. THE API SHALL wrap paginated data in a consistent response format with data and pagination fields
 12. THE API SHALL return the total count even when filters are applied, reflecting the filtered result set size
+13. THE API SHALL sort the activity, participant and venue lists by any column their list pages show, including columns of related records, using the sortBy and sortOrder query parameters
+14. THE API SHALL sort the complete filtered result set in the database before paginating it
+15. THE API SHALL break ties with a unique field, so that no row is repeated or missed between pages
+16. THE API SHALL return 400 Bad Request for an unknown sortBy column or sortOrder
 
 ### Requirement 18: Support Optimistic Locking
 

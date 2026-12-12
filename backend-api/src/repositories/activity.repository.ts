@@ -1,5 +1,6 @@
-import { Prisma, PrismaClient, Activity, ActivityStatus } from '@prisma/client';
+import { PrismaClient, Activity, ActivityStatus } from '@prisma/client';
 import { calculateReferenceDate, convertCohortToDateRange, AgeCohort } from '../utils/age-cohort.utils';
+import { ACTIVITY_SORT, buildOrderBy, ListSort } from '../utils/list-sort';
 
 export interface CreateActivityData {
   name: string;
@@ -44,28 +45,6 @@ export class ActivityRepository {
         },
       },
     });
-  }
-
-  async findAllPaginated(page: number, limit: number): Promise<{ data: Activity[]; total: number }> {
-    const skip = (page - 1) * limit;
-
-    const [data, total] = await Promise.all([
-      this.prisma.activity.findMany({
-        skip,
-        take: limit,
-        orderBy: { startDate: 'desc' },
-        include: {
-          activityType: {
-            include: {
-              activityCategory: true,
-            },
-          },
-        },
-      }),
-      this.prisma.activity.count(),
-    ]);
-
-    return { data, total };
   }
 
   async findById(id: string): Promise<Activity | null> {
@@ -174,7 +153,8 @@ export class ActivityRepository {
     filters: ActivityFilters,
     page: number,
     limit: number,
-    select?: any
+    select?: any,
+    sort?: ListSort
   ): Promise<{ data: any[]; total: number }> {
     const skip = (page - 1) * limit;
 
@@ -369,18 +349,9 @@ export class ActivityRepository {
       }
     }
 
-    // Geographic area filter (activities that were ever at a venue in the specified areas; narrowed down to
-    // their current venue below, which a Prisma filter cannot express)
+    // Geographic area filter (by the area of the activity's current venue, not of earlier ones)
     if (filters.geographicAreaIds) {
-      andConditions.push({
-        activityVenueHistory: {
-          some: {
-            venue: {
-              geographicAreaId: { in: filters.geographicAreaIds }
-            }
-          }
-        }
-      });
+      andConditions.push({ venueView: { geographicAreaId: { in: filters.geographicAreaIds } } });
     }
 
     // Apply all conditions with AND logic
@@ -388,13 +359,10 @@ export class ActivityRepository {
       where.AND = andConditions;
     }
 
-    // Determine ordering: use updatedAt descending when updatedAt filter is active, otherwise startDate descending
-    const orderBy = (filters as any).updatedAt
-      ? { updatedAt: 'desc' as const }
-      : { startDate: 'desc' as const };
-
-    // Determine if we need DISTINCT (when role or age cohort filters are present)
-    const needsDistinct = !!(filters.roleIds || filters.ageCohorts || filters.populationIds);
+    // When the updatedAt filter is active, the default order is the most recently updated first
+    const orderBy = !sort && (filters as any).updatedAt
+      ? [{ updatedAt: 'desc' as const }, ...ACTIVITY_SORT.tieBreakers]
+      : buildOrderBy(ACTIVITY_SORT, sort);
 
     const queryOptions: any = {
       where,
@@ -402,11 +370,6 @@ export class ActivityRepository {
       take: limit,
       orderBy,
     };
-
-    // Add DISTINCT when filtering by participant-related criteria to avoid duplicates
-    if (needsDistinct) {
-      queryOptions.distinct = ['id'];
-    }
 
     if (select) {
       queryOptions.select = select;
@@ -420,48 +383,11 @@ export class ActivityRepository {
       };
     }
 
-    if (filters.geographicAreaIds) {
-      const ids = await this.idsCurrentlyInAreas(where, orderBy, filters.geographicAreaIds);
-      const pageIds = ids.slice(skip, skip + limit);
-      const pageOptions: any = select ? { select: { ...select, id: true } } : { include: queryOptions.include };
-      const data: Array<{ id: string }> = await this.prisma.activity.findMany({
-        ...pageOptions,
-        where: { id: { in: pageIds } },
-      });
-      const position = new Map(pageIds.map((id, index) => [id, index]));
-      data.sort((a, b) => position.get(a.id)! - position.get(b.id)!);
-      return { data, total: ids.length };
-    }
-
     const [data, total] = await Promise.all([
       this.prisma.activity.findMany(queryOptions),
       this.prisma.activity.count({ where }),
     ]);
 
     return { data, total };
-  }
-
-  /** IDs, in order, of the matching activities whose current venue is in one of the areas. */
-  private async idsCurrentlyInAreas(
-    where: Prisma.ActivityWhereInput,
-    orderBy: Prisma.ActivityOrderByWithRelationInput,
-    areaIds: string[]
-  ): Promise<string[]> {
-    const areas = new Set(areaIds);
-    const candidates = await this.prisma.activity.findMany({
-      where,
-      orderBy: [orderBy, { id: 'asc' }], // a stable order, so that pages do not overlap
-      select: {
-        id: true,
-        activityVenueHistory: {
-          orderBy: { effectiveFrom: { sort: 'desc', nulls: 'last' } },
-          take: 1,
-          select: { venue: { select: { geographicAreaId: true } } },
-        },
-      },
-    });
-    return candidates
-      .filter(({ activityVenueHistory: [current] }) => current && areas.has(current.venue.geographicAreaId))
-      .map(({ id }) => id);
   }
 }

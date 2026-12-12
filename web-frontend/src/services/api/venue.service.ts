@@ -1,5 +1,6 @@
 import type { Venue } from '../../types';
 import { ApiClient } from './api.client';
+import { appendSortParams, type ListSort } from '../../utils/list-sort.utils';
 
 interface CreateVenueData {
     name: string;
@@ -30,6 +31,7 @@ export interface FlexibleQueryOptions {
     geographicAreaId?: string | null;
     filter?: Record<string, any>;
     fields?: string[];
+    sort?: ListSort;
 }
 
 export class VenueService {
@@ -58,6 +60,8 @@ export class VenueService {
                 }
             }
         }
+
+        appendSortParams(params, options.sort);
 
         // Add fields param
         if (options.fields && options.fields.length > 0) {
