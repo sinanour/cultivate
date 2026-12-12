@@ -2520,8 +2520,8 @@ The API uses Prisma to define the following database models:
 **Null EffectiveFrom for Activity Venue History:**
 - A null `effectiveFrom` date means the venue association **started with the activity** (uses activity's `startDate`)
 - Only one venue history record per activity can have a null `effectiveFrom`
-- When determining "current" venue, null `effectiveFrom` is treated as equal to the activity's `startDate`
-- Ordering: null values are compared using the activity's `startDate` when ordering by `effectiveFrom DESC`
+- When determining "current" venue, null `effectiveFrom` is treated as earlier than any dated record, even one dated on or before the activity's `startDate`
+- Ordering: null values sort to the end (initial venue) when ordering by `effectiveFrom DESC`
 
 **Implementation Considerations:**
 

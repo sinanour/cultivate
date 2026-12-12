@@ -1,4 +1,5 @@
 import { sqlAssignmentActiveOn, sqlAssignmentOverlaps } from '../../utils/assignment-period.utils';
+import { sqlIsCurrentHistory } from '../../utils/current-history.utils';
 
 export interface RoleDistributionFilters {
     startDate?: Date;
@@ -83,6 +84,7 @@ ORDER BY rc.assignment_count DESC`;
         if (needsVenueJoin) {
             cte += `
     LEFT JOIN activity_venue_history avh ON a.id = avh."activityId"
+      AND ${sqlIsCurrentHistory('activity_venue_history', 'avh')}
     LEFT JOIN venues v ON avh."venueId" = v.id`;
         }
 

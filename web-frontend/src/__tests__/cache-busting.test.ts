@@ -3,17 +3,39 @@
  * 
  * These tests verify that the Vite build process generates content-hashed
  * filenames for static assets to prevent browser caching issues.
+ *
+ * They make their own production build in a temporary directory. Reading dist/ instead would fail on a checkout that
+ * has not been built, and would check an outdated build after vite.config.ts changes.
  * 
  * Requirements: 16.1, 16.2, 16.3, 16.7
  */
 
-import { describe, it, expect } from 'vitest';
-import { readFileSync, readdirSync } from 'fs';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { execFile } from 'child_process';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'fs';
+import { tmpdir } from 'os';
 import { join } from 'path';
+import { promisify } from 'util';
+
+const BUILD_TIMEOUT_MS = 120_000;
 
 describe('Cache Busting', () => {
-    const distPath = join(__dirname, '../../dist');
+    const projectRoot = join(__dirname, '../..');
+    const distPath = mkdtempSync(join(tmpdir(), 'cultivate-cache-busting-'));
     const assetsPath = join(distPath, 'assets');
+
+    beforeAll(async () => {
+        // A separate process, so that neither jsdom nor Vitest's environment variables affect the build
+        await promisify(execFile)(
+            process.execPath,
+            [join(projectRoot, 'node_modules/vite/bin/vite.js'), 'build', '--outDir', distPath, '--emptyOutDir', '--logLevel', 'error'],
+            { cwd: projectRoot, env: { ...process.env, NODE_ENV: 'production' }, timeout: BUILD_TIMEOUT_MS }
+        );
+    }, BUILD_TIMEOUT_MS);
+
+    afterAll(() => {
+        rmSync(distPath, { recursive: true, force: true });
+    });
 
     describe('Content-Hashed Filenames', () => {
         it('should generate hashed filenames for JavaScript files', () => {

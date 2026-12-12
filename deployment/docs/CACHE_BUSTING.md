@@ -246,6 +246,8 @@ cd web-frontend
 npm test -- cache-busting.test.ts
 ```
 
+The tests make their own production build in a temporary directory, so there is no need to run `npm run build` first.
+
 Tests verify:
 - JavaScript files have content hashes
 - CSS files have content hashes

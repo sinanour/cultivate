@@ -5,7 +5,7 @@ export class ActivityVenueHistoryRepository {
 
   /**
    * Find all venue history records for an activity, ordered by effectiveFrom descending
-   * Null effectiveFrom values are treated as the activity start date for ordering
+   * Null effectiveFrom values (initial venue) are sorted to the end, so the current venue always comes first
    */
   async findByActivityId(activityId: string): Promise<ActivityVenueHistory[]> {
     const records = await this.prisma.activityVenueHistory.findMany({
@@ -24,11 +24,11 @@ export class ActivityVenueHistoryRepository {
       },
     });
 
-    // Sort manually to handle null effectiveFrom (treat as activity startDate)
     return records.sort((a, b) => {
-      const dateA = a.effectiveFrom || a.activity.startDate;
-      const dateB = b.effectiveFrom || b.activity.startDate;
-      return dateB.getTime() - dateA.getTime(); // Descending order
+      if (a.effectiveFrom === null && b.effectiveFrom === null) return 0;
+      if (a.effectiveFrom === null) return 1;
+      if (b.effectiveFrom === null) return -1;
+      return b.effectiveFrom.getTime() - a.effectiveFrom.getTime();
     });
   }
 

@@ -48,14 +48,12 @@ export const ActivityVenueHistoryTable: React.FC<
   const { user } = useAuth();
 
   // Sort by effective start date in reverse chronological order (most recent first)
-  // Null dates (activity start) are treated using activityStartDate for sorting
+  // Null dates (the initial venue) come last, so the current venue always comes first
   const sortedHistory = [...venueHistory].sort((a, b) => {
-    const dateA = a.effectiveFrom || activityStartDate || "";
-    const dateB = b.effectiveFrom || activityStartDate || "";
-    if (!dateA && !dateB) return 0;
-    if (!dateA) return 1;
-    if (!dateB) return -1;
-    return new Date(dateB).getTime() - new Date(dateA).getTime();
+    if (!a.effectiveFrom && !b.effectiveFrom) return 0;
+    if (!a.effectiveFrom) return 1;
+    if (!b.effectiveFrom) return -1;
+    return new Date(b.effectiveFrom).getTime() - new Date(a.effectiveFrom).getTime();
   });
 
   return (

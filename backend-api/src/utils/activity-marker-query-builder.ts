@@ -1,5 +1,6 @@
 import { sqlAgeCohortFilter } from './age-cohort.utils';
 import { ActivityStatus } from './constants';
+import { sqlIsCurrentHistory } from './current-history.utils';
 
 export enum QueryVariant {
   BASE = 'base',
@@ -287,7 +288,8 @@ export class ActivityMarkerQueryBuilder {
 
   /**
    * Build CTE for identifying current venue for each activity
-   * Uses DISTINCT ON to efficiently get the most recent venue per activity
+   * An activity whose current venue has no coordinates, or is outside the geographic filter, is left out rather than
+   * shown at a former venue
    */
   private buildCurrentVenuesCTE(includeGeographicFilter: boolean): string {
     let geoFilter = '';
@@ -307,6 +309,7 @@ export class ActivityMarkerQueryBuilder {
       INNER JOIN venues v ON v.id = avh."venueId"
       WHERE v.latitude IS NOT NULL 
         AND v.longitude IS NOT NULL
+        AND ${sqlIsCurrentHistory('activity_venue_history', 'avh')}
         ${geoFilter}
       ORDER BY avh."activityId", avh."effectiveFrom" DESC NULLS LAST
     `;

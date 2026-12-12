@@ -30,8 +30,8 @@ describe('GeographicAreaService', () => {
             assignment: {
                 count: jest.fn(),
             },
-            participantAddressHistory: {
-                findMany: jest.fn(),
+            participant: {
+                count: jest.fn(),
             },
         } as any;
 
@@ -273,11 +273,7 @@ describe('GeographicAreaService', () => {
             mockPrisma.venue.count = jest.fn().mockResolvedValue(5);
             mockPrisma.activity.count = jest.fn().mockResolvedValue(10);
             mockPrisma.assignment.count = jest.fn().mockResolvedValue(25);
-            mockPrisma.participantAddressHistory.findMany = jest.fn().mockResolvedValue([
-                { participantId: 'p1' },
-                { participantId: 'p2' },
-                { participantId: 'p3' },
-            ]);
+            mockPrisma.participant.count = jest.fn().mockResolvedValue(3);
 
             const result = await service.getStatistics(areaId);
 

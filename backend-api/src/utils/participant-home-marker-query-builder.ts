@@ -1,4 +1,5 @@
 import { sqlAgeCohortFilter, sqlLivingFilter } from './age-cohort.utils';
+import { sqlIsCurrentHistory } from './current-history.utils';
 
 export interface BoundingBox {
     minLat: number;
@@ -146,6 +147,13 @@ ${mainQuery}
             'v.longitude IS NOT NULL',
             sqlLivingFilter(this.queryParams.referenceDate)
         ];
+
+        // Without a period, only the current home counts. The conditions here can leave out the current address, so
+        // DISTINCT ON alone could pick a former one. With a period, former addresses may count, which
+        // active_addresses decides.
+        if (!this.queryParams.startDate && !this.queryParams.endDate) {
+            whereConditions.push(sqlIsCurrentHistory('participant_address_history', 'pah'));
+        }
 
         // Add coordinate filters
         if (this.queryParams.boundingBox) {

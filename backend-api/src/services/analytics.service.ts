@@ -13,6 +13,7 @@ import { calculateAgeCohort, getEvaluationDate, LIVING_AGE_COHORTS } from '../ut
 import { AssignmentPeriod, assignmentPeriodIncludes, assignmentPeriodOverlaps, diedBefore } from '../utils/assignment-period.utils';
 import { GeographicBreakdownQueryBuilder, GeographicBreakdownFilters, PaginationParams as GeoBreakdownPaginationParams } from './analytics/geographic-breakdown-query-builder';
 import { GeographicFilteringService } from './geographic-filtering.service';
+import { pickCurrentHistory } from './geographic-scope.service';
 
 export { TimePeriod, DateGranularity, GroupingDimension };
 
@@ -258,11 +259,7 @@ export class AnalyticsService {
         }
 
         if (venueIds) {
-            activityWhere.activityVenueHistory = {
-                some: {
-                    venueId: { in: venueIds },
-                },
-            };
+            activityWhere.venueView = { venueId: { in: venueIds } }; // the current venue, not former ones
         }
 
         // Add population filtering
@@ -770,7 +767,7 @@ export class AnalyticsService {
         for (const area of areasToBreakdown) {
             const areaVenueIds = await this.getVenueIdsForArea(area.id);
             const areaActivities = allActivities.filter(a =>
-                a.activityVenueHistory?.some(vh => areaVenueIds.includes(vh.venueId))
+                areaVenueIds.includes(pickCurrentHistory(a.activityVenueHistory ?? [])?.venueId ?? '')
             );
             // When population filter is active, only count participants and participation for filtered participants
             const areaParticipantIds = new Set(
@@ -925,11 +922,7 @@ export class AnalyticsService {
             activityWhere.activityTypeId = { in: activityTypeIds };
         }
         if (venueIds) {
-            activityWhere.activityVenueHistory = {
-                some: {
-                    venueId: { in: venueIds },
-                },
-            };
+            activityWhere.venueView = { venueId: { in: venueIds } }; // the current venue, not former ones
         }
 
         // Query activities with all necessary relations to determine actual combinations
@@ -949,8 +942,9 @@ export class AnalyticsService {
                             },
                         },
                     },
+                    // An undated venue is the initial one; PostgreSQL would otherwise sort it first
                     orderBy: {
-                        effectiveFrom: 'desc',
+                        effectiveFrom: { sort: 'desc', nulls: 'last' },
                     },
                 },
             },
@@ -1216,11 +1210,7 @@ export class AnalyticsService {
 
         if (venueIds) {
             activityWhere.AND.push({
-                activityVenueHistory: {
-                    some: {
-                        venueId: { in: venueIds },
-                    },
-                },
+                venueView: { venueId: { in: venueIds } }, // the current venue, not former ones
             });
         }
 
@@ -1858,11 +1848,7 @@ export class AnalyticsService {
         }
 
         if (effectiveVenueIds && effectiveVenueIds.length > 0) {
-            activityWhere.activityVenueHistory = {
-                some: {
-                    venueId: { in: effectiveVenueIds },
-                },
-            };
+            activityWhere.venueView = { venueId: { in: effectiveVenueIds } }; // the current venue, not former ones
         }
 
         // Add population filtering

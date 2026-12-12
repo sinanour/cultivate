@@ -1471,53 +1471,19 @@ export class GeographicAreaService {
             select: { id: true },
         });
 
-        const venueIds = venues.map((v) => v.id);
-
-        // Count activities associated with these venues
-        const totalActivities = await this.prisma.activity.count({
-            where: {
-                activityVenueHistory: {
-                    some: {
-                        venueId: { in: venueIds },
-                    },
-                },
-            },
-        });
-
+        // Count activities and living participants by their current venue, leaving out those that have moved away
+        const currentlyHere = { venueView: { geographicAreaId: { in: areaIds } } };
+        const totalActivities = await this.prisma.activity.count({ where: currentlyHere });
         const activeActivities = await this.prisma.activity.count({
-            where: {
-                status: { in: ['ACTIVE'] },
-                activityVenueHistory: {
-                    some: {
-                        venueId: { in: venueIds },
-                    },
-                },
-            },
+            where: { status: { in: ['ACTIVE'] }, ...currentlyHere },
         });
-
-        // Count unique living participants with home addresses in these venues
-        // Get the most recent address for each participant
-        const participantAddresses = await this.prisma.participantAddressHistory.findMany({
-            where: {
-                venueId: { in: venueIds },
-                participant: livingFilter(),
-            },
-            orderBy: {
-                effectiveFrom: 'desc',
-            },
+        const totalParticipants = await this.prisma.participant.count({
+            where: { ...livingFilter(), ...currentlyHere },
         });
-
-        // Get unique participants by taking the most recent address for each
-        const uniqueParticipants = new Map<string, boolean>();
-        for (const address of participantAddresses) {
-            if (!uniqueParticipants.has(address.participantId)) {
-                uniqueParticipants.set(address.participantId, true);
-            }
-        }
 
         return {
             totalActivities,
-            totalParticipants: uniqueParticipants.size,
+            totalParticipants,
             totalVenues: venues.length,
             activeActivities,
         };

@@ -1,9 +1,12 @@
 import { expect, afterEach, beforeAll, vi } from 'vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import * as matchers from '@testing-library/jest-dom/matchers';
 import 'fake-indexeddb/auto';
 
 expect.extend(matchers);
+
+// How long findBy* and waitFor keep trying; see testTimeout in vitest.config.ts
+configure({ asyncUtilTimeout: 5_000 });
 
 // Polyfill localStorage for tests
 class LocalStorageMock {

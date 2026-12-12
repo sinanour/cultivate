@@ -149,7 +149,8 @@ export class VenueRepository {
     const participants = await this.prisma.participant.findMany({
       include: {
         addressHistory: {
-          orderBy: { effectiveFrom: 'desc' },
+          // An undated address is the oldest one; PostgreSQL would otherwise sort it first
+          orderBy: { effectiveFrom: { sort: 'desc', nulls: 'last' } },
         },
         participantPopulations: {
           include: {
@@ -165,7 +166,7 @@ export class VenueRepository {
     // Filter to only those whose most recent (current) address is at this venue
     const currentResidents = participants.filter(p => {
       if (p.addressHistory.length === 0) return false;
-      const mostRecentAddress = p.addressHistory[0]; // Already sorted desc
+      const mostRecentAddress = p.addressHistory[0]; // Already sorted latest first
       return mostRecentAddress.venueId === venueId;
     });
 

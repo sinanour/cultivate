@@ -2398,7 +2398,7 @@ interface GeocodingResult {
 **Null EffectiveFrom for Activity Venue History:**
 - A null `effectiveFrom` means the venue association **started with the activity** (uses activity's `startDate`)
 - UI should display null dates as "Since Activity Start" or show the activity's `startDate`
-- When sorting by date (descending), null values are compared using the activity's `startDate`
+- When sorting by date (descending), null values sort to the end (initial venue)
 - Only one venue history record per activity can have null `effectiveFrom`
 
 **UI Considerations:**

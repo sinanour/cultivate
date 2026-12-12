@@ -86,6 +86,13 @@ const venue = (overrides: Partial<Venue>): Venue => ({
     ...overrides,
 });
 
+// Waits by label, then checks the role once: a role query examines the visibility of the whole table, which is too slow
+// to repeat while waiting.
+const findButton = async (name: string) => {
+    await screen.findByLabelText(name);
+    return screen.getByRole('button', { name });
+};
+
 describe('VenueList - Map Popover', () => {
     beforeEach(() => {
         vi.clearAllMocks();
@@ -103,7 +110,7 @@ describe('VenueList - Map Popover', () => {
         const user = userEvent.setup();
         render(<TestWrapper><VenueList /></TestWrapper>);
 
-        const pin = await screen.findByRole('button', { name: 'Edit location of Community Center' });
+        const pin = await findButton('Edit location of Community Center');
         expect(screen.queryByTestId('map-container')).toBeNull();
 
         await user.click(pin);
@@ -117,7 +124,7 @@ describe('VenueList - Map Popover', () => {
     const openPopover = async () => {
         const user = userEvent.setup();
         render(<TestWrapper><VenueList /></TestWrapper>);
-        await user.click(await screen.findByRole('button', { name: 'Edit location of Community Center' }));
+        await user.click(await findButton('Edit location of Community Center'));
         return user;
     };
     const updateButton = () => within(screen.getByRole('dialog', { name: 'Community Center' })).getByRole('button', { name: 'Update' });
@@ -178,7 +185,7 @@ describe('VenueList - Map Popover', () => {
         permissions.canEdit = false;
         const user = userEvent.setup();
         render(<TestWrapper><VenueList /></TestWrapper>);
-        await user.click(await screen.findByRole('button', { name: 'Show location of Community Center' }));
+        await user.click(await findButton('Show location of Community Center'));
         expect(screen.getByText('49.2827')).toBeInTheDocument();
         expect(screen.getByTestId('marker')).toHaveAttribute('data-draggable', 'false');
         expect(within(screen.getByRole('dialog', { name: 'Community Center' })).queryByRole('button', { name: 'Update' })).toBeNull();
@@ -204,7 +211,7 @@ describe('VenueList - Map Popover', () => {
         const openEmpty = async () => {
             const user = userEvent.setup();
             render(<TestWrapper><VenueList /></TestWrapper>);
-            await user.click(await screen.findByRole('button', { name: 'Edit location of Local Hall' }));
+            await user.click(await findButton('Edit location of Local Hall'));
             return user;
         };
 

@@ -876,14 +876,12 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
   const isSubmitting = createMutation.isPending || updateMutation.isPending;
 
   // Sort venue history by effectiveFrom descending (most recent first)
-  // Null dates (activity start) are treated as the activity startDate for sorting
+  // Null dates (the initial venue) come last, so the current venue always comes first
   const sortedVenueHistory = [...venueHistory].sort((a, b) => {
-    const dateA = a.effectiveFrom || startDate;
-    const dateB = b.effectiveFrom || startDate;
-    if (!dateA && !dateB) return 0;
-    if (!dateA) return 1;
-    if (!dateB) return -1;
-    return new Date(dateB).getTime() - new Date(dateA).getTime();
+    if (!a.effectiveFrom && !b.effectiveFrom) return 0;
+    if (!a.effectiveFrom) return 1;
+    if (!b.effectiveFrom) return -1;
+    return new Date(b.effectiveFrom).getTime() - new Date(a.effectiveFrom).getTime();
   });
 
   return (

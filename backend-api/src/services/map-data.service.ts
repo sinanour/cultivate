@@ -268,8 +268,9 @@ export class MapDataService {
                             },
                         },
                     },
+                    // An undated venue is the initial one; PostgreSQL would otherwise sort it first
                     orderBy: {
-                        effectiveFrom: 'desc',
+                        effectiveFrom: { sort: 'desc', nulls: 'last' },
                     },
                     take: 1,
                 },
@@ -474,8 +475,9 @@ export class MapDataService {
             },
             include: {
                 addressHistory: {
+                    // An undated address is the oldest one; PostgreSQL would otherwise sort it first
                     orderBy: {
-                        effectiveFrom: 'desc',
+                        effectiveFrom: { sort: 'desc', nulls: 'last' },
                     },
                     take: 1,
                     include: {
