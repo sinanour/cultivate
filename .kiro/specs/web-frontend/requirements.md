@@ -974,7 +974,9 @@ The Web Frontend package provides a responsive React-based web application that 
 15a. WHEN the viewport changes while loading is paused (user previously cancelled loading), THE Web_App SHALL treat the viewport change as an implicit resumption of loading
 15b. WHEN the viewport changes while loading is paused, THE Web_App SHALL clear the paused state and start fetching markers for the new viewport bounds
 15c. WHEN the viewport changes while loading is paused, THE Web_App SHALL hide the Resume button and display the normal loading progress indicator
-16. THE Web_App SHALL clear currently displayed markers when the viewport changes significantly (e.g., zoom level change or pan beyond current bounds)
+16. WHEN the viewport changes, THE Web_App SHALL keep currently displayed markers on the map while markers for the new viewport are being fetched
+16a. WHEN all markers for the new viewport have been fetched, THE Web_App SHALL remove only those markers that are not part of the new results, without removing and re-adding markers that remain
+16b. WHEN filters or the map mode change, THE Web_App SHALL clear currently displayed markers
 17. THE Web_App SHALL provide smooth visual feedback during viewport-triggered marker refetching
 18. WHEN the initial map loads at world zoom level, THE Web_App SHALL fetch markers for the entire world viewport (or apply other active filters if present)
 

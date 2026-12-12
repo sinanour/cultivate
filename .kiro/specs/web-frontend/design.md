@@ -818,6 +818,8 @@ src/
   - Fetches only markers within the current viewport bounds
   - Debounces viewport change events (500ms delay) to avoid excessive API requests
   - When user pans or zooms during marker loading, immediately cancels in-progress fetch and starts fetching for new viewport
+  - Keeps existing pins on screen while a new viewport loads, then removes only those absent from the new results, so panning slightly does not cause flicker
+  - Keeps marker position and icon references stable across renders, since the cluster group removes and re-adds any marker whose position reference changes
   - **When user pans or zooms while loading is paused (cancelled), treats viewport change as implicit resumption of loading**
   - **When viewport changes during paused state, clears the paused state and hides the Resume button**
   - **When viewport changes during paused state, starts fetching markers for new viewport bounds with normal loading progress indicator**

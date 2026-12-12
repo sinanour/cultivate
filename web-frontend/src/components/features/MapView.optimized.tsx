@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import MarkerClusterGroup from 'react-leaflet-cluster';
@@ -30,8 +30,14 @@ const DefaultIcon = new Icon({
   iconAnchor: [12, 41],
 });
 
-// Function to create colored marker icon using SVG
-const createColoredIcon = (color: string) => {
+const coloredIconCache = new Map<string, Icon>();
+
+// Function to get a colored marker icon using SVG. Icons are shared per color so that
+// re-rendering a marker does not replace its icon element.
+const getColoredIcon = (color: string) => {
+  const cachedIcon = coloredIconCache.get(color);
+  if (cachedIcon) return cachedIcon;
+
   const svgIcon = `
     <svg width="25" height="41" viewBox="0 0 25 41" xmlns="http://www.w3.org/2000/svg">
       <path d="M12.5 0C5.6 0 0 5.6 0 12.5c0 8.4 12.5 28.5 12.5 28.5S25 20.9 25 12.5C25 5.6 19.4 0 12.5 0z" 
@@ -42,13 +48,15 @@ const createColoredIcon = (color: string) => {
   
   const iconUrl = `data:image/svg+xml;base64,${btoa(svgIcon)}`;
   
-  return new Icon({
+  const coloredIcon = new Icon({
     iconUrl,
     shadowUrl: iconShadow,
     iconSize: [25, 41],
     iconAnchor: [12, 41],
     popupAnchor: [1, -34],
   });
+  coloredIconCache.set(color, coloredIcon);
+  return coloredIcon;
 };
 
 // Custom cluster icon creator with colored background
@@ -93,6 +101,14 @@ const createClusterCustomIcon = (cluster: any) => {
 };
 
 type MapMode = 'activitiesByType' | 'activitiesByCategory' | 'participantHomes' | 'venues';
+
+interface DisplayMarker {
+  position: [number, number];
+  id: string;
+  icon: Icon;
+  activityTypeId?: string;
+  activityCategoryId?: string;
+}
 
 interface MapViewProps {
   mode: MapMode;
@@ -371,6 +387,39 @@ function LazyPopupContent({
   return null;
 }
 
+// A single pin. Leaflet treats a new position array as a move, and the cluster group
+// handles a move by removing and re-adding the pin. Keeping the position referentially
+// stable is therefore what prevents every pin from flickering on each render.
+const MapMarker = memo(function MapMarker({
+  id,
+  latitude,
+  longitude,
+  icon,
+  mode,
+  activityCategoryId,
+}: {
+  id: string;
+  latitude: number;
+  longitude: number;
+  icon: Icon;
+  mode: MapMode;
+  activityCategoryId?: string;
+}) {
+  const position = useMemo<[number, number]>(() => [latitude, longitude], [latitude, longitude]);
+
+  return (
+    <Marker position={position} icon={icon}>
+      <Popup autoPan={false}>
+        <LazyPopupContent
+          markerId={id}
+          mode={mode}
+          activityCategoryId={activityCategoryId}
+        />
+      </Popup>
+    </Marker>
+  );
+});
+
 export function MapView({ 
   mode, 
   populationIds = [],
@@ -397,6 +446,9 @@ export function MapView({
   const [allActivityMarkers, setAllActivityMarkers] = useState<ActivityMarker[]>([]);
   const [allParticipantHomeMarkers, setAllParticipantHomeMarkers] = useState<ParticipantHomeMarker[]>([]);
   const [allVenueMarkers, setAllVenueMarkers] = useState<VenueMarker[]>([]);
+  // Pins from the previous viewport, kept on screen until the new viewport has fully loaded
+  const [retainedMarkers, setRetainedMarkers] = useState<DisplayMarker[]>([]);
+  const displayedMarkersRef = useRef<DisplayMarker[]>([]);
   const currentPageRef = useRef(1); // Use ref instead of state to avoid stale closures
   const [totalCount, setTotalCount] = useState(0);
   const [isLoadingBatch, setIsLoadingBatch] = useState(false);
@@ -446,6 +498,7 @@ export function MapView({
 
   // Reset state when filters or mode change
   useEffect(() => {
+    setRetainedMarkers([]); // Existing pins may not match the new filters
     setAllActivityMarkers([]);
     setAllParticipantHomeMarkers([]);
     setAllVenueMarkers([]);
@@ -507,7 +560,9 @@ export function MapView({
       onResumeRequestRef.current(); // This will clear the paused state in parent component
     }
     
-    // Clear state and trigger re-render
+    // Restart loading, but keep the current pins on screen to avoid flicker.
+    // They are reconciled once the new viewport has fully loaded.
+    setRetainedMarkers(displayedMarkersRef.current);
     setAllActivityMarkers([]);
     setAllParticipantHomeMarkers([]);
     setAllVenueMarkers([]);
@@ -555,6 +610,7 @@ export function MapView({
         }
         setTotalCount(response.pagination.total);
         setHasMorePages(pageToFetch < response.pagination.totalPages);
+        if (pageToFetch >= response.pagination.totalPages) setRetainedMarkers([]);
         currentPageRef.current = pageToFetch + 1; // Increment page ref
         setHasCompletedFetch(true); // Mark that we've completed at least one fetch
       } else if (mode === 'participantHomes') {
@@ -581,6 +637,7 @@ export function MapView({
         }
         setTotalCount(response.pagination.total);
         setHasMorePages(pageToFetch < response.pagination.totalPages);
+        if (pageToFetch >= response.pagination.totalPages) setRetainedMarkers([]);
         currentPageRef.current = pageToFetch + 1; // Increment page ref
         setHasCompletedFetch(true); // Mark that we've completed at least one fetch
       } else if (mode === 'venues') {
@@ -604,6 +661,7 @@ export function MapView({
         }
         setTotalCount(response.pagination.total);
         setHasMorePages(pageToFetch < response.pagination.totalPages);
+        if (pageToFetch >= response.pagination.totalPages) setRetainedMarkers([]);
         currentPageRef.current = pageToFetch + 1; // Increment page ref
         setHasCompletedFetch(true); // Mark that we've completed at least one fetch
       }
@@ -741,13 +799,7 @@ export function MapView({
   }, [loadedCount, totalCount, isCancelled, isSettled, onLoadingStateChange]);
 
   // Prepare markers for rendering
-  const markers: Array<{ 
-    position: [number, number]; 
-    id: string; 
-    icon?: Icon; 
-    activityTypeId?: string;
-    activityCategoryId?: string;
-  }> = [];
+  const markers: DisplayMarker[] = [];
 
   if (mode === 'activitiesByType') {
     allActivityMarkers.forEach((marker: ActivityMarker) => {
@@ -755,7 +807,7 @@ export function MapView({
       markers.push({
         position: [marker.latitude, marker.longitude],
         id: marker.id,
-        icon: createColoredIcon(color),
+        icon: getColoredIcon(color),
         activityTypeId: marker.activityTypeId,
       });
     });
@@ -765,7 +817,7 @@ export function MapView({
       markers.push({
         position: [marker.latitude, marker.longitude],
         id: marker.id,
-        icon: createColoredIcon(color),
+        icon: getColoredIcon(color),
         activityCategoryId: marker.activityCategoryId,
       });
     });
@@ -786,6 +838,16 @@ export function MapView({
       });
     });
   }
+
+  // Add pins retained from the previous viewport that have not been reloaded yet
+  if (retainedMarkers.length > 0) {
+    const loadedIds = new Set(markers.map(m => m.id));
+    markers.push(...retainedMarkers.filter(m => !loadedIds.has(m.id)));
+  }
+
+  useEffect(() => {
+    displayedMarkersRef.current = markers;
+  });
 
   // Filter legend items to only show those visible on the map
   const visibleActivityTypeIds = new Set(
@@ -916,19 +978,15 @@ export function MapView({
           zoomToBoundsOnClick={true}
         >
           {markers.map((marker) => (
-            <Marker
+            <MapMarker
               key={marker.id}
-              position={marker.position}
-              icon={marker.icon || DefaultIcon}
-            >
-              <Popup autoPan={false}>
-                <LazyPopupContent 
-                  markerId={marker.id} 
-                  mode={mode}
-                  activityCategoryId={marker.activityCategoryId}
-                />
-              </Popup>
-            </Marker>
+              id={marker.id}
+              latitude={marker.position[0]}
+              longitude={marker.position[1]}
+              icon={marker.icon}
+              mode={mode}
+              activityCategoryId={marker.activityCategoryId}
+            />
           ))}
         </MarkerClusterGroup>
       </MapContainer>
