@@ -73,6 +73,7 @@ export const ACTIVITY_SORT: SortDefinition<Prisma.ActivityOrderByWithRelationInp
         endDate: (order) => ({ endDate: { sort: order, nulls: order === 'asc' ? 'last' : 'first' } }),
         // In the order of the ActivityStatus enum: planned, active, completed, cancelled.
         status: (order) => ({ status: order }),
+        updatedAt: (order) => ({ updatedAt: order }),
         ...currentVenueColumns,
     },
     tieBreakers: [{ startDate: 'desc' }, { id: 'asc' }],

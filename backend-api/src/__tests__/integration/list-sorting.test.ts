@@ -72,10 +72,10 @@ describe('sorting the lists', () => {
         }
 
         const activities = [
-            { name: 'a', startDate: day('2024-03-01'), endDate: day('2024-04-01'), status: 'COMPLETED' as const, type: 1, at: apple },
-            { name: 'B', startDate: day('2024-02-01'), endDate: null, status: 'ACTIVE' as const, type: 0, at: mango },
-            { name: 'c', startDate: day('2024-04-01'), endDate: day('2024-05-01'), status: 'PLANNED' as const, type: 1, at: zebra },
-            { name: 'D', startDate: day('2024-01-01'), endDate: day('2024-06-01'), status: 'CANCELLED' as const, type: 0, at: null },
+            { name: 'a', startDate: day('2024-03-01'), endDate: day('2024-04-01'), status: 'COMPLETED' as const, type: 1, at: apple, updatedAt: day('2024-07-03') },
+            { name: 'B', startDate: day('2024-02-01'), endDate: null, status: 'ACTIVE' as const, type: 0, at: mango, updatedAt: day('2024-07-01') },
+            { name: 'c', startDate: day('2024-04-01'), endDate: day('2024-05-01'), status: 'PLANNED' as const, type: 1, at: zebra, updatedAt: day('2024-07-04') },
+            { name: 'D', startDate: day('2024-01-01'), endDate: day('2024-06-01'), status: 'CANCELLED' as const, type: 0, at: null, updatedAt: day('2024-07-02') },
         ];
         for (const { name, type, at, ...data } of activities) {
             await prisma.activity.create({
@@ -145,6 +145,7 @@ describe('sorting the lists', () => {
             ['startDate', 'D B a c', 'c a B D'],
             ['endDate', 'a c D B', 'B D c a'],
             ['status', 'c B a D', 'D a B c'],
+            ['updatedAt', 'B D a c', 'c a D B'],
             ['venueName', 'a B c D', 'c B a D'],
             ['venueAddress', 'B c a D', 'a c B D'],
             ['venueLocation', 'c a B D', 'B c a D'],

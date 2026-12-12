@@ -146,7 +146,7 @@ Clients should refresh the access token before it expires using the refresh toke
 **Query Parameters**:
 - `page` (optional, default: 1): Page number
 - `limit` (optional, default: 50, max: 100): Items per page
-- `sortBy` (optional): Column to sort by: `name`, `type`, `startDate`, `endDate`, `status`, `venueName`, `venueAddress`, `venueLocation`, `venueGeographicArea`, `venueType`. Default order: `startDate` descending, or the last update descending when filtering by `updatedAt`. See [Sorting](#sorting)
+- `sortBy` (optional): Column to sort by: `name`, `type`, `startDate`, `endDate`, `status`, `updatedAt`, `venueName`, `venueAddress`, `venueLocation`, `venueGeographicArea`, `venueType`. Default order: `startDate` descending, or the last update descending when filtering by `updatedAt`. See [Sorting](#sorting)
 - `sortOrder` (optional, default: `asc`): `asc` or `desc`; requires `sortBy`
 
 **Response** (200 OK):

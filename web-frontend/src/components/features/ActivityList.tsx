@@ -506,9 +506,9 @@ export function ActivityList() {
 
   const resetToFirstPage = useCallback(() => setCurrentPageIndex(1), []);
   const { sort, tableProps: sortingProps } = useListSorting<Activity>({
-    // With a filter on the last update, the latest updates come first, which no column shows.
+    // With a filter on the last update, the latest updates come first.
     defaultSort: filterParams.filter?.updatedAt
-      ? undefined
+      ? { by: "updatedAt", order: "desc" }
       : { by: "startDate", order: "desc" },
     onChange: resetToFirstPage,
   });
@@ -790,6 +790,13 @@ export function ActivityList() {
               editConfig: canEdit()
                 ? selectEdit<Activity>("Status", ACTIVITY_STATUS_OPTIONS, (a) => a.status)
                 : undefined,
+            },
+            {
+              id: "updatedAt",
+              header: "Last Updated",
+              sortingField: "updatedAt",
+              width: 150,
+              cell: (item) => formatDate(item.updatedAt),
             },
             ...currentVenue.columns,
             {

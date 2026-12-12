@@ -39,6 +39,7 @@ describe.each([
     }],
     ['ActivityList', ActivityList, () => ActivityService.getActivitiesFlexible, 'Start date', 'descending', {
         Name: 'name', Type: 'type', 'Start date': 'startDate', 'End date': 'endDate', Status: 'status',
+        'Last Updated': 'updatedAt',
         'Venue Name': 'venueName', 'Venue Address': 'venueAddress', ...venueColumns,
     }],
 ])('%s sorting', (_name, List, service, defaultColumn, defaultDirection, columns) => {
