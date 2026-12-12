@@ -249,6 +249,8 @@ export function AppLayout() {
             <Outlet />
           </Suspense>
         }
+        // Opt out of CloudScape's default content width cap so pages fill wide screens
+        maxContentWidth={Number.MAX_VALUE}
         toolsHide
       />
     </>
