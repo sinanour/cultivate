@@ -11,11 +11,9 @@ import Badge from '@cloudscape-design/components/badge';
 import Pagination from '@cloudscape-design/components/pagination';
 import Alert from '@cloudscape-design/components/alert';
 import Icon from '@cloudscape-design/components/icon';
-import Spinner from '@cloudscape-design/components/spinner';
 import type { PropertyFilterProps } from '@cloudscape-design/components/property-filter';
-import type { Venue, GeocodingResult } from '../../types';
-import { GeocodingService } from '../../services/geocoding.service';
-import { GeocodeResultsModal } from '../common/GeocodeResultsModal';
+import type { Venue } from '../../types';
+import { VenueLocationPopover, type VenueCoordinates } from './VenueLocationPopover';
 import { VenueService } from '../../services/api/venue.service';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useAuth } from '../../hooks/useAuth';
@@ -37,6 +35,8 @@ import { AreaPicker } from '../bulk-edit/pickers';
 
 const ITEMS_PER_PAGE = 100;
 
+const iconButtonStyle: React.CSSProperties = { background: 'none', border: 0, padding: 0, cursor: 'pointer', lineHeight: 0 };
+
 export function VenueList() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -49,9 +49,7 @@ export function VenueList() {
   const [isExporting, setIsExporting] = useState(false);
   const [csvError, setCsvError] = useState('');
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
-  const [geocodingIds, setGeocodingIds] = useState<Set<string>>(new Set());
-  const [geocodeChoices, setGeocodeChoices] = useState<{ venue: Venue; results: GeocodingResult[] } | null>(null);
-  const [geocodeError, setGeocodeError] = useState('');
+  const [locationError, setLocationError] = useState('');
 
   // Batched loading state removed - using React Query pagination instead
 
@@ -248,54 +246,12 @@ export function VenueList() {
     },
   });
 
-  const setGeocoding = (id: string, active: boolean) => {
-    setGeocodingIds((prev) => {
-      const next = new Set(prev);
-      if (active) next.add(id); else next.delete(id);
-      return next;
-    });
-  };
-
   const venueLabel = (venue: Venue) => (user?.role === 'PII_RESTRICTED' ? venue.address : venue.name);
 
-  // Save the chosen coordinates; the cell shows a spinner until the save is done.
-  const saveGeocode = async (venue: Venue, result: GeocodingResult) => {
-    setGeocoding(venue.id, true);
-    try {
-      await VenueService.updateVenue(venue.id, {
-        latitude: result.latitude,
-        longitude: result.longitude,
-        version: venue.version,
-      });
-      await queryClient.invalidateQueries({ queryKey: ['venues'] });
-      queryClient.invalidateQueries({ queryKey: ['venue', venue.id] });
-    } catch (err) {
-      setGeocodeError(`Could not save the location of "${venueLabel(venue)}": ${err instanceof Error ? err.message : 'unknown error'}`);
-    } finally {
-      setGeocoding(venue.id, false);
-    }
-  };
-
-  const handleGeocodeVenue = async (venue: Venue) => {
-    if (geocodingIds.has(venue.id)) return;
-    setGeocodeError('');
-    setGeocoding(venue.id, true);
-    try {
-      const results = await GeocodingService.geocodeAddress(venue.address);
-      if (results.length === 0) {
-        // Leave latitude/longitude unpopulated.
-        setGeocodeError(`The address of "${venueLabel(venue)}" could not be geocoded.`);
-      } else if (results.length === 1) {
-        await saveGeocode(venue, results[0]);
-      } else {
-        setGeocodeChoices({ venue, results });
-      }
-    } catch (err) {
-      console.error('Geocoding error:', err);
-      setGeocodeError(`Geocoding "${venueLabel(venue)}" failed. Please try again later.`);
-    } finally {
-      setGeocoding(venue.id, false);
-    }
+  const updateCoordinates = async (venue: Venue, { latitude, longitude }: VenueCoordinates) => {
+    await VenueService.updateVenue(venue.id, { latitude, longitude, version: venue.version });
+    await queryClient.invalidateQueries({ queryKey: ['venues'] });
+    queryClient.invalidateQueries({ queryKey: ['venue', venue.id] });
   };
 
   const handleEdit = (venue: Venue) => {
@@ -357,13 +313,13 @@ export function VenueList() {
           {deleteError}
         </Alert>
       )}
-      {geocodeError && (
+      {locationError && (
         <Alert
           type="warning"
           dismissible
-          onDismiss={() => setGeocodeError('')}
+          onDismiss={() => setLocationError('')}
         >
-          {geocodeError}
+          {locationError}
         </Alert>
       )}
       {csvError && (
@@ -441,32 +397,35 @@ export function VenueList() {
           },
           {
             id: 'geocoded',
-            header: 'Geocoded',
+            header: 'Location',
             width: 110,
             cell: (item) => {
-              if (geocodingIds.has(item.id)) {
-                return <Spinner />;
-              }
-              if (item.latitude != null && item.longitude != null) {
-                return (
-                  <span title={`${item.latitude}, ${item.longitude}`}>
-                    <Icon name="location-pin" variant="link" ariaLabel="Geocoded" />
-                  </span>
-                );
-              }
-              if (!canEdit()) {
-                return <Icon name="status-negative" variant="error" ariaLabel="Not geocoded" />;
+              const located = item.latitude != null && item.longitude != null;
+              if (!located && !canEdit()) {
+                return <Icon name="status-negative" variant="error" ariaLabel="No location" />;
               }
               return (
-                <button
-                  type="button"
-                  onClick={() => handleGeocodeVenue(item)}
-                  aria-label={`Geocode ${venueLabel(item)}`}
-                  title="Not geocoded. Click to geocode the address."
-                  style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', lineHeight: 0 }}
+                <VenueLocationPopover
+                  header={venueLabel(item)}
+                  address={item.address}
+                  canEdit={canEdit()}
+                  latitude={item.latitude ?? null}
+                  longitude={item.longitude ?? null}
+                  onSave={(coordinates) => updateCoordinates(item, coordinates)}
+                  onBackgroundError={(err) =>
+                    setLocationError(`Could not save the location of "${venueLabel(item)}": ${err instanceof Error ? err.message : 'unknown error'}`)
+                  }
                 >
-                  <Icon name="status-negative" variant="error" />
-                </button>
+                  <button
+                    type="button"
+                    aria-label={`${canEdit() ? 'Edit' : 'Show'} location of ${venueLabel(item)}`}
+                    aria-haspopup="dialog"
+                    title={located ? `${item.latitude}, ${item.longitude}` : 'No location. Click to set it.'}
+                    style={iconButtonStyle}
+                  >
+                    {located ? <Icon name="location-pin" variant="link" /> : <Icon name="status-negative" variant="error" />}
+                  </button>
+                </VenueLocationPopover>
               );
             },
           },
@@ -641,16 +600,6 @@ export function VenueList() {
           await bulk.update(bulk.selectedItems, changes);
           setBulkEditOpen(false);
         }}
-      />
-      <GeocodeResultsModal
-        visible={geocodeChoices !== null}
-        results={geocodeChoices?.results ?? []}
-        onSelect={(result) => {
-          const venue = geocodeChoices!.venue;
-          setGeocodeChoices(null);
-          saveGeocode(venue, result);
-        }}
-        onDismiss={() => setGeocodeChoices(null)}
       />
         <ConfirmationDialog
           visible={confirmDelete !== null}

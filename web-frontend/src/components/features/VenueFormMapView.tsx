@@ -22,6 +22,10 @@ interface VenueFormMapViewProps {
   latitude: number | null;
   longitude: number | null;
   onCoordinatesChange: (latitude: number, longitude: number) => void;
+  /** Whether to show the title and "Drop Pin" button above the map. */
+  showHeader?: boolean;
+  /** CSS height of the map. */
+  height?: string;
 }
 
 /**
@@ -139,7 +143,13 @@ function DraggableMarker({
  * - Provides callback to update parent form state with new coordinates
  * - Handles empty coordinate state (no marker displayed)
  */
-export function VenueFormMapView({ latitude, longitude, onCoordinatesChange }: VenueFormMapViewProps) {
+export function VenueFormMapView({
+  latitude,
+  longitude,
+  onCoordinatesChange,
+  showHeader = true,
+  height = '400px',
+}: VenueFormMapViewProps) {
   const mapRef = useRef<L.Map | null>(null);
 
   // Default center (world view) when no coordinates provided
@@ -168,23 +178,25 @@ export function VenueFormMapView({ latitude, longitude, onCoordinatesChange }: V
 
   return (
     <>
-      <Header
-        variant="h3"
-        actions={
-          <Button
-            onClick={(e) => {
-              e.preventDefault();
-              handleDropPin();
-            }}
-            iconName="add-plus"
-          >
-            Drop Pin
-          </Button>
-        }
-      >
-        Map Preview
-      </Header>
-      <div style={{ height: '400px', width: '100%', borderRadius: '8px', overflow: 'hidden', marginTop: '8px' }}>
+      {showHeader && (
+        <Header
+          variant="h3"
+          actions={
+            <Button
+              onClick={(e) => {
+                e.preventDefault();
+                handleDropPin();
+              }}
+              iconName="add-plus"
+            >
+              Drop Pin
+            </Button>
+          }
+        >
+          Map Preview
+        </Header>
+      )}
+      <div style={{ height, width: '100%', borderRadius: '8px', overflow: 'hidden', marginTop: showHeader ? '8px' : 0 }}>
         <MapContainer
           center={center}
           zoom={zoom}
