@@ -84,11 +84,14 @@ export function PopulationList() {
   return (
     <SpaceBetween size="l">
       <Table
+        resizableColumns
+        ariaLabels={{ resizerRoleDescription: 'resize button' }}
         wrapLines={false}
         columnDefinitions={[
           {
             id: 'name',
             header: 'Name',
+            width: 320,
             cell: (item) => (
               <Link
                 onFollow={(e) => {

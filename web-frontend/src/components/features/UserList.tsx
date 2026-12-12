@@ -109,11 +109,14 @@ export function UserList() {
           </Alert>
         )}
         <Table
+          resizableColumns
+          ariaLabels={{ resizerRoleDescription: "resize button" }}
           wrapLines={false}
           columnDefinitions={[
             {
               id: "displayName",
               header: "Name",
+              width: 260,
               cell: (item) => (
                 <Link onFollow={() => handleEdit(item)}>
                   {getDisplayName(item)}
@@ -124,12 +127,14 @@ export function UserList() {
             {
               id: "email",
               header: "Email",
+              width: 300,
               cell: (item) => item.email,
               sortingField: "email",
             },
             {
               id: "role",
               header: "Role",
+              width: 180,
               cell: (item) => (
                 <Badge color={getRoleBadgeColor(item.role)}>
                   {formatRoleDisplay(item.role)}
@@ -139,6 +144,7 @@ export function UserList() {
             {
               id: "actions",
               header: "Actions",
+              minWidth: 200,
               cell: (item) => (
                 <ButtonDropdown
                   variant="normal"

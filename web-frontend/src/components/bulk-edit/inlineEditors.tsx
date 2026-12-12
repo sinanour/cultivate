@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import './inlineEditors.css';
 import Input from '@cloudscape-design/components/input';
 import Select, { type SelectProps } from '@cloudscape-design/components/select';
 import DatePicker from '@cloudscape-design/components/date-picker';
@@ -83,9 +84,9 @@ export function dateEdit<T>(
         },
         editingCell: (item, { currentValue, setValue }) => (
             // The calendar is as wide as the date picker, so keep the picker wide enough for a whole month
-            // (the column widens while the cell is edited) and render the calendar outside the table, so the
-            // row does not clip it.
-            <div style={{ minInlineSize: DATE_EDITOR_MIN_WIDTH }}>
+            // (it overlaps the next column if its own is narrower, see inlineEditors.css) and render the calendar
+            // outside the table, so the row does not clip it.
+            <div className="cultivate-date-editor" style={{ minInlineSize: DATE_EDITOR_MIN_WIDTH }}>
             <DatePicker
                 autoFocus
                 expandToViewport
@@ -107,12 +108,12 @@ export const optionalText = (value: unknown) => textValue(value) || null;
 export function customEdit<T>(
     label: string,
     get: (item: T) => string | null | undefined,
-    render: (value: string, setValue: (value: string) => void) => ReactNode,
+    render: (value: string, setValue: (value: string) => void, item: T) => ReactNode,
     options: { required?: boolean } = {}
 ): TableProps.EditConfig<T> {
     return {
         ...base(label),
         validation: (_item, value) => (options.required && value !== undefined && !value ? `${label} is required` : undefined),
-        editingCell: (item, { currentValue, setValue }) => render((currentValue as string | undefined) ?? get(item) ?? '', setValue),
+        editingCell: (item, { currentValue, setValue }) => render((currentValue as string | undefined) ?? get(item) ?? '', setValue, item),
     };
 }

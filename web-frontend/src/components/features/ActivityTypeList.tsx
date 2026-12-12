@@ -98,11 +98,14 @@ export function ActivityTypeList() {
         </Alert>
       )}
       <Table
+        resizableColumns
+        ariaLabels={{ resizerRoleDescription: 'resize button' }}
         wrapLines={false}
         columnDefinitions={[
           {
             id: 'name',
             header: 'Name',
+            width: 320,
             cell: (item) => (
               <Link
                 onFollow={(e) => {
@@ -119,12 +122,14 @@ export function ActivityTypeList() {
           {
             id: 'category',
             header: 'Category',
+            width: 240,
             cell: (item) => item.activityCategory?.name || 'Uncategorized',
             sortingField: 'activityCategory.name',
           },
           {
             id: 'type',
             header: 'Type',
+            width: 160,
             cell: (item) => (
               <Badge color={item.isPredefined ? 'blue' : 'grey'}>
                 {item.isPredefined ? 'Predefined' : 'Custom'}

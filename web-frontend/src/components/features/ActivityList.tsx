@@ -658,6 +658,7 @@ export function ActivityList() {
         )}
 
         <Table
+          resizableColumns
           wrapLines={false}
           key="activity-table"
           selectionType={canEdit() ? "multi" : undefined}
@@ -665,6 +666,7 @@ export function ActivityList() {
           onSelectionChange={({ detail }) => bulk.setSelectedItems(detail.selectedItems)}
           submitEdit={canEdit() ? submitEdit : undefined}
           ariaLabels={{
+            resizerRoleDescription: "resize button",
             selectionGroupLabel: "Activity selection",
             allItemsSelectionLabel: () => "Select all activities on this page",
             itemSelectionLabel: (_data, item) => `Select ${item.name}`,
@@ -673,6 +675,7 @@ export function ActivityList() {
             {
               id: "name",
               header: "Name",
+              width: 260,
               cell: (item) => (
                 <CellLink><Link href={`/activities/${item.id}`}>{item.name}</Link></CellLink>
               ),
@@ -684,6 +687,8 @@ export function ActivityList() {
             {
               id: "type",
               header: "Type",
+              width: 220,
+              minWidth: 180,
               cell: (item) => item.activityType?.name || "-",
               editConfig: canEdit()
                 ? customEdit<Activity>("Type", (a) => a.activityTypeId, (value, setValue) => (
@@ -694,6 +699,7 @@ export function ActivityList() {
             {
               id: "startDate",
               header: "Start date",
+              width: 150,
               cell: (item) => formatDate(item.startDate),
               editConfig: canEdit()
                 ? dateEdit<Activity>("Start date", (a) => a.startDate, {
@@ -705,6 +711,7 @@ export function ActivityList() {
             {
               id: "endDate",
               header: "End date",
+              width: 150,
               cell: (item) => (item.endDate ? formatDate(item.endDate) : "Ongoing"),
               editConfig: canEdit()
                 ? dateEdit<Activity>("End date", (a) => a.endDate, {
@@ -715,6 +722,8 @@ export function ActivityList() {
             {
               id: "status",
               header: "Status",
+              width: 200,
+              minWidth: 180,
               cell: (item) => {
                 const statusColors: Record<
                   string,

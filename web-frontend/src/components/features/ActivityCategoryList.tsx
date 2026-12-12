@@ -71,11 +71,14 @@ export function ActivityCategoryList() {
     return (
         <>
             <Table
+                resizableColumns
+                ariaLabels={{ resizerRoleDescription: 'resize button' }}
                 wrapLines={false}
                 columnDefinitions={[
                     {
                         id: 'name',
                         header: 'Name',
+                        width: 320,
                         cell: (item) => (
                             <Link
                                 onFollow={(e) => {
@@ -92,6 +95,7 @@ export function ActivityCategoryList() {
                     {
                         id: 'type',
                         header: 'Type',
+                        width: 160,
                         cell: (item) =>
                             item.isPredefined ? (
                                 <Badge color="blue">Predefined</Badge>

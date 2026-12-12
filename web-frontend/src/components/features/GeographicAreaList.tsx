@@ -245,6 +245,7 @@ export function GeographicAreaList() {
     {
       id: "name",
       header: "Name",
+      width: 400,
       cell: (item) => (
         <Link
           href={`/geographic-areas/${item.id}`}
@@ -261,6 +262,7 @@ export function GeographicAreaList() {
     {
       id: "areaType",
       header: "Area Type",
+      width: 200,
       cell: (item) => (
         <Badge color={getAreaTypeBadgeColor(item.areaType)}>
           {item.areaType}
@@ -665,6 +667,7 @@ export function GeographicAreaList() {
             </Alert>
           )}
           <Table
+            resizableColumns
             columnDefinitions={columnDefinitions}
             items={tableData}
             loading={isLoading && !isBatchLoading}
@@ -791,6 +794,7 @@ export function GeographicAreaList() {
             ariaLabels={{
               itemSelectionLabel: () => "",
               allItemsSelectionLabel: () => "",
+              resizerRoleDescription: "resize button",
               selectionGroupLabel: "Geographic area selection",
             }}
           />

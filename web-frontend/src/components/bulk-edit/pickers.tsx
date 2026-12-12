@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import Select, { type SelectProps } from '@cloudscape-design/components/select';
 import Multiselect from '@cloudscape-design/components/multiselect';
@@ -14,9 +15,25 @@ import { ParticipantRoleService } from '../../services/api/participant-role.serv
 
 /** Inputs for the bulk edit modal. Venue and area pickers honour the global geographic filter. */
 
-export function AreaPicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
-    const { options, isLoading } = useGeographicAreaOptions({ ensureIncluded: value || null });
-    return <GeographicAreaSelector value={value || null} onChange={(id) => onChange(id ?? '')} options={options} loading={isLoading} />;
+export function AreaPicker({ value, onChange, initialLabel }: {
+    value: string;
+    onChange: (id: string) => void;
+    /** Name of the initial area, if known, so that it shows right away instead of once the options have loaded. */
+    initialLabel?: string;
+}) {
+    // Only the initial area can be missing from the options. Following `value` would reload them on every choice.
+    const [initialValue] = useState(value);
+    const { options, isLoading } = useGeographicAreaOptions({ ensureIncluded: initialValue || null });
+    return (
+        <GeographicAreaSelector
+            value={value || null}
+            valueLabel={value === initialValue ? initialLabel : undefined}
+            onChange={(id) => onChange(id ?? '')}
+            options={options}
+            loading={isLoading}
+            enabledWhileLoading
+        />
+    );
 }
 
 export function VenuePicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {

@@ -500,6 +500,7 @@ export function ParticipantList() {
         )}
 
         <Table
+          resizableColumns
           wrapLines={false}
           trackBy="id"
           selectionType={canEdit() ? "multi" : undefined}
@@ -509,6 +510,7 @@ export function ParticipantList() {
           }
           submitEdit={canEdit() ? submitEdit : undefined}
           ariaLabels={{
+            resizerRoleDescription: "resize button",
             selectionGroupLabel: "Participant selection",
             allItemsSelectionLabel: () =>
               "Select all participants on this page",
@@ -518,6 +520,7 @@ export function ParticipantList() {
             {
               id: "name",
               header: "Name",
+              width: 280,
               cell: (item) => (
                 <>
                   <CellLink>
@@ -542,6 +545,7 @@ export function ParticipantList() {
             {
               id: "ageCohort",
               header: "Age Cohort",
+              width: 160,
               cell: (item) => item.ageCohort || "Unknown",
               sortingField: "ageCohort",
               editConfig: canEdit()
@@ -557,6 +561,7 @@ export function ParticipantList() {
             {
               id: "email",
               header: "Email",
+              width: 240,
               cell: (item) =>
                 item.email ? (
                   <CellLink>
@@ -580,6 +585,7 @@ export function ParticipantList() {
             {
               id: "phone",
               header: "Phone",
+              width: 180,
               cell: (item) =>
                 item.phone ? (
                   <CellLink>

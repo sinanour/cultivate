@@ -391,6 +391,7 @@ export function VenueList() {
       )}
       
       <Table
+        resizableColumns
         wrapLines={false}
         trackBy="id"
         selectionType={canEdit() ? 'multi' : undefined}
@@ -398,6 +399,7 @@ export function VenueList() {
         onSelectionChange={({ detail }) => bulk.setSelectedItems(detail.selectedItems)}
         submitEdit={canEdit() ? submitEdit : undefined}
         ariaLabels={{
+          resizerRoleDescription: 'resize button',
           selectionGroupLabel: 'Venue selection',
           allItemsSelectionLabel: () => 'Select all venues on this page',
           itemSelectionLabel: (_data, item) => `Select ${item.name}`,
@@ -417,6 +419,7 @@ export function VenueList() {
           {
             id: 'name',
             header: 'Name',
+            width: 220,
             cell: (item) => (
               <CellLink><Link href={`/venues/${item.id}`}>
                 <VenueDisplay
@@ -431,6 +434,7 @@ export function VenueList() {
           {
             id: 'address',
             header: 'Address',
+            width: 260,
             cell: (item) => item.address,
             sortingField: 'address',
             editConfig: canEdit() ? textEdit<Venue>('Address', (v) => v.address, { required: true, maxLength: 500 }) : undefined,
@@ -469,6 +473,8 @@ export function VenueList() {
           {
             id: 'geographicArea',
             header: 'Geographic Area',
+            width: 240,
+            minWidth: 240, // room for the area picker
             cell: (item) => 
               item.geographicArea ? (
                 <CellLink><Link href={`/geographic-areas/${item.geographicArea.id}`}>
@@ -476,14 +482,16 @@ export function VenueList() {
                 </Link></CellLink>
               ) : '-',
             editConfig: canEdit()
-              ? customEdit<Venue>('Geographic area', (v) => v.geographicAreaId, (value, setValue) => (
-                  <AreaPicker value={value} onChange={setValue} />
+              ? customEdit<Venue>('Geographic area', (v) => v.geographicAreaId, (value, setValue, venue) => (
+                  <AreaPicker value={value} onChange={setValue} initialLabel={venue.geographicArea?.name} />
                 ), { required: true })
               : undefined,
           },
           {
             id: 'venueType',
             header: 'Venue Type',
+            width: 180,
+            minWidth: 180,
             cell: (item) => {
               if (!item.venueType) return '';
 

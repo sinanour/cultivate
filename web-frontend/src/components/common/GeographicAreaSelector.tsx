@@ -31,9 +31,13 @@ const OptionLabel = ({
 
 export interface GeographicAreaSelectorProps {
   value: string | null;
+  /** Name of the selected area, shown until `options` contains it. */
+  valueLabel?: string;
   onChange: (areaId: string | null) => void;
   options: GeographicAreaWithHierarchy[];
   loading?: boolean;
+  /** Keep the selector usable while options load; the dropdown shows the loading status. */
+  enabledWhileLoading?: boolean;
   disabled?: boolean;
   error?: string;
   placeholder?: string;
@@ -45,9 +49,11 @@ export interface GeographicAreaSelectorProps {
 
 export function GeographicAreaSelector({
   value,
+  valueLabel,
   onChange,
   options: areas,
   loading = false,
+  enabledWhileLoading = false,
   disabled = false,
   error,
   placeholder = "Select a geographic area",
@@ -77,8 +83,11 @@ export function GeographicAreaSelector({
     if (!value) {
       return null;
     }
-    return options.find((opt) => opt.value === value) || null;
-  }, [value, options]);
+    return (
+      options.find((opt) => opt.value === value) ||
+      (valueLabel ? { value, label: valueLabel } : null)
+    );
+  }, [value, valueLabel, options]);
 
   const handleChange: SelectProps["onChange"] = ({ detail }) => {
     const newValue = detail.selectedOption.value || null;
@@ -107,7 +116,7 @@ export function GeographicAreaSelector({
         placeholder={placeholder}
         loadingText="Loading areas..."
         statusType={loading ? "loading" : "finished"}
-        disabled={disabled || loading}
+        disabled={disabled || (loading && !enabledWhileLoading)}
         filteringType={filteringType}
         expandToViewport
         selectedAriaLabel="Selected"

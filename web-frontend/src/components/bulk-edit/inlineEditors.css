@@ -1,0 +1,13 @@
+/*
+ * Columns keep their width while a cell is edited. The date editor needs more room than a date column has, so it is
+ * drawn on top of the next column instead of underneath it.
+ */
+td:has(.cultivate-date-editor) {
+    z-index: 1;
+}
+
+td [role='dialog']:has(.cultivate-date-editor) {
+    inline-size: max-content;
+    min-inline-size: 100%;
+    background-color: #fff;
+}

@@ -81,11 +81,14 @@ export function ParticipantRoleList() {
         </Alert>
       )}
       <Table
+        resizableColumns
+        ariaLabels={{ resizerRoleDescription: 'resize button' }}
         wrapLines={false}
         columnDefinitions={[
           {
             id: 'name',
             header: 'Name',
+            width: 320,
             cell: (item) => (
               <Link
                 onFollow={(e) => {
@@ -102,6 +105,7 @@ export function ParticipantRoleList() {
           {
             id: 'type',
             header: 'Type',
+            width: 160,
             cell: (item) => (
               <Badge color={item.isPredefined ? 'blue' : 'grey'}>
                 {item.isPredefined ? 'Predefined' : 'Custom'}
