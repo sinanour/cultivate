@@ -8,21 +8,25 @@ import { MapDataService } from '../../../services/api/map-data.service';
 import { ActivityTypeService } from '../../../services/api/activity-type.service';
 import { GlobalGeographicFilterProvider } from '../../../contexts/GlobalGeographicFilterContext';
 
+// Stable instance, as in react-leaflet: a new object per render would re-trigger
+// the initial viewport calculation
+const mockMap = vi.hoisted(() => ({
+  getBounds: () => ({
+    getSouthWest: () => ({ lat: -10, lng: -10 }),
+    getNorthEast: () => ({ lat: 10, lng: 10 }),
+  }),
+  fitBounds: () => {},
+  on: () => {},
+  off: () => {},
+}));
+
 // Mock Leaflet and react-leaflet
 vi.mock('react-leaflet', () => ({
   MapContainer: ({ children }: any) => <div data-testid="map-container">{children}</div>,
   TileLayer: () => <div data-testid="tile-layer" />,
   Marker: ({ children }: any) => <div data-testid="marker">{children}</div>,
   Popup: ({ children }: any) => <div data-testid="popup">{children}</div>,
-  useMap: () => ({
-    getBounds: () => ({
-      getSouthWest: () => ({ lat: -10, lng: -10 }),
-      getNorthEast: () => ({ lat: 10, lng: 10 }),
-    }),
-    fitBounds: vi.fn(),
-    on: vi.fn(),
-    off: vi.fn(),
-  }),
+  useMap: () => mockMap,
 }));
 
 vi.mock('react-leaflet-cluster', () => ({
@@ -401,6 +405,106 @@ describe('MapView - Viewport Change During Paused Loading', () => {
     // Step 5: Verify markers are fetched for new viewport
     await waitFor(() => {
       expect(MapDataService.getActivityMarkers).toHaveBeenCalled();
+    });
+  });
+
+  it.each([
+    { total: 0, isSettled: true },
+    { total: 1, isSettled: false },
+  ])('should report isSettled=$isSettled once a query completes with $total results', async ({ total, isSettled }) => {
+    const page = await MapDataService.getActivityMarkers({}, undefined, 1, 100);
+    let resolveFetch!: (value: typeof page) => void;
+    vi.mocked(MapDataService.getActivityMarkers).mockReturnValue(
+      new Promise(resolve => { resolveFetch = resolve; })
+    );
+    vi.mocked(MapDataService.getActivityMarkers).mockClear();
+
+    render(
+      <BrowserRouter>
+        <QueryClientProvider client={queryClient}>
+          <GlobalGeographicFilterProvider>
+            <MapView mode="activitiesByType" onLoadingStateChange={mockOnLoadingStateChange as any} />
+          </GlobalGeographicFilterProvider>
+        </QueryClientProvider>
+      </BrowserRouter>
+    );
+
+    // Let the initial viewport calculation settle so the pending fetch is the current one
+    await new Promise(resolve => setTimeout(resolve, 500));
+    expect(MapDataService.getActivityMarkers).toHaveBeenCalled();
+
+    // Still in flight: the total is unknown, not zero
+    expect(mockOnLoadingStateChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ totalCount: 0, isSettled: false })
+    );
+
+    resolveFetch({
+      data: page.data.slice(0, total),
+      pagination: { page: 1, limit: 100, total, totalPages: total },
+    });
+
+    await waitFor(() => {
+      expect(mockOnLoadingStateChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ loadedCount: total, totalCount: total, isSettled })
+      );
+    });
+  });
+
+  it('should settle without refetching when the first fetch fails', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(MapDataService.getActivityMarkers).mockRejectedValue(new Error('Network down'));
+
+    render(
+      <BrowserRouter>
+        <QueryClientProvider client={queryClient}>
+          <GlobalGeographicFilterProvider>
+            <MapView mode="activitiesByType" onLoadingStateChange={mockOnLoadingStateChange as any} />
+          </GlobalGeographicFilterProvider>
+        </QueryClientProvider>
+      </BrowserRouter>
+    );
+
+    // Let the initial viewport calculation and its fetch settle
+    await new Promise(resolve => setTimeout(resolve, 600));
+    expect(screen.getByText('Network down')).toBeInTheDocument();
+    expect(mockOnLoadingStateChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ totalCount: 0, isSettled: true })
+    );
+
+    const callCount = vi.mocked(MapDataService.getActivityMarkers).mock.calls.length;
+    await new Promise(resolve => setTimeout(resolve, 300));
+    expect(MapDataService.getActivityMarkers).toHaveBeenCalledTimes(callCount);
+    consoleError.mockRestore();
+  });
+
+  it('should fetch on resume when filters changed while paused', async () => {
+    const ui = (paused: boolean, status?: string) => (
+      <BrowserRouter>
+        <QueryClientProvider client={queryClient}>
+          <GlobalGeographicFilterProvider>
+            <MapView
+              mode="activitiesByType"
+              status={status}
+              externalIsCancelled={paused}
+              onLoadingStateChange={mockOnLoadingStateChange as any}
+            />
+          </GlobalGeographicFilterProvider>
+        </QueryClientProvider>
+      </BrowserRouter>
+    );
+
+    const { rerender } = render(ui(false));
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    rerender(ui(true));
+    rerender(ui(true, 'ACTIVE'));
+    vi.mocked(MapDataService.getActivityMarkers).mockClear();
+    await new Promise(resolve => setTimeout(resolve, 200));
+    expect(MapDataService.getActivityMarkers).not.toHaveBeenCalled();
+
+    rerender(ui(false, 'ACTIVE'));
+    await waitFor(() => {
+      expect(vi.mocked(MapDataService.getActivityMarkers).mock.calls[0]?.[0]).toMatchObject({ status: 'ACTIVE' });
     });
   });
 });

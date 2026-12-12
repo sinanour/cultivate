@@ -34,7 +34,8 @@ export default function MapViewPage() {
     loadedCount: number; 
     totalCount: number; 
     isCancelled: boolean;
-  }>({ loadedCount: 0, totalCount: 0, isCancelled: false });
+    isSettled: boolean; // First fetch finished with zero results or an error
+  }>({ loadedCount: 0, totalCount: 0, isCancelled: false, isSettled: false });
   
   // Initialize from URL
   const [mapMode, setMapMode] = useState<MapMode>(() => {
@@ -452,14 +453,16 @@ export default function MapViewPage() {
                       )}
                     </SpaceBetween>
                   </Box>
-                  <ProgressIndicator
-                    loadedCount={mapLoadingState.loadedCount}
-                    totalCount={mapLoadingState.totalCount}
-                    entityName={getEntityName()}
-                    onCancel={handlePauseLoading}
-                    onResume={handleResumeLoading}
-                    isCancelled={mapLoadingState.isCancelled}
-                  />
+                  {!mapLoadingState.isSettled && (
+                    <ProgressIndicator
+                      loadedCount={mapLoadingState.loadedCount}
+                      totalCount={mapLoadingState.totalCount}
+                      entityName={getEntityName()}
+                      onCancel={handlePauseLoading}
+                      onResume={handleResumeLoading}
+                      isCancelled={mapLoadingState.isCancelled}
+                    />
+                  )}
                 </SpaceBetween>
               </Box>
             </Header>

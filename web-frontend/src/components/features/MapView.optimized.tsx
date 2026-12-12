@@ -105,7 +105,7 @@ interface MapViewProps {
   startDate?: string;
   endDate?: string;
   status?: string;
-  onLoadingStateChange?: (state: { loadedCount: number; totalCount: number; isCancelled: boolean }) => void;
+  onLoadingStateChange?: (state: { loadedCount: number; totalCount: number; isCancelled: boolean; isSettled: boolean }) => void;
   externalIsCancelled?: boolean;
   onCancelRequest?: () => void;
   onResumeRequest?: () => void;
@@ -645,18 +645,23 @@ export function MapView({
       if (!isLoadingBatch && !isFetchingRef.current) {
         fetchNextBatch();
       }
+    } else if (!hasCompletedFetch) {
+      // Resumed before any batch completed (e.g. filters changed while paused).
+      // Undo the pause; the first-batch effects below will start the fetch.
+      setHasMorePages(true);
     }
-  }, [externalIsCancelled, loadedCount, totalCount, isLoadingBatch, fetchNextBatch]);
+  }, [externalIsCancelled, loadedCount, totalCount, isLoadingBatch, hasCompletedFetch, fetchNextBatch]);
 
   // Fetch first batch on mount or when dependencies change
   useEffect(() => {
     const hasAnyMarkers = allActivityMarkers.length > 0 || allParticipantHomeMarkers.length > 0 || allVenueMarkers.length > 0;
     // Only fetch if readyToFetch is true (filters are resolved) and viewport is initialized
     // Skip if viewport bounds exist (viewport change callback will handle it)
-    if (readyToFetch && currentPageRef.current === 1 && hasMorePages && !isLoadingBatch && !hasAnyMarkers && !isFetchingRef.current && !viewportBoundsRef.current) {
+    // Skip after an error (the user can retry from the error alert)
+    if (readyToFetch && currentPageRef.current === 1 && hasMorePages && !isLoadingBatch && !hasAnyMarkers && !isFetchingRef.current && !viewportBoundsRef.current && !loadingError) {
       fetchNextBatch();
     }
-  }, [readyToFetch, hasMorePages, isLoadingBatch, allActivityMarkers.length, allParticipantHomeMarkers.length, allVenueMarkers.length, fetchNextBatch]);
+  }, [readyToFetch, hasMorePages, isLoadingBatch, loadingError, allActivityMarkers.length, allParticipantHomeMarkers.length, allVenueMarkers.length, fetchNextBatch]);
 
   // Auto-fetch next batch after previous batch renders
   useEffect(() => {
@@ -718,12 +723,16 @@ export function MapView({
     }
   });
 
+  // The first fetch finished without a total to progress towards (zero results or
+  // an error), as opposed to the total simply not being known yet
+  const isSettled = totalCount === 0 && (hasCompletedFetch || loadingError !== undefined);
+
   // Notify parent of loading state changes
   useEffect(() => {
     if (onLoadingStateChange) {
-      onLoadingStateChange({ loadedCount, totalCount, isCancelled });
+      onLoadingStateChange({ loadedCount, totalCount, isCancelled, isSettled });
     }
-  }, [loadedCount, totalCount, isCancelled, onLoadingStateChange]);
+  }, [loadedCount, totalCount, isCancelled, isSettled, onLoadingStateChange]);
 
   // Prepare markers for rendering
   const markers: Array<{ 
