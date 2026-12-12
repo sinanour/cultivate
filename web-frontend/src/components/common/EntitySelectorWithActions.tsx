@@ -17,6 +17,10 @@ interface EntitySelectorWithActionsProps {
   entityTypeName: string;
   onEntityCreated?: (entityId: string) => void;
   additionalFormProps?: Record<string, any>;
+  /** Shows a clear button before the refresh button when provided. */
+  onClear?: () => void;
+  clearDisabled?: boolean;
+  clearAriaLabel?: string;
 }
 
 /**
@@ -36,6 +40,9 @@ export const EntitySelectorWithActions: React.FC<EntitySelectorWithActionsProps>
   entityTypeName,
   onEntityCreated,
   additionalFormProps: _additionalFormProps = {},
+  onClear,
+  clearDisabled = false,
+  clearAriaLabel = `Clear selected ${entityTypeName}`,
 }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -132,6 +139,15 @@ export const EntitySelectorWithActions: React.FC<EntitySelectorWithActionsProps>
         <div style={{ flexGrow: 1 }}>
           {children}
         </div>
+        {onClear && (
+          <Button
+            iconName="close"
+            onClick={onClear}
+            disabled={clearDisabled}
+            ariaLabel={clearAriaLabel}
+            formAction="none"
+          />
+        )}
         <Button
           iconName="refresh"
           onClick={onRefresh}

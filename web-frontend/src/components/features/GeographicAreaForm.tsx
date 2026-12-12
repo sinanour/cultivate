@@ -350,6 +350,12 @@ export function GeographicAreaForm({ geographicArea, onSuccess, onCancel }: Geog
                 canAdd={canAddGeographicArea}
                 isRefreshing={isRefreshingAreas}
                 entityTypeName="geographic area"
+                onClear={() => {
+                  setParentGeographicAreaId('');
+                  if (parentError) validateParent();
+                }}
+                clearDisabled={!parentGeographicAreaId || isSubmitting}
+                clearAriaLabel="Clear parent geographic area"
               >
                 <GeographicAreaSelector
                   value={parentGeographicAreaId}
