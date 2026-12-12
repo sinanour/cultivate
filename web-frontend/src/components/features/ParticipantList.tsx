@@ -32,6 +32,7 @@ import {
 } from "../../utils/cache-invalidation.utils";
 import { ConfirmationDialog } from "../common/ConfirmationDialog";
 import { pluralize, useBulkEdit } from "../bulk-edit/useBulkEdit";
+import { useCurrentVenueColumns } from "./useCurrentVenueColumns";
 import { CellLink } from "../bulk-edit/CellLink";
 import { BulkActions } from "../bulk-edit/BulkActions";
 import { BulkEditModal } from "../bulk-edit/BulkEditModal";
@@ -396,11 +397,17 @@ export function ParticipantList() {
     resetOn: [currentPageIndex, filterParams],
   });
   const submitEdit = bulk.submitEdit({
+    venueName: (value) => (value ? { currentHomeVenueId: String(value) } : undefined),
     name: (value) => ({ name: textValue(value) }),
     email: (value) => ({ email: optionalText(value) }),
     phone: (value) => ({ phone: optionalText(value) }),
     // The age cohort is calculated from the date of birth, so editing it sets the date of birth.
     ageCohort: (value) => ({ dateOfBirth: textValue(value) || null }),
+  });
+
+  const currentVenue = useCurrentVenueColumns<Participant>({
+    canEdit: canEdit(),
+    missingReason: "This participant has no home address. Choose one under Venue Name first.",
   });
 
   const deleteMutation = useMutation({
@@ -508,7 +515,7 @@ export function ParticipantList() {
           onSelectionChange={({ detail }) =>
             bulk.setSelectedItems(detail.selectedItems)
           }
-          submitEdit={canEdit() ? submitEdit : undefined}
+          submitEdit={canEdit() ? currentVenue.withVenueEdits(submitEdit) : undefined}
           ariaLabels={{
             resizerRoleDescription: "resize button",
             selectionGroupLabel: "Participant selection",
@@ -550,7 +557,6 @@ export function ParticipantList() {
               sortingField: "ageCohort",
               editConfig: canEdit()
                 ? dateEdit<Participant>("Date of birth", (p) => p.dateOfBirth, {
-                    hint: "Date of birth.",
                     validate: (v) =>
                       new Date(v) < new Date()
                         ? undefined
@@ -602,6 +608,7 @@ export function ParticipantList() {
                   })
                 : undefined,
             },
+            ...currentVenue.columns,
             {
               id: "actions",
               header: "Actions",

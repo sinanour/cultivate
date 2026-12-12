@@ -7,13 +7,13 @@ import SpaceBetween from '@cloudscape-design/components/space-between';
 import Button from '@cloudscape-design/components/button';
 import Header from '@cloudscape-design/components/header';
 import Link from '@cloudscape-design/components/link';
-import Badge from '@cloudscape-design/components/badge';
 import Pagination from '@cloudscape-design/components/pagination';
 import Alert from '@cloudscape-design/components/alert';
-import Icon from '@cloudscape-design/components/icon';
 import type { PropertyFilterProps } from '@cloudscape-design/components/property-filter';
 import type { Venue } from '../../types';
-import { VenueLocationPopover, type VenueCoordinates } from './VenueLocationPopover';
+import type { VenueCoordinates } from './VenueLocationPopover';
+import { VenueLocationCell } from './VenueLocationCell';
+import { VenueTypeBadge } from './VenueTypeBadge';
 import { VenueService } from '../../services/api/venue.service';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useAuth } from '../../hooks/useAuth';
@@ -34,8 +34,6 @@ import { customEdit, optionalText, selectEdit, textEdit, textValue } from '../bu
 import { AreaPicker } from '../bulk-edit/pickers';
 
 const ITEMS_PER_PAGE = 100;
-
-const iconButtonStyle: React.CSSProperties = { background: 'none', border: 0, padding: 0, cursor: 'pointer', lineHeight: 0 };
 
 export function VenueList() {
   const queryClient = useQueryClient();
@@ -399,35 +397,17 @@ export function VenueList() {
             id: 'geocoded',
             header: 'Location',
             width: 110,
-            cell: (item) => {
-              const located = item.latitude != null && item.longitude != null;
-              if (!located && !canEdit()) {
-                return <Icon name="status-negative" variant="error" ariaLabel="No location" />;
-              }
-              return (
-                <VenueLocationPopover
-                  header={venueLabel(item)}
-                  address={item.address}
-                  canEdit={canEdit()}
-                  latitude={item.latitude ?? null}
-                  longitude={item.longitude ?? null}
-                  onSave={(coordinates) => updateCoordinates(item, coordinates)}
-                  onBackgroundError={(err) =>
-                    setLocationError(`Could not save the location of "${venueLabel(item)}": ${err instanceof Error ? err.message : 'unknown error'}`)
-                  }
-                >
-                  <button
-                    type="button"
-                    aria-label={`${canEdit() ? 'Edit' : 'Show'} location of ${venueLabel(item)}`}
-                    aria-haspopup="dialog"
-                    title={located ? `${item.latitude}, ${item.longitude}` : 'No location. Click to set it.'}
-                    style={iconButtonStyle}
-                  >
-                    {located ? <Icon name="location-pin" variant="link" /> : <Icon name="status-negative" variant="error" />}
-                  </button>
-                </VenueLocationPopover>
-              );
-            },
+            cell: (item) => (
+              <VenueLocationCell
+                venue={item}
+                label={venueLabel(item)}
+                canEdit={canEdit()}
+                onSave={(coordinates) => updateCoordinates(item, coordinates)}
+                onBackgroundError={(err) =>
+                  setLocationError(`Could not save the location of "${venueLabel(item)}": ${err instanceof Error ? err.message : 'unknown error'}`)
+                }
+              />
+            ),
           },
           {
             id: 'geographicArea',
@@ -442,7 +422,7 @@ export function VenueList() {
               ) : '-',
             editConfig: canEdit()
               ? customEdit<Venue>('Geographic area', (v) => v.geographicAreaId, (value, setValue, venue) => (
-                  <AreaPicker value={value} onChange={setValue} initialLabel={venue.geographicArea?.name} />
+                  <AreaPicker value={value} onChange={setValue} initialLabel={venue.geographicArea?.name} inTableCell />
                 ), { required: true })
               : undefined,
           },
@@ -451,18 +431,7 @@ export function VenueList() {
             header: 'Venue Type',
             width: 180,
             minWidth: 180,
-            cell: (item) => {
-              if (!item.venueType) return '';
-
-              const badgeColor = item.venueType === 'PRIVATE_RESIDENCE' ? 'green' : 'severity-medium';
-              const badgeLabel = item.venueType === 'PRIVATE_RESIDENCE' ? 'Private Residence' : 'Public Building';
-
-              return (
-                <Badge color={badgeColor}>
-                  {badgeLabel}
-                </Badge>
-              );
-            },
+            cell: (item) => <VenueTypeBadge venueType={item.venueType} />,
             editConfig: canEdit()
               ? selectEdit<Venue>('Venue type', [...VENUE_TYPE_OPTIONS, { value: '', label: 'Not set' }], (v) => v.venueType)
               : undefined,

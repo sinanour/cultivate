@@ -44,6 +44,8 @@ export const ParticipantBulkChangesSchema = changesOf({
     homeVenueId: uuid.optional(),
     /** When the move took effect; defaults to now. Only with homeVenueId. */
     homeVenueSince: dateInput.optional(),
+    /** Corrects where the participants live now: replaces the venue of the current address-history record, or adds a first one. */
+    currentHomeVenueId: uuid.optional(),
     addPopulationIds: z.array(uuid).max(50).optional(),
     removePopulationIds: z.array(uuid).max(50).optional(),
 });
@@ -60,6 +62,8 @@ export const ActivityBulkChangesSchema = changesOf({
     venueId: uuid.optional(),
     /** When the move took effect; defaults to now. Only with venueId. */
     venueSince: dateInput.optional(),
+    /** Corrects where the activities take place now: replaces the venue of the current venue-history record, or adds a first one. */
+    currentVenueId: uuid.optional(),
 });
 
 const ids = z.array(uuid).min(1, 'Select at least one record').max(BULK_EDIT_MAX_IDS, `At most ${BULK_EDIT_MAX_IDS} records at a time`);
@@ -83,11 +87,20 @@ export const ParticipantBulkUpdateSchema = bulkUpdateOf(ParticipantBulkChangesSc
     .refine((b) => !b.changes.homeVenueSince || b.changes.homeVenueId, {
         message: 'A home venue date needs a home venue',
         path: ['changes', 'homeVenueSince'],
+    })
+    .refine((b) => !(b.changes.homeVenueId && b.changes.currentHomeVenueId), {
+        message: 'Either move participants to a venue or correct their current one, not both',
+        path: ['changes', 'currentHomeVenueId'],
     });
-export const ActivityBulkUpdateSchema = bulkUpdateOf(ActivityBulkChangesSchema).refine(
-    (b) => !b.changes.venueSince || b.changes.venueId,
-    { message: 'A venue date needs a venue', path: ['changes', 'venueSince'] }
-);
+export const ActivityBulkUpdateSchema = bulkUpdateOf(ActivityBulkChangesSchema)
+    .refine((b) => !b.changes.venueSince || b.changes.venueId, {
+        message: 'A venue date needs a venue',
+        path: ['changes', 'venueSince'],
+    })
+    .refine((b) => !(b.changes.venueId && b.changes.currentVenueId), {
+        message: 'Either move activities to a venue or correct their current one, not both',
+        path: ['changes', 'currentVenueId'],
+    });
 
 export const BulkDeleteSchema = z.object({
     ids,

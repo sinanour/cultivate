@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import Select, { type SelectProps } from "@cloudscape-design/components/select";
 import Badge from "@cloudscape-design/components/badge";
 import Box from "@cloudscape-design/components/box";
@@ -45,6 +45,8 @@ export interface GeographicAreaSelectorProps {
   ariaLabel?: string;
   onLoadItems?: (filteringText: string) => void;
   filteringType?: "auto" | "manual";
+  /** Focus the selector and open its dropdown when it appears. */
+  openOnMount?: boolean;
 }
 
 export function GeographicAreaSelector({
@@ -61,7 +63,27 @@ export function GeographicAreaSelector({
   ariaLabel = "Geographic area",
   onLoadItems,
   filteringType = "auto",
+  openOnMount = false,
 }: GeographicAreaSelectorProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!openOnMount) return;
+    // Select cannot be opened through its API, so press its trigger. Focusing the trigger closes the dropdown, so
+    // that comes first, and both wait until a surrounding focus trap (as in a table cell) has set its own focus.
+    const timer = setTimeout(() => {
+      const trigger = containerRef.current?.querySelector<HTMLElement>(
+        "button[aria-haspopup]",
+      );
+      if (!trigger || trigger.getAttribute("aria-expanded") === "true") return;
+      trigger.focus();
+      trigger.dispatchEvent(
+        new MouseEvent("mousedown", { bubbles: true, cancelable: true }),
+      );
+    });
+    return () => clearTimeout(timer);
+  }, [openOnMount]);
+
   const options = useMemo((): HierarchicalOption[] => {
     return areas.map((area) => {
       const description = area.hierarchyPath || "No parent areas";
@@ -101,7 +123,7 @@ export function GeographicAreaSelector({
   };
 
   return (
-    <>
+    <div ref={containerRef}>
       <style>{`
         .awsui-select-option-content {
           width: 100% !important;
@@ -138,6 +160,6 @@ export function GeographicAreaSelector({
           {error}
         </Box>
       )}
-    </>
+    </div>
   );
 }

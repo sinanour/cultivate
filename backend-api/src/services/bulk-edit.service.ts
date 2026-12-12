@@ -13,7 +13,8 @@ import {
     Db,
     GeographicScope,
 } from './geographic-scope.service';
-import { setVenueFrom } from './venue-history';
+import { attachCurrentVenues } from './current-venue';
+import { setCurrentVenue, setVenueFrom } from './venue-history';
 
 export interface BulkUpdateResult<T> {
     updated: number;
@@ -94,7 +95,7 @@ export class BulkEditService {
 
     async updateParticipants(request: ParticipantBulkUpdate, scope: GeographicScope): Promise<BulkUpdateResult<unknown>> {
         const ids = unique(request.ids);
-        const { homeVenueId, homeVenueSince, addPopulationIds, removePopulationIds, dateOfBirth, dateOfRegistration, ...scalars } =
+        const { homeVenueId, homeVenueSince, currentHomeVenueId, addPopulationIds, removePopulationIds, dateOfBirth, dateOfRegistration, ...scalars } =
             request.changes;
         return this.prisma.$transaction(async (tx) => {
             const participants = await tx.participant.findMany({ where: { id: { in: ids } }, select: { id: true, version: true } });
@@ -111,6 +112,9 @@ export class BulkEditService {
             }
             if (homeVenueId) {
                 await assertVenueInScope(tx, homeVenueId, scope, 'move participants to this venue');
+            }
+            if (currentHomeVenueId) {
+                await assertVenueInScope(tx, currentHomeVenueId, scope, 'move participants to this venue');
             }
             for (const populationIds of [addPopulationIds, removePopulationIds]) {
                 if (populationIds?.length) await assertAllExist(tx, 'population', populationIds);
@@ -136,6 +140,9 @@ export class BulkEditService {
                     }
                 }
             }
+            if (currentHomeVenueId) {
+                for (const p of participants) await setCurrentVenue(tx, 'participant', p.id, currentHomeVenueId);
+            }
             if (addPopulationIds?.length) {
                 await tx.participantPopulation.createMany({
                     data: ids.flatMap((participantId) => addPopulationIds.map((populationId) => ({ participantId, populationId }))),
@@ -152,7 +159,10 @@ export class BulkEditService {
                 where: { id: { in: ids } },
                 include: { participantPopulations: { include: { population: true } } },
             });
-            return { updated: items.length, items: transformParticipantResponses(items) };
+            return {
+                updated: items.length,
+                items: await attachCurrentVenues(tx, 'participant', transformParticipantResponses(items)),
+            };
         }, TRANSACTION_OPTIONS);
     }
 
@@ -172,7 +182,7 @@ export class BulkEditService {
 
     async updateActivities(request: ActivityBulkUpdate, scope: GeographicScope): Promise<BulkUpdateResult<unknown>> {
         const ids = unique(request.ids);
-        const { venueId, venueSince, startDate, endDate, ...scalars } = request.changes;
+        const { venueId, venueSince, currentVenueId, startDate, endDate, ...scalars } = request.changes;
         const newStart = toDate(startDate);
         const newEnd = toDate(endDate);
         return this.prisma.$transaction(async (tx) => {
@@ -197,6 +207,7 @@ export class BulkEditService {
             }
             if (scalars.activityTypeId) await assertAllExist(tx, 'activityType', [scalars.activityTypeId]);
             if (venueId) await assertVenueInScope(tx, venueId, scope, 'move activities to this venue');
+            if (currentVenueId) await assertVenueInScope(tx, currentVenueId, scope, 'move activities to this venue');
 
             await updateVersioned(activities, (a) =>
                 tx.activity.updateMany({
@@ -214,8 +225,13 @@ export class BulkEditService {
                 }
             }
 
+            if (currentVenueId) {
+                for (const a of activities) await setCurrentVenue(tx, 'activity', a.id, currentVenueId);
+            }
+
             const items = await tx.activity.findMany({ where: { id: { in: ids } }, include: { activityType: true } });
-            return { updated: items.length, items: items.map((a) => ({ ...a, isOngoing: a.endDate === null })) };
+            const withComputed = items.map((a) => ({ ...a, isOngoing: a.endDate === null }));
+            return { updated: items.length, items: await attachCurrentVenues(tx, 'activity', withComputed) };
         }, TRANSACTION_OPTIONS);
     }
 

@@ -8,6 +8,7 @@ import { PaginatedResponse, PaginationHelper } from '../utils/pagination';
 import { AppError } from '../types/errors.types';
 import { buildSelectClause, getValidFieldNames } from '../utils/query-builder.util';
 import { GeographicFilteringService } from './geographic-filtering.service';
+import { attachCurrentVenues } from './current-venue';
 
 export interface CreateActivityInput {
   name: string;
@@ -112,7 +113,7 @@ export class ActivityService {
           },
         },
         activityVenueHistory: {
-          orderBy: { effectiveFrom: 'desc' },
+          orderBy: { effectiveFrom: { sort: 'desc', nulls: 'last' } },
           take: 1,
           include: { venue: true }
         }
@@ -154,7 +155,8 @@ export class ActivityService {
     // No geographic filter
       const { data, total } = await this.activityRepository.findAllPaginated(validPage, validLimit);
       const activitiesWithComputed = data.map((a) => this.addComputedFields(a));
-      return PaginationHelper.createResponse(activitiesWithComputed, validPage, validLimit, total);
+      const items = await attachCurrentVenues(this.prisma, 'activity', activitiesWithComputed);
+      return PaginationHelper.createResponse(items, validPage, validLimit, total);
     }
 
     // Use effective area IDs for filtering
@@ -169,7 +171,7 @@ export class ActivityService {
           },
         },
         activityVenueHistory: {
-          orderBy: { effectiveFrom: 'desc' },
+          orderBy: { effectiveFrom: { sort: 'desc', nulls: 'last' } },
           take: 1,
           include: { venue: true }
         }
@@ -194,7 +196,8 @@ export class ActivityService {
       return activity;
     });
     const activitiesWithComputed = data.map((a) => this.addComputedFields(a));
-    return PaginationHelper.createResponse(activitiesWithComputed, validPage, validLimit, total);
+    const items = await attachCurrentVenues(this.prisma, 'activity', activitiesWithComputed);
+    return PaginationHelper.createResponse(items, validPage, validLimit, total);
   }
 
   async getAllActivitiesWithFilters(
@@ -317,7 +320,10 @@ export class ActivityService {
     );
 
     const activitiesWithComputed = data.map((a) => this.addComputedFields(a));
-    return PaginationHelper.createResponse(activitiesWithComputed, validPage, validLimit, total);
+    const items = select
+      ? activitiesWithComputed
+      : await attachCurrentVenues(this.prisma, 'activity', activitiesWithComputed);
+    return PaginationHelper.createResponse(items, validPage, validLimit, total);
   }
 
   async getActivityById(id: string, userId?: string, userRole?: string): Promise<Activity> {

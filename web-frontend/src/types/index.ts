@@ -56,6 +56,8 @@ export interface Participant {
     nickname?: string;
     ageCohort?: string;  // Derived field: "Child", "Junior Youth", "Youth", "Young Adult", "Adult", "Unknown"
     populations?: Array<{ id: string; name: string }>;  // Population associations included by default
+    /** Where the participant lives now; null if nowhere. Lists only. */
+    currentVenue?: Venue | null;
     version: number;
     createdAt: string;
     updatedAt: string;
@@ -118,6 +120,8 @@ export interface Activity {
     additionalParticipantCount?: number | null;
     notes?: string | null;
     createdBy?: string;
+    /** Where the activity takes place now; null if nowhere. Lists only. */
+    currentVenue?: Venue | null;
     version: number;
     createdAt: string;
     updatedAt: string;

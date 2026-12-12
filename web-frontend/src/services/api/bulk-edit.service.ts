@@ -19,6 +19,8 @@ export interface ParticipantBulkChanges {
     homeVenueId?: string;
     /** YYYY-MM-DD */
     homeVenueSince?: string;
+    /** Corrects the current home venue in place, or sets the first one. */
+    currentHomeVenueId?: string;
     addPopulationIds?: string[];
     removePopulationIds?: string[];
 }
@@ -32,6 +34,8 @@ export interface ActivityBulkChanges {
     venueId?: string;
     /** YYYY-MM-DD */
     venueSince?: string;
+    /** Corrects the current venue in place, or sets the first one. */
+    currentVenueId?: string;
 }
 
 export interface BulkChanges {

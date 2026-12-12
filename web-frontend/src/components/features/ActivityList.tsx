@@ -43,6 +43,7 @@ import {
 } from "../../utils/cache-invalidation.utils";
 import { ConfirmationDialog } from "../common/ConfirmationDialog";
 import { pluralize, useBulkEdit } from "../bulk-edit/useBulkEdit";
+import { useCurrentVenueColumns } from "./useCurrentVenueColumns";
 import { CellLink } from "../bulk-edit/CellLink";
 import { BulkActions } from "../bulk-edit/BulkActions";
 import { BulkEditModal } from "../bulk-edit/BulkEditModal";
@@ -530,11 +531,17 @@ export function ActivityList() {
     resetOn: [currentPageIndex, filterParams],
   });
   const submitEdit = bulk.submitEdit({
+    venueName: (value) => (value ? { currentVenueId: String(value) } : undefined),
     name: (value) => ({ name: textValue(value) }),
     status: (value) => (value ? { status: value as Activity["status"] } : undefined),
     type: (value) => (value ? { activityTypeId: String(value) } : undefined),
     startDate: (value) => (value ? { startDate: String(value) } : undefined),
     endDate: (value) => ({ endDate: value ? String(value) : null }),
+  });
+
+  const currentVenue = useCurrentVenueColumns<Activity>({
+    canEdit: canEdit(),
+    missingReason: "This activity has no venue. Choose one under Venue Name first.",
   });
 
   const deleteMutation = useMutation({
@@ -664,7 +671,7 @@ export function ActivityList() {
           selectionType={canEdit() ? "multi" : undefined}
           selectedItems={bulk.selectedItems}
           onSelectionChange={({ detail }) => bulk.setSelectedItems(detail.selectedItems)}
-          submitEdit={canEdit() ? submitEdit : undefined}
+          submitEdit={canEdit() ? currentVenue.withVenueEdits(submitEdit) : undefined}
           ariaLabels={{
             resizerRoleDescription: "resize button",
             selectionGroupLabel: "Activity selection",
@@ -760,6 +767,7 @@ export function ActivityList() {
                 ? selectEdit<Activity>("Status", ACTIVITY_STATUS_OPTIONS, (a) => a.status)
                 : undefined,
             },
+            ...currentVenue.columns,
             {
               id: "actions",
               header: "Actions",

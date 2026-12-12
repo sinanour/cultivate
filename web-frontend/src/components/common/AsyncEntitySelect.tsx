@@ -54,6 +54,12 @@ export interface AsyncEntitySelectProps {
    * changes until a different entity is selected.
    */
   fetchByIdFunction?: (id: string) => Promise<any>;
+  /** Name of the selected entity, shown until the options contain it. */
+  valueLabel?: string;
+  /** Focus the input when it appears. */
+  autoFocus?: boolean;
+  /** Render the options outside the parent, for use where it would clip them, such as a table cell. */
+  expandToViewport?: boolean;
 }
 
 /**
@@ -102,6 +108,9 @@ export const AsyncEntitySelect: React.FC<AsyncEntitySelectProps> = ({
   clearable = false,
   ensureIncluded,
   fetchByIdFunction,
+  valueLabel = '',
+  autoFocus = false,
+  expandToViewport = false,
 }) => {
   const [filterText, setFilterText] = useState('');
   const [ensuredEntity, setEnsuredEntity] = useState<any | null>(null);
@@ -218,8 +227,8 @@ export const AsyncEntitySelect: React.FC<AsyncEntitySelectProps> = ({
   // Find the display text for the selected value
   const selectedLabel = useMemo(() => {
     const selected = options.find((opt) => opt.value === value);
-    return selected?.label || '';
-  }, [options, value]);
+    return selected?.label || (value ? valueLabel : '');
+  }, [options, value, valueLabel]);
 
   const handleSelect = useCallback(
     (detail: AutosuggestProps.SelectDetail) => {
@@ -275,6 +284,8 @@ export const AsyncEntitySelect: React.FC<AsyncEntitySelectProps> = ({
             empty="No matches found"
             enteredTextLabel={(text) => `Use: "${text}"`}
             filteringType="manual"
+            autoFocus={autoFocus}
+            expandToViewport={expandToViewport}
           />
         </div>
         {value && (
@@ -306,6 +317,8 @@ export const AsyncEntitySelect: React.FC<AsyncEntitySelectProps> = ({
       empty="No matches found"
       enteredTextLabel={(text) => `Use: "${text}"`}
       filteringType="manual"
+      autoFocus={autoFocus}
+      expandToViewport={expandToViewport}
     />
   );
 };

@@ -191,6 +191,8 @@ Clients should refresh the access token before it expires using the refresh toke
 }
 ```
 
+Each item of a paginated response also has `currentVenue`: the full venue, including its `geographicArea`, where the activity takes place now, or null if there is none. It is omitted when the request selects `fields`. `geographicAreaId` filters by the area of this current venue, not of earlier ones.
+
 ### Get Activity
 
 **Endpoint**: `GET /activities/:id`
@@ -418,6 +420,8 @@ Clients should refresh the access token before it expires using the refresh toke
   }
 }
 ```
+
+Each item of a paginated response also has `currentVenue`: the full venue, including its `geographicArea`, where the participant lives now, or null if there is none. It is omitted when the request selects `fields`. `geographicAreaId` filters by the area of this current venue, not of earlier ones.
 
 ### Get Participant
 
@@ -710,8 +714,8 @@ Applies the same `changes` to every record (1–500 IDs), in one transaction.
 | Entity | `changes` fields |
 |---|---|
 | venues | `name`, `address`, `geographicAreaId`, `venueType` (nullable), `latitude`, `longitude` (nullable) |
-| participants | `name`, `nickname`, `email` (one participant only), `phone`, `notes`, `dateOfBirth`, `dateOfRegistration` (nullable dates as `YYYY-MM-DD` or ISO date-time), `homeVenueId` + optional `homeVenueSince`, `addPopulationIds`, `removePopulationIds` |
-| activities | `name`, `activityTypeId`, `status`, `startDate`, `endDate` (nullable), `notes`, `additionalParticipantCount`, `venueId` + optional `venueSince` |
+| participants | `name`, `nickname`, `email` (one participant only), `phone`, `notes`, `dateOfBirth`, `dateOfRegistration` (nullable dates as `YYYY-MM-DD` or ISO date-time), `homeVenueId` + optional `homeVenueSince` (a move: adds to the address history) or `currentHomeVenueId` (a correction: replaces the venue of the current history record, or adds a first, undated one), `addPopulationIds`, `removePopulationIds` |
+| activities | `name`, `activityTypeId`, `status`, `startDate`, `endDate` (nullable), `notes`, `additionalParticipantCount`, `venueId` + optional `venueSince` (a move: adds to the venue history) or `currentVenueId` (a correction: replaces the venue of the current history record, or adds a first, undated one) |
 
 Moving participants or activities (`homeVenueId`, `venueId`) appends a history record dated `…Since` (default: now)
 for each record not already at that venue.

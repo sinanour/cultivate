@@ -1,4 +1,4 @@
-import type { Db } from './geographic-scope.service';
+import { Db, pickCurrentHistory } from './geographic-scope.service';
 
 /**
  * Record that a participant lives at, or an activity takes place at, `venueId` from `effectiveFrom` on
@@ -31,4 +31,17 @@ export async function setVenueFrom(
         return;
     }
     await db.activityVenueHistory.create({ data: { activityId: ownerId, venueId, effectiveFrom } });
+}
+
+/**
+ * Correct where a participant lives, or an activity takes place, now: the current history record keeps its date but
+ * gets `venueId`. Without any history, the venue is recorded as being so from the beginning.
+ */
+export async function setCurrentVenue(db: Db, kind: 'participant' | 'activity', ownerId: string, venueId: string): Promise<void> {
+    const select = { effectiveFrom: true } as const;
+    const history =
+        kind === 'participant'
+            ? await db.participantAddressHistory.findMany({ where: { participantId: ownerId }, select })
+            : await db.activityVenueHistory.findMany({ where: { activityId: ownerId }, select });
+    await setVenueFrom(db, kind, ownerId, venueId, pickCurrentHistory(history)?.effectiveFrom ?? null);
 }

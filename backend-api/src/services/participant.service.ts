@@ -9,6 +9,7 @@ import { AppError } from '../types/errors.types';
 import { buildWhereClause, buildSelectClause, getValidFieldNames } from '../utils/query-builder.util';
 import { transformParticipantResponses, transformParticipantResponse } from '../utils/participant.utils';
 import { GeographicFilteringService } from './geographic-filtering.service';
+import { attachCurrentVenues } from './current-venue';
 import { calculateAgeCohort, buildAgeCohortFilter, AgeCohort } from '../utils/age-cohort.utils';
 
 export interface CreateParticipantInput {
@@ -99,7 +100,7 @@ export class ParticipantService {
                     where: {
                         venue: {}, // Only include address history with valid venues (venue exists)
                     },
-                    orderBy: { effectiveFrom: 'desc' },
+                    orderBy: { effectiveFrom: { sort: 'desc', nulls: 'last' } },
                     take: 1,
                     include: { venue: true }
                 }
@@ -273,7 +274,9 @@ export class ParticipantService {
             // Use DISTINCT when assignment-based filters are present to avoid duplicates
             const useDistinct = assignmentWhere !== undefined;
             const { data, total } = await this.participantRepository.findAllPaginated(validPage, validLimit, combinedWhere, select, useDistinct);
-            const transformedData = select ? data : transformParticipantResponses(data);
+            const transformedData = select
+                ? data
+                : await attachCurrentVenues(this.prisma, 'participant', transformParticipantResponses(data));
 
             return PaginationHelper.createResponse(transformedData, validPage, validLimit, total);
         }
@@ -302,7 +305,7 @@ export class ParticipantService {
                     where: {
                         venue: {}, // Only include address history with valid venues
                     },
-                    orderBy: { effectiveFrom: 'desc' },
+                    orderBy: { effectiveFrom: { sort: 'desc', nulls: 'last' } },
                     take: 1,
                     include: { venue: true }
                 },
@@ -327,7 +330,7 @@ export class ParticipantService {
                 include: {
                     addressHistory: {
                         where: { venue: {} },
-                        orderBy: { effectiveFrom: 'desc' },
+                        orderBy: { effectiveFrom: { sort: 'desc', nulls: 'last' } },
                         take: 1,
                         include: { venue: true }
                     }
@@ -361,10 +364,12 @@ export class ParticipantService {
         // Remove the included relations for the response (if not using select) and transform populations + add ageCohort
         const data = select
             ? paginatedParticipants
-            : paginatedParticipants.map(({ addressHistory, ...participant }: any) => {
+            : await attachCurrentVenues(
+                this.prisma,
+                'participant',
                 // Transform to include flattened populations array and ageCohort
-                return transformParticipantResponse(participant);
-            });
+                paginatedParticipants.map(({ addressHistory, ...participant }: any) => transformParticipantResponse(participant))
+            );
 
         return PaginationHelper.createResponse(data, validPage, validLimit, total);
     }

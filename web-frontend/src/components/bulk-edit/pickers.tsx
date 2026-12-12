@@ -15,11 +15,13 @@ import { ParticipantRoleService } from '../../services/api/participant-role.serv
 
 /** Inputs for the bulk edit modal. Venue and area pickers honour the global geographic filter. */
 
-export function AreaPicker({ value, onChange, initialLabel }: {
+export function AreaPicker({ value, onChange, initialLabel, inTableCell = false }: {
     value: string;
     onChange: (id: string) => void;
     /** Name of the initial area, if known, so that it shows right away instead of once the options have loaded. */
     initialLabel?: string;
+    /** Opens the dropdown right away, since the user just chose to edit the cell. */
+    inTableCell?: boolean;
 }) {
     // Only the initial area can be missing from the options. Following `value` would reload them on every choice.
     const [initialValue] = useState(value);
@@ -32,11 +34,19 @@ export function AreaPicker({ value, onChange, initialLabel }: {
             options={options}
             loading={isLoading}
             enabledWhileLoading
+            openOnMount={inTableCell}
         />
     );
 }
 
-export function VenuePicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+export function VenuePicker({ value, onChange, initialLabel, inTableCell = false }: {
+    value: string;
+    onChange: (id: string) => void;
+    /** Name of the initial venue, if known, so that it shows right away instead of once the options have loaded. */
+    initialLabel?: string;
+    inTableCell?: boolean;
+}) {
+    const [initialValue] = useState(value);
     return (
         <AsyncEntitySelect
             value={value}
@@ -45,6 +55,9 @@ export function VenuePicker({ value, onChange }: { value: string; onChange: (id:
             fetchFunction={(params) => VenueService.getVenuesFlexible(params)}
             fetchByIdFunction={(id) => VenueService.getVenueById(id)}
             formatOption={(v) => ({ value: v.id, label: v.name, description: v.address || undefined })}
+            valueLabel={value === initialValue ? initialLabel : undefined}
+            autoFocus={inTableCell}
+            expandToViewport={inTableCell}
             placeholder="Search for a venue"
             ariaLabel="Select venue"
         />

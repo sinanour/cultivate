@@ -45,6 +45,12 @@ Modelled on Parsimony's expenses page, using CloudScape's Table features:
 * **Inline cell editing** (`submitEdit` + `editConfig`) on every stored field the tables show. Each cell edit
   is saved immediately through the bulk endpoint with a single ID and the row's version, so inline and bulk edits
   share one authorization path. The calculated Age Cohort column edits the date of birth it is calculated from.
+* **Current venue columns.** The Participants and Activities tables also show the name, address, location, geographic
+  area and type of the current home or venue (`currentVenue` in the list responses). The name is a venue lookup: it
+  replaces the venue of the current history record, keeping its date, or adds a first, undated record. The other
+  columns edit the venue itself, through the venue endpoints, so every row sharing the venue changes; they are
+  disabled while a row has no venue. Moves are recorded with *Set values on N…* or on the record's own pages, where
+  the history is edited.
 * **Links keep working.** CloudScape starts editing when a click reaches an editable cell, so links inside such
   cells (names, geographic area, email, phone) are wrapped in `CellLink`, which stops the click at the link: the
   link navigates, and a click elsewhere in the cell or on its pencil button edits.
@@ -84,7 +90,8 @@ Changeable fields:
 | Activity    | name, type, start date, end date, status                | status, activity type, end date, venue (+ since date)           |
 
 Email cannot be set on more than one participant at once (it is unique). Moving a participant or activity
-appends a history record (as the single-record forms do) rather than rewriting history.
+appends a history record (as the single-record forms do) rather than rewriting history. The inline venue lookup is the
+exception: it corrects the current record.
 
 ## Part 2 — Mapped import
 
