@@ -8,7 +8,7 @@ import Badge from "@cloudscape-design/components/badge";
 import Link from "@cloudscape-design/components/link";
 import Alert from "@cloudscape-design/components/alert";
 import Box from "@cloudscape-design/components/box";
-import Table, { type TableProps } from "@cloudscape-design/components/table";
+import { type TableProps } from "@cloudscape-design/components/table";
 import Pagination from "@cloudscape-design/components/pagination";
 import type { GeographicArea } from "../../types";
 import { GeographicAreaService } from "../../services/api/geographic-area.service";
@@ -19,6 +19,7 @@ import { ImportResultsModal } from "../common/ImportResultsModal";
 import { ProgressIndicator } from "../common/ProgressIndicator";
 import { ResponsiveButton } from "../common/ResponsiveButton";
 import { PullToRefreshWrapper } from "../common/PullToRefreshWrapper";
+import { StickyHeaderTable } from "../common/StickyHeaderTable";
 import { validateCSVFile } from "../../utils/csv.utils";
 import type { ImportResult } from "../../types/csv.types";
 import {
@@ -670,7 +671,7 @@ export function GeographicAreaList() {
               {csvError}
             </Alert>
           )}
-          <Table
+          <StickyHeaderTable
             resizableColumns
             columnDefinitions={columnDefinitions}
             items={tableData}

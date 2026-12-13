@@ -6,7 +6,6 @@ import React, {
 } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import Table from "@cloudscape-design/components/table";
 import Box from "@cloudscape-design/components/box";
 import SpaceBetween from "@cloudscape-design/components/space-between";
 import Button from "@cloudscape-design/components/button";
@@ -38,6 +37,7 @@ import {
 } from "../common/FilterGroupingPanel";
 import { ResponsiveButton } from "../common/ResponsiveButton";
 import { PullToRefreshWrapper } from "../common/PullToRefreshWrapper";
+import { StickyHeaderTable } from "../common/StickyHeaderTable";
 import {
   invalidatePageCaches,
   getListPageQueryKeys,
@@ -684,7 +684,7 @@ export function ActivityList() {
           </Alert>
         )}
 
-        <Table
+        <StickyHeaderTable
           resizableColumns
           wrapLines={false}
           key="activity-table"

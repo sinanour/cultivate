@@ -1,7 +1,6 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import Table from '@cloudscape-design/components/table';
 import Box from '@cloudscape-design/components/box';
 import SpaceBetween from '@cloudscape-design/components/space-between';
 import Button from '@cloudscape-design/components/button';
@@ -23,6 +22,7 @@ import { FilterGroupingPanel, type FilterGroupingState, type FilterProperty } fr
 import { ResponsiveButton } from '../common/ResponsiveButton';
 import { VenueDisplay } from '../common/VenueDisplay';
 import { PullToRefreshWrapper } from '../common/PullToRefreshWrapper';
+import { StickyHeaderTable } from '../common/StickyHeaderTable';
 import { invalidatePageCaches, getListPageQueryKeys } from '../../utils/cache-invalidation.utils';
 import { ConfirmationDialog } from '../common/ConfirmationDialog';
 import { ButtonDropdown } from '@cloudscape-design/components';
@@ -355,7 +355,7 @@ export function VenueList() {
         </Alert>
       )}
       
-      <Table
+      <StickyHeaderTable
         resizableColumns
         wrapLines={false}
         trackBy="id"

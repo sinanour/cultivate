@@ -1,7 +1,6 @@
 import React, { useState, useMemo, useCallback, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import Table from "@cloudscape-design/components/table";
 import Box from "@cloudscape-design/components/box";
 import SpaceBetween from "@cloudscape-design/components/space-between";
 import Button from "@cloudscape-design/components/button";
@@ -26,6 +25,7 @@ import {
 import { ResponsiveButton } from "../common/ResponsiveButton";
 import { ParticipantDisplay } from "../common/ParticipantDisplay";
 import { PullToRefreshWrapper } from "../common/PullToRefreshWrapper";
+import { StickyHeaderTable } from "../common/StickyHeaderTable";
 import { renderPopulationBadges } from "../../utils/population-badge.utils";
 import {
   invalidatePageCaches,
@@ -547,7 +547,7 @@ export function ParticipantList() {
           </Alert>
         )}
 
-        <Table
+        <StickyHeaderTable
           resizableColumns
           wrapLines={false}
           trackBy="id"

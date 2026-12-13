@@ -146,6 +146,12 @@ src/
 - Hides admin-only sections from non-administrators
 - Maintains navigation state across route changes
 
+**StickyHeaderTable**
+- Wraps the CloudScape Table on the four list pages (activities, participants, venues, geographic areas) so that only its column headers stay visible while scrolling
+- CloudScape does this by itself below its 688px breakpoint; on wider screens the sticky offset is reduced by the measured height of the title and filter so that they scroll away
+- Measures the AppLayout bars marked `data-page-bar` to position the column headers below those that are sticky
+- Overrides the hidden overflow of the pull-to-refresh wrapper, `body`, and `#root`, which would otherwise prevent sticky positioning, only on pages that show such a table
+
 #### 2A. Pull-to-Refresh System
 
 **Design Overview**

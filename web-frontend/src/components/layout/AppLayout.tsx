@@ -147,9 +147,12 @@ export function AppLayout() {
     <>
       <div 
         className={styles.topNavigationContainer}
+        data-page-bar
         style={{
           position: 'sticky',
           top: 0,
+          // CloudScape's bar is shorter on tablets; fill the space above the filter bar, which sticks at 56px
+          minHeight: isMobile ? undefined : '56px',
           zIndex: 1001,
           backgroundColor: '#ffffff',
         }}
@@ -228,6 +231,7 @@ export function AppLayout() {
       </div>
       <div
         className={styles.filterContainer}
+        data-page-bar
         style={{ 
           position: isMobile ? 'relative' : 'sticky',
           top: isMobile ? 'auto' : '56px',

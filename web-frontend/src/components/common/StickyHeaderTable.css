@@ -1,0 +1,18 @@
+/*
+ * An ancestor that hides its overflow becomes the scroll container of sticky elements inside it, which keeps them from
+ * sticking to the window. These rules apply only to pages that show a StickyHeaderTable.
+ */
+
+/* The pull-to-refresh library sets its overflow inline after every touch, hence !important. */
+.ptr:has(.cultivate-sticky-header-table),
+.ptr:has(.cultivate-sticky-header-table) > .ptr__children {
+    overflow: visible !important;
+}
+
+/* Replaces the `overflow-x: hidden` of mobile-spacing.css: `clip` also prevents sideways scrolling of the page. */
+@media (max-width: 767px) {
+    body:has(.cultivate-sticky-header-table),
+    body:has(.cultivate-sticky-header-table) #root {
+        overflow-x: clip;
+    }
+}

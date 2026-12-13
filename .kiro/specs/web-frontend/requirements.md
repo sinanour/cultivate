@@ -1481,6 +1481,7 @@ The Web Frontend package provides a responsive React-based web application that 
 10. THE Web_App SHALL make the application header (including both the navigation header and the geographic area filter header) sticky to the top of the viewport
 11. WHEN a user scrolls vertically through page content, THE Web_App SHALL keep the header visible at the top of the screen at all times
 12. THE Web_App SHALL ensure the sticky header does not obscure page content by adjusting the content area's top padding or margin appropriately
+13. WHEN a user scrolls vertically through the activity, participant, venue, or geographic area list, THE Web_App SHALL keep the table's column headers visible below the application header on all viewport sizes, while the table's title, actions, filter, and pagination scroll away
 
 ### Requirement 14: About Page
 
