@@ -18,6 +18,7 @@ import { usePermissions } from '../../hooks/usePermissions';
 import { useAuth } from '../../hooks/useAuth';
 import { VenueDisplay } from '../common/VenueDisplay';
 import { ResponsiveButton } from '../common/ResponsiveButton';
+import { GoogleMapsButton } from '../common/GoogleMapsButton';
 import { formatDate } from '../../utils/date.utils';
 import { renderPopulationBadges } from '../../utils/population-badge.utils';
 import { VenueDetailMapPreview } from './VenueDetailMapPreview';
@@ -225,7 +226,13 @@ export function VenueDetail() {
 
       {/* Map Preview - only shown when coordinates are available */}
       {venue.latitude !== null && venue.longitude !== null && (
-        <Container header={<Header variant="h3">Location</Header>}>
+        <Container
+          header={
+            <Header variant="h3" actions={<GoogleMapsButton address={venue.address} />}>
+              Location
+            </Header>
+          }
+        >
           <VenueDetailMapPreview latitude={venue.latitude as number} longitude={venue.longitude as number} />
         </Container>
       )}

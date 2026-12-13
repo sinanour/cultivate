@@ -131,6 +131,12 @@ describe('VenueDetail - Map Preview', () => {
 
         // Check that "Location" header is present
         expect(screen.getByText('Location')).toBeInTheDocument();
+
+        // Check that the address can be opened in Google Maps
+        expect(screen.getByRole('link', { name: /View in Google Maps/ })).toHaveAttribute(
+            'href',
+            'https://www.google.com/maps/search/?api=1&query=123%20Main%20St',
+        );
     });
 
     it('should NOT display map preview when venue has null latitude', async () => {

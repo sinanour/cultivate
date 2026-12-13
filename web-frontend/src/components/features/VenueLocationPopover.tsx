@@ -10,6 +10,7 @@ import RadioGroup from '@cloudscape-design/components/radio-group';
 import SpaceBetween from '@cloudscape-design/components/space-between';
 import type { GeocodingResult } from '../../types';
 import { GeocodingService } from '../../services/geocoding.service';
+import { GoogleMapsButton } from '../common/GoogleMapsButton';
 import { VenueDetailMapPreview } from './VenueDetailMapPreview';
 import { VenueFormMapView } from './VenueFormMapView';
 
@@ -215,9 +216,12 @@ function LocationEditor({
           ? 'Drag the pin, right-click the map, or enter coordinates to move the location.'
           : 'Geocode the address, right-click the map, or enter coordinates to set the location.'}
       </Box>
-      <Button iconName="search" onClick={handleGeocode} loading={geocoding} disabled={saving || !address?.trim()}>
-        Geocode Address
-      </Button>
+      <SpaceBetween direction="horizontal" size="xs">
+        <Button iconName="search" onClick={handleGeocode} loading={geocoding} disabled={saving || !address?.trim()}>
+          Geocode Address
+        </Button>
+        <GoogleMapsButton address={address} />
+      </SpaceBetween>
       {matches.length > 0 && (
         <FormField label="Several places match the address">
           <RadioGroup

@@ -223,6 +223,14 @@ describe('VenueList - Map Popover', () => {
             expect(GeocodingService.geocodeAddress).not.toHaveBeenCalled();
         });
 
+        it('links to the address in Google Maps', async () => {
+            await openEmpty();
+            expect(dialog().getByRole('link', { name: /View in Google Maps/ })).toHaveAttribute(
+                'href',
+                'https://www.google.com/maps/search/?api=1&query=123%20Main%20St',
+            );
+        });
+
         it('fills in a single match on request and saves only on Update', async () => {
             vi.mocked(GeocodingService.geocodeAddress).mockResolvedValue([result('Hall', 10.5, 20.5)]);
             vi.mocked(VenueService.updateVenue).mockResolvedValue(venue({}));

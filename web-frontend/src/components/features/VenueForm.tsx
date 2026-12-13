@@ -15,6 +15,7 @@ import type { Venue, GeocodingResult } from '../../types';
 import { VenueService } from '../../services/api/venue.service';
 import { GeocodingService } from '../../services/geocoding.service';
 import { VersionConflictModal } from '../common/VersionConflictModal';
+import { GoogleMapsButton } from '../common/GoogleMapsButton';
 import { GeocodeResultsModal } from '../common/GeocodeResultsModal';
 import { useVersionConflict } from '../../hooks/useVersionConflict';
 import { getEntityVersion } from '../../utils/version-conflict.utils';
@@ -484,18 +485,21 @@ export function VenueForm({ venue, onSuccess, onCancel }: VenueFormProps) {
                       disabled={isSubmitting}
                     />
                   </FormField>
-                  <FormField label="Address" errorText={addressError} constraintText="Required">
-                    <Input
-                      value={address}
-                      onChange={({ detail }) => {
-                        setAddress(detail.value);
-                        if (addressError) validateAddress(detail.value);
-                      }}
-                      onBlur={() => validateAddress(address)}
-                      placeholder="Enter venue address"
-                      disabled={isSubmitting}
-                    />
-                  </FormField>
+                  <SpaceBetween size="xs">
+                    <FormField label="Address" errorText={addressError} constraintText="Required">
+                      <Input
+                        value={address}
+                        onChange={({ detail }) => {
+                          setAddress(detail.value);
+                          if (addressError) validateAddress(detail.value);
+                        }}
+                        onBlur={() => validateAddress(address)}
+                        placeholder="Enter venue address"
+                        disabled={isSubmitting}
+                      />
+                    </FormField>
+                    {venue && <GoogleMapsButton address={address} />}
+                  </SpaceBetween>
                   <FormField label="Geographic Area" errorText={geographicAreaError} constraintText="Required">
                     <EntitySelectorWithActions
                       onRefresh={handleRefreshAreas}

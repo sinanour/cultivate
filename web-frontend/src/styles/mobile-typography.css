@@ -57,15 +57,17 @@
     overflow-wrap: break-word;
   }
   
-  /* Links with adequate touch targets */
-  a {
+  /* Links with adequate touch targets. CloudScape buttons with an href are links too, but have their own size:
+     stretching them leaves their content off-centre. :where() keeps the specificity of a plain "a". */
+  a:where(:not([class*="awsui_button_"])) {
     min-height: 44px;
     display: inline-flex;
     align-items: center;
   }
   
   /* Button text sizing */
-  button {
+  button,
+  a[class*="awsui_button_"] {
     font-size: 16px !important;
   }
   

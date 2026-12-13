@@ -646,6 +646,7 @@ src/
 - Displays error message when address cannot be geocoded
 - Disables geocode button when offline
 - Allows manual override of geocoded coordinates
+- When editing, shows a "View in Google Maps" button (GoogleMapsButton) below the address field, which opens the address as currently entered in a new browser tab. The location popover of the venue list shows the same button beside "Geocode Address". It is disabled without an address
 - Displays inline validation errors
 - Handles delete validation (prevents deletion if referenced)
 - Displays interactive map view component positioned to the right of the form
@@ -679,6 +680,7 @@ src/
 - **Map Preview Display:**
   - When venue has non-null latitude and longitude coordinates, displays interactive map preview
   - Positions map preview in its own CloudScape Container below venue details pane and above "Associated Activities" pane
+  - Shows the "View in Google Maps" button (GoogleMapsButton) in the top right corner of the container
   - Renders map using Leaflet or Mapbox GL JS (same library as VenueFormMapView)
   - Displays venue location as a non-draggable marker on the map
   - Centers map on venue's coordinates with zoom level 15 for street-level view
