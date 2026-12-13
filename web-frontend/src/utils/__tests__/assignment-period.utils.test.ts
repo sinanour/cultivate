@@ -5,6 +5,8 @@ import {
   formatJoinedDate,
   formatLeftDate,
   getActivityReferenceDate,
+  hasLeftActivity,
+  isPastParticipant,
   isAssignmentActiveOn,
   toApiDate,
   validateAssignmentPeriod,
@@ -22,6 +24,33 @@ const assignment = (overrides: Partial<Assignment>): Assignment => ({
 describe('assignment-period.utils', () => {
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('treats deceased participants as past and not current, even without a left date', () => {
+    const ongoing = { startDate: '2025-01-01T00:00:00.000Z', endDate: null };
+    const withCohort = (participantId: string, ageCohort: string) => ({
+      ...assignment({ participantId }),
+      participant: { ageCohort },
+    });
+    const deceased = withCohort('p1', 'Deceased');
+    const living = withCohort('p2', 'Adult');
+
+    expect(isPastParticipant(deceased, ongoing)).toBe(true);
+    expect(isPastParticipant(living, ongoing)).toBe(false);
+    expect(countCurrentParticipants([deceased, living], ongoing)).toBe(1);
+  });
+
+  it('treats a participant as having left only after their left date, clamped to the activity end', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2025-06-15T12:00:00.000Z'));
+    const ongoing = { startDate: '2025-01-01T00:00:00.000Z', endDate: null };
+    const finished = { startDate: '2025-01-01T00:00:00.000Z', endDate: '2025-03-31T00:00:00.000Z' };
+
+    expect(hasLeftActivity(assignment({}), ongoing)).toBe(false);
+    expect(hasLeftActivity(assignment({ effectiveTo: '2025-06-14T00:00:00.000Z' }), ongoing)).toBe(true);
+    expect(hasLeftActivity(assignment({ effectiveTo: '2025-06-15T00:00:00.000Z' }), ongoing)).toBe(false);
+    expect(hasLeftActivity(assignment({ effectiveTo: '2025-03-31T00:00:00.000Z' }), finished)).toBe(false);
+    expect(hasLeftActivity(assignment({ effectiveTo: '2025-03-30T00:00:00.000Z' }), finished)).toBe(true);
   });
 
   describe('isAssignmentActiveOn', () => {

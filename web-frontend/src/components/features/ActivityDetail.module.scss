@@ -1,0 +1,14 @@
+@use '@cloudscape-design/design-tokens' as awsui;
+
+.pastText {
+  color: awsui.$color-text-interactive-disabled;
+}
+
+/* CloudScape's own link colors have a higher specificity, including on hover */
+a.pastLink {
+  color: awsui.$color-text-interactive-disabled !important;
+}
+
+.pastName {
+  text-decoration-line: line-through;
+}

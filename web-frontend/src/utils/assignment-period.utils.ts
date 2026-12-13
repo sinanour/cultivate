@@ -7,7 +7,7 @@
  *
  * All comparisons are day-granular on YYYY-MM-DD strings, matching the backend.
  */
-import type { Assignment } from '../types';
+import type { Assignment, Participant } from '../types';
 import { formatDate } from './date.utils';
 
 interface ActivityBounds {
@@ -16,6 +16,8 @@ interface ActivityBounds {
 }
 
 type PeriodLike = Pick<Assignment, 'effectiveFrom' | 'effectiveTo'>;
+
+type WithParticipant = { participant?: Pick<Participant, 'ageCohort'> };
 
 /** YYYY-MM-DD of today in UTC, matching how dates are stored (UTC midnight). */
 export function todayIsoDate(): string {
@@ -45,15 +47,29 @@ export function isAssignmentActiveOn(assignment: PeriodLike, date: string): bool
   return true;
 }
 
-/** Assignments whose period includes the activity's reference date (today, clamped). */
-export function getCurrentAssignments<T extends PeriodLike>(assignments: T[], activity: ActivityBounds): T[] {
+/** True if the participant had already left by the activity's reference date (today, clamped). */
+export function hasLeftActivity(assignment: PeriodLike, activity: ActivityBounds): boolean {
+  return !!assignment.effectiveTo && formatDate(assignment.effectiveTo) < getActivityReferenceDate(activity);
+}
+
+/**
+ * True if the participant no longer takes part: they left, or died, even if no left date was recorded.
+ * Relies on the age cohort because the date of death is redacted for PII_RESTRICTED users. The backend derives it
+ * as of the activity's end date, so people who died after the activity ended remain on its final roster.
+ */
+export function isPastParticipant(assignment: PeriodLike & WithParticipant, activity: ActivityBounds): boolean {
+  return hasLeftActivity(assignment, activity) || assignment.participant?.ageCohort === 'Deceased';
+}
+
+/** Assignments of living participants whose period includes the activity's reference date (today, clamped). */
+export function getCurrentAssignments<T extends PeriodLike & WithParticipant>(assignments: T[], activity: ActivityBounds): T[] {
   const ref = getActivityReferenceDate(activity);
-  return assignments.filter((a) => isAssignmentActiveOn(a, ref));
+  return assignments.filter((a) => isAssignmentActiveOn(a, ref) && !isPastParticipant(a, activity));
 }
 
 /** Number of distinct individuals currently participating in the activity. */
 export function countCurrentParticipants(
-  assignments: Array<PeriodLike & { participantId: string }>,
+  assignments: Array<PeriodLike & WithParticipant & { participantId: string }>,
   activity: ActivityBounds
 ): number {
   return new Set(getCurrentAssignments(assignments, activity).map((a) => a.participantId)).size;

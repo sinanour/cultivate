@@ -536,6 +536,7 @@ src/
 - **Displays Email column with clickable mailto links when email is present, empty cell when null**
 - **Displays Phone column with clickable tel links when phone is present, empty cell when null**
 - Includes additional context-specific columns after Phone: Role, Notes, Population badges
+- Shows past participants (Left date before today, or before the end date of a finished activity) and participants whose age cohort is Deceased, even without a Left date, in disabled grey text with the name struck through, keeping the links clickable, and leaves them out of the current participant count
 - Provides interface to add/remove participant assignments
 - Shows venue history table in reverse chronological order
 - Provides interface to add venue associations

@@ -575,6 +575,7 @@ The Web Frontend package provides a responsive React-based web application that 
 8. WHEN creating a new activity, THE Web_App SHALL allow adding participant assignments before the activity is persisted to the backend
 9. WHEN editing an existing activity, THE Web_App SHALL allow adding, editing, and removing participant assignments within the activity edit page
 10. THE Web_App SHALL display the participant assignments interface within the activity form page, positioned below the venue associations interface
+11. WHEN a participant has already left the activity, or is deceased even if no left date is recorded, THE Web_App SHALL display their row on the activity detail view in disabled grey text with the name struck through, while keeping the name, email, and phone hyperlinks functional, and SHALL NOT count them as a current participant
 
 ### Requirement 6A: Venue Management UI
 

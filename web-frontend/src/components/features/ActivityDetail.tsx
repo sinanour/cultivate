@@ -26,7 +26,8 @@ import {
   countCurrentParticipants,
   formatJoinedDate,
   formatLeftDate,
-  getActivityReferenceDate,
+  hasLeftActivity,
+  isPastParticipant,
 } from "../../utils/assignment-period.utils";
 import { renderPopulationBadges } from "../../utils/population-badge.utils";
 import { ResponsiveButton } from "../common/ResponsiveButton";
@@ -38,6 +39,7 @@ import {
 import ButtonDropdown from "@cloudscape-design/components/button-dropdown";
 import { ConfirmationDialog } from "../common/ConfirmationDialog";
 import { MergeInitiationModal } from "../merge/MergeInitiationModal";
+import styles from "./ActivityDetail.module.scss";
 
 export function ActivityDetail() {
   const { id } = useParams<{ id: string }>();
@@ -389,6 +391,16 @@ export function ActivityDetail() {
 
   const existingDates = venueHistory.map((v) => v.effectiveFrom);
 
+  // Participants who have left the activity or died are greyed out
+  const pastLinkClassNames = (item: Assignment) =>
+    isPastParticipant(item, activity) ? { root: styles.pastLink } : undefined;
+  const renderText = (item: Assignment, text: string) =>
+    isPastParticipant(item, activity) ? (
+      <span className={styles.pastText}>{text}</span>
+    ) : (
+      text
+    );
+
   return (
     <PullToRefreshWrapper onRefresh={handlePullToRefresh}>
       <SpaceBetween size="l">
@@ -590,8 +602,17 @@ export function ActivityDetail() {
 
                 return (
                   <>
-                    <Link href={`/participants/${item.participantId}`}>
-                      {displayContent}
+                    <Link
+                      href={`/participants/${item.participantId}`}
+                      styleClassNames={pastLinkClassNames(item)}
+                    >
+                      {isPastParticipant(item, activity) ? (
+                        <span className={styles.pastName}>
+                          {displayContent}
+                        </span>
+                      ) : (
+                        displayContent
+                      )}
                     </Link>
                     {item.participant &&
                       renderPopulationBadges(item.participant.populations)}
@@ -602,18 +623,23 @@ export function ActivityDetail() {
             {
               id: "ageCohort",
               header: "Age Cohort",
-              cell: (item) => item.participant?.ageCohort || "Unknown",
+              cell: (item) =>
+                renderText(item, item.participant?.ageCohort || "Unknown"),
             },
             {
               id: "email",
               header: "Email",
               cell: (item) =>
                 item.participant?.email ? (
-                  <Link href={`mailto:${item.participant.email}`} external>
+                  <Link
+                    href={`mailto:${item.participant.email}`}
+                    external
+                    styleClassNames={pastLinkClassNames(item)}
+                  >
                     {item.participant.email}
                   </Link>
                 ) : (
-                  "-"
+                  renderText(item, "-")
                 ),
             },
             {
@@ -621,34 +647,37 @@ export function ActivityDetail() {
               header: "Phone",
               cell: (item) =>
                 item.participant?.phone ? (
-                  <Link href={`tel:${item.participant.phone}`} external>
+                  <Link
+                    href={`tel:${item.participant.phone}`}
+                    external
+                    styleClassNames={pastLinkClassNames(item)}
+                  >
                     {item.participant.phone}
                   </Link>
                 ) : (
-                  "-"
+                  renderText(item, "-")
                 ),
             },
             {
               id: "role",
               header: "Role",
-              cell: (item) => item.role?.name || "-",
+              cell: (item) => renderText(item, item.role?.name || "-"),
             },
             {
               id: "joined",
               header: "Joined",
-              cell: (item) => formatJoinedDate(item),
+              cell: (item) => renderText(item, formatJoinedDate(item)),
             },
             {
               id: "left",
               header: "Left",
               cell: (item) => {
                 const text = formatLeftDate(item, activity);
-                // Highlight participants who have already left the activity
-                const hasLeft =
-                  !!item.effectiveTo &&
-                  formatDate(item.effectiveTo) <
-                    getActivityReferenceDate(activity);
-                return hasLeft ? <Badge color="grey">{text}</Badge> : text;
+                return hasLeftActivity(item, activity) ? (
+                  <Badge color="grey">{text}</Badge>
+                ) : (
+                  renderText(item, text)
+                );
               },
             },
             {
