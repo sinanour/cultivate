@@ -184,6 +184,18 @@ describe('GeocodingService', () => {
             expect(global.fetch).toHaveBeenCalledTimes(1); // Only called once
         });
 
+        it('should send the geographic area and cache its results separately', async () => {
+            (global.fetch as any).mockResolvedValue({ ok: true, json: async () => ({ success: true, data: [] }) });
+
+            await GeocodingService.geocodeAddress('1 Main St');
+            await GeocodingService.geocodeAddress('1 Main St', 'area-1');
+            await GeocodingService.geocodeAddress('1 Main St', 'area-2');
+            await GeocodingService.geocodeAddress('1 Main St', 'area-1');
+
+            const urls = (global.fetch as any).mock.calls.map(([url]: [string]) => url.split('?')[1]);
+            expect(urls).toEqual(['q=1+Main+St', 'q=1+Main+St&geographicAreaId=area-1', 'q=1+Main+St&geographicAreaId=area-2']);
+        });
+
         it('should normalize address for cache key', async () => {
             const mockApiResponse = {
                 success: true,

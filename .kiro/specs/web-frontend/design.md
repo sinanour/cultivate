@@ -1896,7 +1896,7 @@ interface PropertyFilterOption {
 - `getVenueParticipants(id)`: Fetches participants with venue as home from `/venues/:id/participants`
 
 **GeocodingService**
-- `geocodeAddress(address)`: Queries Nominatim API to convert address to coordinates
+- `geocodeAddress(address, geographicAreaId?)`: Converts address to coordinates through `/geocoding/search`, which sends Nominatim a structured query completed from the geographic area and its ancestors, then a freeform query if that fails or finds nothing
 - `searchAddress(query)`: Searches for addresses using Nominatim search endpoint
 - Returns array of geocoding results with latitude, longitude, and display name
 - Implements rate limiting to respect Nominatim usage policy (max 1 request per second)

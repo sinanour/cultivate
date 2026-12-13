@@ -21,6 +21,7 @@ export interface VenueCoordinates {
 interface VenueLocationPopoverProps extends VenueCoordinates {
   header: string;
   address: string;
+  geographicAreaId: string;
   canEdit: boolean;
   /** Saves the new location. A rejection keeps the popover open and shows the error in it. */
   onSave: (coordinates: VenueCoordinates) => Promise<void>;
@@ -34,6 +35,7 @@ interface VenueLocationPopoverProps extends VenueCoordinates {
 export function VenueLocationPopover({
   header,
   address,
+  geographicAreaId,
   canEdit,
   latitude,
   longitude,
@@ -62,6 +64,7 @@ export function VenueLocationPopover({
           <LocationEditor
             {...coordinates}
             address={address}
+            geographicAreaId={geographicAreaId}
             onSave={onSave}
             onBackgroundError={onBackgroundError}
             onClose={() => popoverRef.current?.focus()}
@@ -108,13 +111,22 @@ const formatCoordinate = (value: number | null) => (value === null ? '' : String
 
 interface LocationEditorProps extends VenueCoordinates {
   address: string;
+  geographicAreaId: string;
   onSave: VenueLocationPopoverProps['onSave'];
   onBackgroundError: VenueLocationPopoverProps['onBackgroundError'];
   onClose: () => void;
 }
 
 // Mounted only while the popover is open, so unsaved changes are dropped on close.
-function LocationEditor({ address, latitude, longitude, onSave, onBackgroundError, onClose }: LocationEditorProps) {
+function LocationEditor({
+  address,
+  geographicAreaId,
+  latitude,
+  longitude,
+  onSave,
+  onBackgroundError,
+  onClose,
+}: LocationEditorProps) {
   const [latitudeText, setLatitudeText] = useState(latitude === null ? '' : String(latitude));
   const [longitudeText, setLongitudeText] = useState(longitude === null ? '' : String(longitude));
   const [geocoding, setGeocoding] = useState(false);
@@ -149,7 +161,7 @@ function LocationEditor({ address, latitude, longitude, onSave, onBackgroundErro
     setMatches([]);
     setError('');
     try {
-      const results = await GeocodingService.geocodeAddress(address);
+      const results = await GeocodingService.geocodeAddress(address, geographicAreaId);
       if (results.length === 0) {
         setError('The address could not be geocoded. Check the address, or set the location yourself.');
       } else if (results.length === 1) {

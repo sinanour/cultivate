@@ -105,6 +105,84 @@ describe('GeocodingService', () => {
         });
     });
 
+    describe('structured search', () => {
+        const place = (name: string) => ({ lat: '1', lon: '2', display_name: name });
+        const queries = () =>
+            mockedAxios.get.mock.calls.map(([, config]) => {
+                const params = Object.entries(config!.params as Record<string, unknown>);
+                return Object.fromEntries(params.filter(([key]) => !['format', 'limit', 'addressdetails'].includes(key)));
+            });
+        const areas = [
+            { name: 'Toronto', areaType: 'CITY' as const },
+            { name: 'Ontario', areaType: 'PROVINCE' as const },
+            { name: 'Canada', areaType: 'COUNTRY' as const },
+        ];
+        const structured = { street: '100 Queen St W', city: 'Toronto', state: 'Ontario', country: 'CA' };
+        const freeform = { q: 'Unit 5, 100 Queen St W' };
+
+        beforeEach(() => {
+            mockedAxios.get.mockReset();
+            jest.spyOn(console, 'warn').mockImplementation();
+        });
+
+        afterEach(() => jest.restoreAllMocks());
+
+        it('should search for the parsed address, completed from the geographic area', async () => {
+            mockedAxios.get.mockResolvedValueOnce({ data: [place('structured')] });
+
+            const results = await service.geocodeAddress(freeform.q, areas);
+
+            expect(results[0].displayName).toBe('structured');
+            expect(queries()).toEqual([structured]);
+        });
+
+        it('should fall back to the address as entered if nothing is found, and cache both', async () => {
+            mockedAxios.get.mockResolvedValueOnce({ data: [] }).mockResolvedValueOnce({ data: [place('freeform')] });
+
+            await service.geocodeAddress(freeform.q, areas);
+            const results = await service.geocodeAddress(freeform.q, areas);
+
+            expect(results[0].displayName).toBe('freeform');
+            expect(queries()).toEqual([structured, freeform]);
+        });
+
+        it('should fall back if the structured request fails, at most one request per second', async () => {
+            const times: number[] = [];
+            mockedAxios.get.mockImplementation(async (_url, config) => {
+                times.push(Date.now());
+                if (!(config!.params as Record<string, unknown>).q) throw { response: { status: 400, statusText: 'Bad Request' } };
+                return { data: [place('freeform')] };
+            });
+
+            const results = await service.geocodeAddress(freeform.q, areas);
+
+            expect(results[0].displayName).toBe('freeform');
+            expect(queries()).toEqual([structured, freeform]);
+            expect(times[1] - times[0]).toBeGreaterThanOrEqual(990);
+        });
+
+        it('should only send the freeform query if the address cannot be parsed', async () => {
+            mockedAxios.get.mockResolvedValueOnce({ data: [place('freeform')] });
+
+            await service.geocodeAddress('M5H 2N2', areas);
+
+            expect(queries()).toEqual([{ q: 'M5H 2N2' }]);
+        });
+
+        it('should space out concurrent requests', async () => {
+            const times: number[] = [];
+            mockedAxios.get.mockImplementation(async () => {
+                times.push(Date.now());
+                return { data: [place('structured')] };
+            });
+
+            await Promise.all(['1 Main St', '2 Main St', '3 Main St'].map((address) => service.geocodeAddress(address)));
+
+            expect(times[1] - times[0]).toBeGreaterThanOrEqual(990);
+            expect(times[2] - times[1]).toBeGreaterThanOrEqual(990);
+        });
+    });
+
     describe('clearCache', () => {
         it('should clear the cache', async () => {
             const mockResponse = {

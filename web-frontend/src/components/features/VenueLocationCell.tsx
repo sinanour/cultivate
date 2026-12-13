@@ -49,6 +49,7 @@ export function VenueLocationCell({ venue, label, canEdit, onSave, onBackgroundE
       <VenueLocationPopover
         header={label}
         address={venue.address}
+        geographicAreaId={venue.geographicAreaId}
         canEdit={canEdit}
         latitude={venue.latitude ?? null}
         longitude={venue.longitude ?? null}

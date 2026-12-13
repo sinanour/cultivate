@@ -216,6 +216,32 @@ describe('GeographicAreaService', () => {
         });
     });
 
+    describe('getLineage', () => {
+        const [city, province, country] = [1, 2, 3].map((n) => `550e8400-e29b-41d4-a716-44665544000${n}`);
+
+        beforeEach(() => {
+            // In another order than the hierarchy, as the database may return them
+            mockRepository.findBatchAncestors = jest
+                .fn()
+                .mockResolvedValue({ [country]: null, [city]: province, [province]: country });
+            mockRepository.findBatchDetails = jest
+                .fn()
+                .mockImplementation(async (ids: string[]) => Object.fromEntries([...ids].sort().reverse().map((id) => [id, { id }])));
+        });
+
+        it('should return the area and its ancestors from closest to most distant', async () => {
+            const result = await service.getLineage(city);
+            expect(result.map(({ id }) => id)).toEqual([city, province, country]);
+        });
+
+        it('should return nothing if the user may not see the area', async () => {
+            mockGeographicAuthService.getAuthorizationInfo = jest
+                .fn()
+                .mockResolvedValue({ hasGeographicRestrictions: true, authorizedAreaIds: [], readOnlyAreaIds: [country] });
+            expect(await service.getLineage(city, 'user-1', 'EDITOR')).toEqual([]);
+        });
+    });
+
     describe('getVenues', () => {
         it('should return venues in area and descendants', async () => {
             const areaId = 'area-1';

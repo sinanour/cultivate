@@ -1362,6 +1362,23 @@ export class GeographicAreaService {
     }
 
     /**
+     * Fetches a geographic area and its ancestors, ordered from closest to most distant.
+     * Areas that the user is not authorized to see are left out.
+     */
+    async getLineage(id: string, userId?: string, userRole?: string): Promise<GeographicArea[]> {
+        const parents = await this.getBatchAncestors([id], userId, userRole);
+
+        const ids: string[] = [];
+        for (let next: string | null = id; next && next in parents && !ids.includes(next); next = parents[next]) {
+            ids.push(next);
+        }
+        if (ids.length === 0) return [];
+
+        const details = await this.getBatchDetails(ids, userId, userRole);
+        return ids.filter((areaId) => areaId in details).map((areaId) => details[areaId]);
+    }
+
+    /**
      * Fetches complete entity details for multiple geographic areas in a single optimized request.
      * Complements getBatchAncestors by providing full geographic area objects after ancestor IDs are obtained.
      * 

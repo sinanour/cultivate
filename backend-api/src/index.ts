@@ -214,7 +214,12 @@ const mapDataRoutes = new MapDataRoutes(
   authorizationMiddleware
 );
 const syncRoutes = new SyncRoutes(syncService, authMiddleware, authorizationMiddleware);
-const geocodingRoutes = new GeocodingRoutes(geocodingService, authMiddleware, authorizationMiddleware);
+const geocodingRoutes = new GeocodingRoutes(
+  geocodingService,
+  geographicAreaService,
+  authMiddleware,
+  authorizationMiddleware
+);
 const mergeRoutes = new MergeRoutes(authMiddleware, authorizationMiddleware, auditLoggingMiddleware);
 const bulkEditRoutes = new BulkEditRoutes(bulkEditService, prisma, authMiddleware, authorizationMiddleware, auditLogRepository);
 const importRoutes = new ImportRoutes(importService, prisma, authMiddleware, authorizationMiddleware, auditLogRepository);

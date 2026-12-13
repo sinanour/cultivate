@@ -401,7 +401,7 @@ export function VenueForm({ venue, onSuccess, onCancel }: VenueFormProps) {
     setError('');
 
     try {
-      const results = await GeocodingService.geocodeAddress(address);
+      const results = await GeocodingService.geocodeAddress(address, geographicAreaId);
 
       if (results.length === 0) {
         // No results found

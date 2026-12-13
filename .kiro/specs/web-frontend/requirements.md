@@ -1748,7 +1748,10 @@ The Web Frontend package provides a responsive React-based web application that 
 
 1. THE Web_App SHALL integrate with the Nominatim geocoding API for address-to-coordinate conversion
 2. WHEN creating or editing a venue, THE Web_App SHALL provide a button to geocode the current address
-3. WHEN the geocode button is clicked, THE Web_App SHALL send the venue address to the Nominatim API
+3. WHEN the geocode button is clicked, THE Web_App SHALL send the venue address and geographic area to the geocoding endpoint of the API, which SHALL search for it with the Nominatim API as follows:
+   - Parse the address into its components and send them as a structured query
+   - Fill in a missing city, province or country from the geographic area and its ancestors, unless the address contradicts them
+   - Send the address as a freeform query if it cannot be parsed, or if the structured query fails or finds nothing
 4. WHEN the Nominatim API returns coordinates, THE Web_App SHALL populate the latitude and longitude fields
 5. WHEN the Nominatim API returns multiple results, THE Web_App SHALL display a selection dialog for the user to choose the correct location
 6. WHEN the Nominatim API returns no results, THE Web_App SHALL display an error message indicating the address could not be geocoded

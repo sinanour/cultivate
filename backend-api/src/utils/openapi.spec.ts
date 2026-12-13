@@ -183,7 +183,7 @@ export const openApiSpec = {
             get: {
                 tags: ['Geocoding'],
                 summary: 'Geocode an address to coordinates',
-                description: 'Proxies geocoding requests to Nominatim API with proper User-Agent header. Returns array of geocoding results with coordinates and address details.',
+                description: 'Proxies geocoding requests to Nominatim API with proper User-Agent header. Parses the address and searches for its fields, and falls back to a freeform search if that fails or finds nothing. Returns array of geocoding results with coordinates and address details.',
                 security: [{ bearerAuth: [] }],
                 parameters: [
                     {
@@ -197,6 +197,13 @@ export const openApiSpec = {
                             maxLength: 500
                         },
                         example: '123 Main Street, New York, NY'
+                    },
+                    {
+                        name: 'geographicAreaId',
+                        in: 'query',
+                        required: false,
+                        description: 'Geographic area of the address. It and its ancestors fill in the city, state or province, and country that the address leaves out.',
+                        schema: { type: 'string', format: 'uuid' }
                     }
                 ],
                 responses: {

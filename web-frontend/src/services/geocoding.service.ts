@@ -30,26 +30,30 @@ export class GeocodingService {
      * Geocode an address to coordinates using backend proxy
      * 
      * @param address - Full address string to geocode
+     * @param geographicAreaId - Geographic area of the address, which fills in the city, province or country it leaves out
      * @returns Array of geocoding results (may be empty if no results found)
      * @throws Error if API request fails
      */
-    static async geocodeAddress(address: string): Promise<GeocodingResult[]> {
+    static async geocodeAddress(address: string, geographicAreaId?: string): Promise<GeocodingResult[]> {
         if (!address || address.trim().length === 0) {
             throw new Error('Address is required for geocoding');
         }
 
-        // Normalize address for cache key
-        const normalizedAddress = address.trim().toLowerCase();
+        // Normalize address for cache key. The same address can be found elsewhere in another area.
+        const cacheKey = JSON.stringify([address.trim().toLowerCase(), geographicAreaId || null]);
 
         // Check cache first
-        if (this.cache.has(normalizedAddress)) {
-            return this.cache.get(normalizedAddress)!;
+        if (this.cache.has(cacheKey)) {
+            return this.cache.get(cacheKey)!;
         }
 
         // Build query parameters
         const params = new URLSearchParams({
             q: address
         });
+        if (geographicAreaId) {
+            params.set('geographicAreaId', geographicAreaId);
+        }
 
         // Get auth token from localStorage
         const tokensStr = localStorage.getItem('authTokens');
@@ -91,7 +95,7 @@ export class GeocodingService {
         }));
 
         // Cache results
-        this.cache.set(normalizedAddress, data);
+        this.cache.set(cacheKey, data);
 
         return data;
     }

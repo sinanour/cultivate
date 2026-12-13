@@ -9,6 +9,7 @@
  */
 
 import axios from 'axios';
+import { AddressArea, parseAddress } from '../utils/address-parser';
 
 export interface GeocodingResult {
     latitude: number;
@@ -42,27 +43,56 @@ export class GeocodingService {
     private static readonly BASE_URL = 'https://nominatim.openstreetmap.org';
     private static readonly USER_AGENT = 'Cultivate/1.0';
     private static readonly RATE_LIMIT_MS = 1000; // 1 request per second
-    private static lastRequestTime = 0;
+    private static nextRequestTime = 0;
     private static cache = new Map<string, GeocodingResult[]>();
 
     /**
      * Geocode an address to coordinates using Nominatim API
-     * 
+     *
+     * Nominatim handles structured queries better than freeform ones, so the address is parsed into its fields first.
+     * If that fails, or if the structured query fails or finds nothing, the address is searched for as entered.
+     *
      * @param address - Full address string to geocode
+     * @param areas - The geographic area of the address, followed by its ancestors from closest to most distant.
+     *   They fill in the city, state and country that the address leaves out.
      * @returns Array of geocoding results (may be empty if no results found)
      * @throws Error if API request fails
      */
-    async geocodeAddress(address: string): Promise<GeocodingResult[]> {
+    async geocodeAddress(address: string, areas: AddressArea[] = []): Promise<GeocodingResult[]> {
         if (!address || address.trim().length === 0) {
             throw new Error('Address is required for geocoding');
         }
 
-        // Normalize address for cache key
-        const normalizedAddress = address.trim().toLowerCase();
+        const results = await this.searchStructured(address, areas);
+        return results.length > 0 ? results : this.search({ q: address.trim() });
+    }
 
-        // Check cache first
-        if (GeocodingService.cache.has(normalizedAddress)) {
-            return GeocodingService.cache.get(normalizedAddress)!;
+    /**
+     * Search for the parsed address
+     * @returns Array of geocoding results, empty if the address could not be parsed or the request failed
+     */
+    private async searchStructured(address: string, areas: AddressArea[]): Promise<GeocodingResult[]> {
+        try {
+            const structuredAddress = parseAddress(address, areas);
+            return structuredAddress ? await this.search({ ...structuredAddress }) : [];
+        } catch (error) {
+            // Addresses are personal data, so they are left out of the log.
+            console.warn('Structured geocoding failed, falling back to freeform:', error instanceof Error ? error.message : error);
+            return [];
+        }
+    }
+
+    /**
+     * Send a search request to the Nominatim API, unless its results are cached
+     *
+     * @param query - Either the freeform query `q` or the fields of a structured query, which cannot be combined
+     * @throws Error if API request fails
+     */
+    private async search(query: Record<string, string>): Promise<GeocodingResult[]> {
+        const cacheKey = JSON.stringify(Object.entries(query).sort()).toLowerCase();
+        const cachedResults = GeocodingService.cache.get(cacheKey);
+        if (cachedResults) {
+            return cachedResults;
         }
 
         // Enforce rate limiting (1 request per second)
@@ -74,7 +104,7 @@ export class GeocodingService {
                 `${GeocodingService.BASE_URL}/search`,
                 {
                     params: {
-                        q: address,
+                        ...query,
                         format: 'json',
                         limit: 5,
                         addressdetails: 1
@@ -85,8 +115,6 @@ export class GeocodingService {
                     timeout: 10000 // 10 second timeout
                 }
             );
-
-            GeocodingService.lastRequestTime = Date.now();
 
             // Transform to our format
             const results: GeocodingResult[] = response.data.map((item) => ({
@@ -105,7 +133,7 @@ export class GeocodingService {
             }));
 
             // Cache results
-            GeocodingService.cache.set(normalizedAddress, results);
+            GeocodingService.cache.set(cacheKey, results);
 
             return results;
         } catch (error) {
@@ -123,15 +151,15 @@ export class GeocodingService {
 
     /**
      * Enforce rate limiting to respect Nominatim usage policy
-     * Waits if necessary to maintain max 1 request per second
+     * Waits if necessary to maintain max 1 request per second, across concurrent and failed requests
      */
     private async enforceRateLimit(): Promise<void> {
         const now = Date.now();
-        const timeSinceLastRequest = now - GeocodingService.lastRequestTime;
+        const requestTime = Math.max(now, GeocodingService.nextRequestTime);
+        GeocodingService.nextRequestTime = requestTime + GeocodingService.RATE_LIMIT_MS;
 
-        if (timeSinceLastRequest < GeocodingService.RATE_LIMIT_MS) {
-            const waitTime = GeocodingService.RATE_LIMIT_MS - timeSinceLastRequest;
-            await new Promise(resolve => setTimeout(resolve, waitTime));
+        if (requestTime > now) {
+            await new Promise(resolve => setTimeout(resolve, requestTime - now));
         }
     }
 

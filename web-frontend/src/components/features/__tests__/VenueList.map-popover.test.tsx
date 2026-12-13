@@ -229,7 +229,7 @@ describe('VenueList - Map Popover', () => {
             const user = await openEmpty();
 
             await user.click(dialog().getByRole('button', { name: 'Geocode Address' }));
-            expect(GeocodingService.geocodeAddress).toHaveBeenCalledWith('123 Main St');
+            expect(GeocodingService.geocodeAddress).toHaveBeenCalledWith('123 Main St', 'area-1');
             expect(screen.getByLabelText('Latitude')).toHaveValue(10.5);
             expect(VenueService.updateVenue).not.toHaveBeenCalled();
 

@@ -11,6 +11,7 @@ jest.mock('../../services/geocoding.service');
 describe('GeocodingRoutes', () => {
     let app: Application;
     let mockGeocodingService: jest.Mocked<GeocodingService>;
+    let mockGeographicAreaService: { getLineage: jest.Mock };
     let mockAuthMiddleware: jest.Mocked<AuthMiddleware>;
     let mockAuthorizationMiddleware: jest.Mocked<AuthorizationMiddleware>;
 
@@ -19,8 +20,12 @@ describe('GeocodingRoutes', () => {
         app.use(express.json());
 
         mockGeocodingService = new GeocodingService() as jest.Mocked<GeocodingService>;
+        mockGeographicAreaService = { getLineage: jest.fn() };
         mockAuthMiddleware = {
-            authenticate: jest.fn().mockReturnValue((_req: any, _res: any, next: any) => next()),
+            authenticate: jest.fn().mockReturnValue((req: any, _res: any, next: any) => {
+                req.user = { userId: 'user-1', role: 'EDITOR' };
+                next();
+            }),
         } as any;
         mockAuthorizationMiddleware = {
             requireAuthenticated: jest.fn().mockReturnValue((_req: any, _res: any, next: any) => next()),
@@ -28,6 +33,7 @@ describe('GeocodingRoutes', () => {
 
         const routes = new GeocodingRoutes(
             mockGeocodingService,
+            mockGeographicAreaService as any,
             mockAuthMiddleware,
             mockAuthorizationMiddleware
         );
@@ -64,7 +70,39 @@ describe('GeocodingRoutes', () => {
             expect(response.status).toBe(200);
             expect(response.body.success).toBe(true);
             expect(response.body.data).toEqual(mockResults);
-            expect(mockGeocodingService.geocodeAddress).toHaveBeenCalledWith('New York, NY');
+            expect(mockGeocodingService.geocodeAddress).toHaveBeenCalledWith('New York, NY', []);
+            expect(mockGeographicAreaService.getLineage).not.toHaveBeenCalled();
+        });
+
+        describe('with a geographic area', () => {
+            const geographicAreaId = '550e8400-e29b-41d4-a716-446655440001';
+            const search = (id: string) =>
+                request(app).get('/api/v1/geocoding/search').query({ q: '1 Main St', geographicAreaId: id });
+
+            beforeEach(() => {
+                mockGeocodingService.geocodeAddress = jest.fn().mockResolvedValue([]);
+            });
+
+            it('should geocode with the areas that the user may see', async () => {
+                const areas = [{ name: 'Toronto', areaType: 'CITY' }];
+                mockGeographicAreaService.getLineage.mockResolvedValue(areas);
+
+                expect((await search(geographicAreaId)).status).toBe(200);
+                expect(mockGeographicAreaService.getLineage).toHaveBeenCalledWith(geographicAreaId, 'user-1', 'EDITOR');
+                expect(mockGeocodingService.geocodeAddress).toHaveBeenCalledWith('1 Main St', areas);
+            });
+
+            it('should geocode without the areas if they cannot be fetched', async () => {
+                jest.spyOn(console, 'warn').mockImplementationOnce(() => {});
+                mockGeographicAreaService.getLineage.mockRejectedValue(new Error('Database error'));
+
+                expect((await search(geographicAreaId)).status).toBe(200);
+                expect(mockGeocodingService.geocodeAddress).toHaveBeenCalledWith('1 Main St', []);
+            });
+
+            it('should return 400 for an invalid ID', async () => {
+                expect((await search('not-a-uuid')).status).toBe(400);
+            });
         });
 
         it('should return 400 for missing query parameter', async () => {
