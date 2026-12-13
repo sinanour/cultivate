@@ -388,7 +388,7 @@ export function GeographicAreaDetail() {
         <ConfirmationDialog
           visible={confirmDelete}
           title="Remove Geographic Area"
-          message="Are you sure you want to remove this geographic area? This action cannot be undone."
+          message="Are you sure you want to remove this geographic area?"
           confirmLabel="Remove"
           cancelLabel="Cancel"
           variant="destructive"

@@ -22,7 +22,8 @@ import { useGlobalGeographicFilter } from '../hooks/useGlobalGeographicFilter';
 import { ImportUploadStep } from '../components/import/ImportUploadStep';
 import { ImportMappingStep } from '../components/import/ImportMappingStep';
 import { ImportReviewStep } from '../components/import/ImportReviewStep';
-import { errorMessage } from '../components/bulk-edit/useBulkEdit';
+import { ConfirmationDialog } from '../components/common/ConfirmationDialog';
+import { errorMessage, pluralize } from '../components/bulk-edit/useBulkEdit';
 import {
     fixedRecord,
     fixedValueProblems,
@@ -72,6 +73,7 @@ export default function ImportPage() {
     const [skipErrors, setSkipErrors] = useState(false);
     const [result, setResult] = useState<ImportReport | null>(null);
     const [busy, setBusy] = useState(false);
+    const [confirming, setConfirming] = useState(false);
     const [error, setError] = useState<string>();
 
     const catalog = catalogQuery.data;
@@ -140,12 +142,19 @@ export default function ImportPage() {
             }
         });
 
-    const submit = () =>
+    /** Imports cannot be undone, so ask first. */
+    const requestImport = () =>
         run(async () => {
             if (!preview) return;
             if (preview.summary.errors > 0 && !skipErrors) {
                 throw new Error('Some rows have errors. Correct the file, or choose to leave those rows out.');
             }
+            setConfirming(true);
+        });
+
+    const submit = () =>
+        run(async () => {
+            if (!preview) return;
             const skipRows = skipErrors ? preview.rows.filter((r) => r.status === 'error').map((r) => r.row) : undefined;
             const report = await ImportService.commit({ ...request(), skipRows });
             if (report.committed) {
@@ -160,6 +169,9 @@ export default function ImportPage() {
                 throw new Error(report.fatal ?? 'Nothing was imported: some rows have errors now. Review them below.');
             }
         });
+
+    // Once the rows with errors are left out, if there are any
+    const rowsToImport = preview ? preview.summary.rows - preview.summary.errors - preview.summary.skipped : 0;
 
     const startOver = () => {
         setResult(null);
@@ -229,12 +241,8 @@ export default function ImportPage() {
                     }
                 }}
                 onCancel={() => navigate(-1)}
-                onSubmit={() => void submit()}
-                submitButtonText={
-                    preview && skipErrors && preview.summary.errors > 0
-                        ? `Import ${(preview.summary.rows - preview.summary.errors - preview.summary.skipped).toLocaleString()} rows`
-                        : 'Import'
-                }
+                onSubmit={() => void requestImport()}
+                submitButtonText={preview && skipErrors && preview.summary.errors > 0 ? `Import ${pluralize(rowsToImport, 'row', 'rows')}` : 'Import'}
                 i18nStrings={{
                     stepNumberLabel: (n) => `Step ${n}`,
                     collapsedStepsLabel: (n, count) => `Step ${n} of ${count}`,
@@ -297,6 +305,18 @@ export default function ImportPage() {
                         content: preview && <ImportReviewStep report={preview} skipErrors={skipErrors} onSkipErrorsChange={setSkipErrors} />,
                     },
                 ]}
+            />
+            <ConfirmationDialog
+                visible={confirming}
+                title="Import cannot be undone"
+                message={`Import ${pluralize(rowsToImport, 'row', 'rows')}? An import cannot be undone, and you will no longer be able to undo the change you made before it.`}
+                confirmLabel="Import"
+                cancelLabel="Cancel"
+                onConfirm={() => {
+                    setConfirming(false);
+                    void submit();
+                }}
+                onCancel={() => setConfirming(false)}
             />
         </ContentLayout>
     );

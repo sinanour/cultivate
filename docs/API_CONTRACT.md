@@ -703,6 +703,23 @@ Each item of a paginated response also has `currentVenue`: the full venue, inclu
 
 **Response** (200 OK): Array of participants with this venue as home wrapped in `{ success: true, data: [...] }`
 
+## Undo
+
+Each user can undo their own most recent change (EDITOR, ADMINISTRATOR). See `.kiro/specs/undo/design.md`.
+
+**GET** `/api/v1/undo` → `{ "success": true, "data": { "id": "uuid", "label": "Removed 3 venues", "createdAt": "..." } }`,
+or `"data": null` when there is nothing to undo.
+
+**POST** `/api/v1/undo` with `{ "id": "uuid" }` →
+`{ "success": true, "data": { "label": "Removed 3 venues", "removedIds": [] } }`. `removedIds` lists records that no
+longer exist because the undone change had created them.
+
+**Errors:** 409 `UNDO_UNAVAILABLE` (not the caller's most recent change, or already undone), 409 `UNDO_CONFLICT`
+(something was changed since; nothing was undone).
+
+Requests that change data may send an `X-Change-Group` header (up to 64 characters). Consecutive requests with the same
+value are undone together.
+
 ## Bulk Edit, Import and Export
 
 These endpoints never act outside the caller's **geographic scope**: the areas the user has full access to,

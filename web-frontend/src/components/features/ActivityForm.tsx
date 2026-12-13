@@ -35,6 +35,7 @@ import {
 } from '../../utils/assignment-period.utils';
 import { VersionConflictModal } from '../common/VersionConflictModal';
 import { useVersionConflict } from '../../hooks/useVersionConflict';
+import { asOneChange } from '../../utils/change-tracking';
 import { getEntityVersion } from '../../utils/version-conflict.utils';
 import { formatDate } from '../../utils/date.utils';
 import { AsyncEntitySelect } from '../common/AsyncEntitySelect';
@@ -772,8 +773,13 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
     setAssignmentFormErrors({});
   };
 
-  const handleSubmit = async (e: FormEvent) => {
+  const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
+    // Saving may take several requests, which are undone together
+    void asOneChange(save);
+  };
+
+  const save = async () => {
     setError('');
 
     const isNameValid = validateName(name);

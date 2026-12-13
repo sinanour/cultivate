@@ -327,7 +327,7 @@ export function VenueDetail() {
         <ConfirmationDialog
           visible={confirmDelete}
           title="Remove Venue"
-          message="Are you sure you want to remove this venue? This action cannot be undone."
+          message="Are you sure you want to remove this venue?"
           confirmLabel="Remove"
           cancelLabel="Cancel"
           variant="destructive"

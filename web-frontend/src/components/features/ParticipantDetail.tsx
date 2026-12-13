@@ -461,7 +461,7 @@ export function ParticipantDetail() {
 <ConfirmationDialog
   visible={confirmDeleteParticipant}
           title="Remove Participant"
-          message="Are you sure you want to remove this participant? This action cannot be undone."
+          message="Are you sure you want to remove this participant?"
           confirmLabel="Remove"
   cancelLabel="Cancel"
   variant="destructive"

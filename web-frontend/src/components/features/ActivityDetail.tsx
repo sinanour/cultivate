@@ -799,7 +799,7 @@ export function ActivityDetail() {
         <ConfirmationDialog
           visible={confirmDeleteActivity}
           title="Remove Activity"
-          message="Are you sure you want to remove this activity? This action cannot be undone."
+          message="Are you sure you want to remove this activity?"
           confirmLabel="Remove"
           cancelLabel="Cancel"
           variant="destructive"

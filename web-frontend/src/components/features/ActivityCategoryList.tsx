@@ -188,7 +188,7 @@ export function ActivityCategoryList() {
             <ConfirmationDialog
                 visible={confirmDelete !== null}
                 title="Remove Activity Category"
-                message={`Are you sure you want to remove "${confirmDelete?.name}"? This action cannot be undone.`}
+                message={`Are you sure you want to remove "${confirmDelete?.name}"?`}
                 confirmLabel="Remove"
                 variant="destructive"
                 onConfirm={handleConfirmDelete}

@@ -115,7 +115,7 @@ UUIDs, could not express relationships, and did not apply geographic authorizati
 3. **Review** — a dry run of the whole import: totals per record type (created / updated / unchanged) and a
    per-row table of actions and errors. Nothing is written.
 4. **Import** — the same run, committed in one transaction. Rows with errors can be skipped explicitly;
-   otherwise any error rolls back everything.
+   otherwise any error rolls back everything. Imports cannot be undone, so the wizard asks for confirmation first.
 
 ### Row model
 

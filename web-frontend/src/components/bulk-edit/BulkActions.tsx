@@ -78,7 +78,7 @@ export function BulkActions({ count, noun, onEdit, onMerge, onSetValues, onDelet
             <ConfirmationDialog
                 visible={confirming}
                 title={`Remove ${subject}`}
-                message={`Remove ${subject}? ${deleteWarning} This cannot be undone.`}
+                message={`Remove ${subject}? ${deleteWarning}`}
                 confirmLabel="Remove"
                 cancelLabel="Cancel"
                 variant="destructive"

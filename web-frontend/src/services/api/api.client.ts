@@ -1,5 +1,6 @@
 import { AuthService } from '../auth/auth.service';
 import type { APIError } from '../../types';
+import { changeGroupHeaders, trackRequest } from '../../utils/change-tracking';
 import { geographicFilterEvents } from '../../utils/geographic-filter-events';
 
 const API_BASE_URL = import.meta.env.VITE_BACKEND_URL || '/api/v1';
@@ -125,83 +126,35 @@ export class ApiClient {
     }
 
     static async post<T>(endpoint: string, data: unknown): Promise<T> {
-        const url = this.addCacheBuster(`${API_BASE_URL}${endpoint}`);
-        const response = await fetch(url, {
-            method: 'POST',
-            headers: await this.getHeaders(),
-            body: JSON.stringify(data),
-            cache: 'no-store', // Never use cached responses
-        });
-
-        if (response.status === 401) {
-            try {
-                await AuthService.refreshToken();
-                return this.post<T>(endpoint, data);
-            } catch {
-                window.location.href = '/login';
-                throw new Error('Authentication failed');
-            }
-        }
-
-        return this.handleResponse<T>(response);
+        return trackRequest(endpoint, this.send<T>('POST', endpoint, data));
     }
 
     static async put<T>(endpoint: string, data: unknown): Promise<T> {
-        const url = this.addCacheBuster(`${API_BASE_URL}${endpoint}`);
-        const response = await fetch(url, {
-            method: 'PUT',
-            headers: await this.getHeaders(),
-            body: JSON.stringify(data),
-            cache: 'no-store', // Never use cached responses
-        });
-
-        if (response.status === 401) {
-            try {
-                await AuthService.refreshToken();
-                return this.put<T>(endpoint, data);
-            } catch {
-                window.location.href = '/login';
-                throw new Error('Authentication failed');
-            }
-        }
-
-        return this.handleResponse<T>(response);
+        return trackRequest(endpoint, this.send<T>('PUT', endpoint, data));
     }
 
     static async patch<T>(endpoint: string, data: unknown): Promise<T> {
-        const url = this.addCacheBuster(`${API_BASE_URL}${endpoint}`);
-        const response = await fetch(url, {
-            method: 'PATCH',
-            headers: await this.getHeaders(),
-            body: JSON.stringify(data),
-            cache: 'no-store', // Never use cached responses
-        });
-
-        if (response.status === 401) {
-            try {
-                await AuthService.refreshToken();
-                return this.patch<T>(endpoint, data);
-            } catch {
-                window.location.href = '/login';
-                throw new Error('Authentication failed');
-            }
-        }
-
-        return this.handleResponse<T>(response);
+        return trackRequest(endpoint, this.send<T>('PATCH', endpoint, data));
     }
 
     static async delete<T>(endpoint: string): Promise<T> {
+        return trackRequest(endpoint, this.send<T>('DELETE', endpoint));
+    }
+
+    /** Send a request that may change data. */
+    private static async send<T>(method: string, endpoint: string, data?: unknown): Promise<T> {
         const url = this.addCacheBuster(`${API_BASE_URL}${endpoint}`);
         const response = await fetch(url, {
-            method: 'DELETE',
-            headers: await this.getHeaders(),
+            method,
+            headers: { ...(await this.getHeaders()), ...changeGroupHeaders() },
+            ...(method === 'DELETE' ? {} : { body: JSON.stringify(data) }),
             cache: 'no-store', // Never use cached responses
         });
 
         if (response.status === 401) {
             try {
                 await AuthService.refreshToken();
-                return this.delete<T>(endpoint);
+                return this.send<T>(method, endpoint, data);
             } catch {
                 window.location.href = '/login';
                 throw new Error('Authentication failed');

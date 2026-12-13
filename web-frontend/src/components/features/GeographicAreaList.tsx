@@ -66,6 +66,7 @@ export function GeographicAreaList() {
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
   const [showImportResults, setShowImportResults] = useState(false);
   const [csvError, setCsvError] = useState("");
+  const [fileToImport, setFileToImport] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Cache for fetched children to avoid redundant API calls
@@ -337,10 +338,9 @@ export function GeographicAreaList() {
     }
   };
 
-  const handleFileSelect = async (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
+    event.target.value = ""; // so that the same file can be chosen again
     if (!file) return;
 
     const validation = validateCSVFile(file);
@@ -349,8 +349,15 @@ export function GeographicAreaList() {
       return;
     }
 
-    setIsImporting(true);
     setCsvError("");
+    setFileToImport(file); // imports cannot be undone, so ask first
+  };
+
+  const handleConfirmImport = async () => {
+    if (!fileToImport) return;
+    const file = fileToImport;
+    setFileToImport(null);
+    setIsImporting(true);
 
     try {
       const result = await GeographicAreaService.importGeographicAreas(file);
@@ -370,9 +377,6 @@ export function GeographicAreaList() {
       );
     } finally {
       setIsImporting(false);
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
     }
   };
 
@@ -813,6 +817,15 @@ export function GeographicAreaList() {
           variant="destructive"
           onConfirm={handleConfirmDelete}
           onCancel={() => setConfirmDelete(null)}
+        />
+        <ConfirmationDialog
+          visible={fileToImport !== null}
+          title="Import cannot be undone"
+          message={`Import geographic areas from "${fileToImport?.name}"? An import cannot be undone, and you will no longer be able to undo the change you made before it.`}
+          confirmLabel="Import"
+          cancelLabel="Cancel"
+          onConfirm={() => void handleConfirmImport()}
+          onCancel={() => setFileToImport(null)}
         />
       </>
     </PullToRefreshWrapper>

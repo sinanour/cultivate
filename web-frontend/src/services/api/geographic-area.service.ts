@@ -1,5 +1,6 @@
 import type { GeographicArea, GeographicAreaStatistics } from '../../types';
 import { ApiClient } from './api.client';
+import { trackRequest } from '../../utils/change-tracking';
 
 interface CreateGeographicAreaData {
   name: string;
@@ -196,13 +197,13 @@ export class GeographicAreaService {
     const formData = new FormData();
     formData.append('file', file);
 
-    const response = await fetch(`${ApiClient.getBaseURL()}/geographic-areas/import`, {
+    const response = await trackRequest('/geographic-areas/import', fetch(`${ApiClient.getBaseURL()}/geographic-areas/import`, {
       method: 'POST',
       headers: {
         ...ApiClient.getAuthHeaders(),
       },
       body: formData
-    });
+    }));
 
     if (!response.ok) {
       const error = await response.json();

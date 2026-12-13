@@ -11,7 +11,7 @@ export interface MergeConfirmationDialogProps {
 
 /**
  * Final confirmation dialog before executing merge
- * Displays warning about irreversible action
+ * Explains what merging does
  */
 export function MergeConfirmationDialog({
   entityType,
@@ -44,8 +44,8 @@ export function MergeConfirmationDialog({
           Merge <strong>{sourceName}</strong> into <strong>{destinationName}</strong>?
         </Box>
         <Alert type="warning" header="Warning">
-          This action cannot be undone. The source record will be deleted and all related
-          entities will be moved to the destination record.
+          The source record will be deleted and all related entities will be moved to the destination record.
+          You can undo this until you make another change.
         </Alert>
       </SpaceBetween>
     </Modal>

@@ -60,6 +60,7 @@ export function UserFormWithAuthorization({ user, onSuccess, onCancel }: UserFor
   
   // Local state for authorization rules (both new users and pending changes for existing users)
   const [localAuthRules, setLocalAuthRules] = useState<AuthorizationRuleWithMetadata[]>([]);
+  const [showSaveConfirmation, setShowSaveConfirmation] = useState(false);
   const [deletedRuleIds, setDeletedRuleIds] = useState<string[]>([]); // Track rules to remove on submit
   
   const [emailError, setEmailError] = useState('');
@@ -341,7 +342,7 @@ export function UserFormWithAuthorization({ user, onSuccess, onCancel }: UserFor
     return true;
   };
 
-  const handleSubmit = async (e: FormEvent) => {
+  const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     setError('');
 
@@ -351,6 +352,13 @@ export function UserFormWithAuthorization({ user, onSuccess, onCancel }: UserFor
     if (!isEmailValid || !isPasswordValid) {
       return;
     }
+
+    // Account changes cannot be undone, so ask first
+    setShowSaveConfirmation(true);
+  };
+
+  const save = () => {
+    setShowSaveConfirmation(false);
 
     // Set flag to bypass navigation guard during submission
     setBypassNavigationGuard(true);
@@ -788,6 +796,17 @@ export function UserFormWithAuthorization({ user, onSuccess, onCancel }: UserFor
       >
         You have unsaved changes. Are you sure you want to leave this page? Your changes will be lost.
       </Modal>
+
+      {/* Save Confirmation */}
+      <ConfirmationDialog
+        visible={showSaveConfirmation}
+        title={user ? 'Update User' : 'Create User'}
+        message={`${user ? 'Save the changes to this account' : 'Create this account'}? Changes to user accounts cannot be undone, and you will no longer be able to undo the change you made before this one.`}
+        confirmLabel={user ? 'Update' : 'Create'}
+        cancelLabel="Cancel"
+        onConfirm={save}
+        onCancel={() => setShowSaveConfirmation(false)}
+      />
 
       {/* Remove Authorization Rule Confirmation */}
       <ConfirmationDialog

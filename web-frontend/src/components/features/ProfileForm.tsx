@@ -17,6 +17,7 @@ import { UserService } from '../../services/api/user.service';
 import { AuthService } from '../../services/auth/auth.service';
 import { useNotification } from '../../hooks/useNotification';
 import { useAuth } from '../../hooks/useAuth';
+import { ConfirmationDialog } from '../common/ConfirmationDialog';
 import { formatDate } from '../../utils/date.utils';
 
 interface ProfileFormProps {
@@ -35,6 +36,7 @@ export function ProfileForm({ user, onSuccess, onCancel }: ProfileFormProps) {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   
+  const [pendingUpdate, setPendingUpdate] = useState<Parameters<typeof UserService.updateCurrentUserProfile>[0] | null>(null);
   const [displayNameError, setDisplayNameError] = useState('');
   const [currentPasswordError, setCurrentPasswordError] = useState('');
   const [newPasswordError, setNewPasswordError] = useState('');
@@ -176,7 +178,8 @@ export function ProfileForm({ user, onSuccess, onCancel }: ProfileFormProps) {
       return;
     }
 
-    updateMutation.mutate(updateData);
+    // Account changes cannot be undone, so ask first
+    setPendingUpdate(updateData);
   };
 
   const handleConfirmNavigation = () => {
@@ -331,6 +334,19 @@ export function ProfileForm({ user, onSuccess, onCancel }: ProfileFormProps) {
           </Container>
         </SpaceBetween>
       </Form>
+
+      <ConfirmationDialog
+        visible={pendingUpdate !== null}
+        title="Update Profile"
+        message="Save these changes? Changes to your account cannot be undone, and you will no longer be able to undo the change you made before this one."
+        confirmLabel="Save Changes"
+        cancelLabel="Cancel"
+        onConfirm={() => {
+          if (pendingUpdate) updateMutation.mutate(pendingUpdate);
+          setPendingUpdate(null);
+        }}
+        onCancel={() => setPendingUpdate(null)}
+      />
 
       <Modal
         visible={showLogoutConfirmation}

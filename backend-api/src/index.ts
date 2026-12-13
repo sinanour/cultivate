@@ -46,6 +46,9 @@ import { BulkEditRoutes } from './routes/bulk-edit.routes';
 import { ImportRoutes } from './routes/import.routes';
 import { ExportService } from './services/export.service';
 import { ExportRoutes } from './routes/export.routes';
+import { UndoService } from './services/undo.service';
+import { UndoRoutes } from './routes/undo.routes';
+import { UndoRecorderMiddleware } from './middleware/undo-recorder.middleware';
 import { AuditLoggingMiddleware } from './middleware/audit-logging.middleware';
 import { PIIRedactionMiddleware } from './middleware/pii-redaction.middleware';
 import { noCacheMiddleware } from './middleware/no-cache.middleware';
@@ -153,6 +156,7 @@ const geocodingService = new GeocodingService();
 const bulkEditService = new BulkEditService(prisma);
 const importService = new ImportService(prisma);
 const exportService = new ExportService(prisma);
+const undoService = new UndoService(prisma);
 
 // Initialize middleware
 const authMiddleware = new AuthMiddleware(authService, userRepository);
@@ -223,6 +227,7 @@ const geocodingRoutes = new GeocodingRoutes(
 const mergeRoutes = new MergeRoutes(authMiddleware, authorizationMiddleware, auditLoggingMiddleware);
 const bulkEditRoutes = new BulkEditRoutes(bulkEditService, prisma, authMiddleware, authorizationMiddleware, auditLogRepository);
 const importRoutes = new ImportRoutes(importService, prisma, authMiddleware, authorizationMiddleware, auditLogRepository);
+const undoRoutes = new UndoRoutes(undoService, authMiddleware, authorizationMiddleware, auditLogRepository);
 const exportRoutes = new ExportRoutes(exportService, prisma, authMiddleware, authorizationMiddleware);
 
 // Middleware
@@ -252,6 +257,9 @@ app.use(piiRedactionMiddleware.intercept());
 // Apply PII_RESTRICTED access check globally (works with optional auth)
 app.use('/api/v1', authMiddleware.optionalAuthenticate(), authorizationMiddleware.checkPIIRestrictedAccess());
 
+// Record what each request changes, so that users can undo their most recent change
+app.use('/api/v1', new UndoRecorderMiddleware(undoService).record());
+
 // Health check endpoint
 app.get('/health', (_req, res) => {
   res.status(200).json({ status: 'ok', message: 'API is running' });
@@ -271,6 +279,7 @@ app.use('/api/v1/users', smartRateLimiter, geographicAuthorizationRoutes.router)
 app.use('/api/v1/activity-categories', smartRateLimiter, activityCategoryRoutes.getRouter());
 app.use('/api/v1/activity-types', smartRateLimiter, activityTypeRoutes.getRouter());
 app.use('/api/v1/roles', smartRateLimiter, roleRoutes.getRouter());
+app.use('/api/v1/undo', smartRateLimiter, undoRoutes.getRouter());
 app.use('/api/v1', smartRateLimiter, populationRoutes.getRouter());
 // Mounted on /api/v1 itself, so they apply the rate limiter per route: a limiter here would count every request.
 app.use('/api/v1', bulkEditRoutes.getRouter());

@@ -150,6 +150,10 @@ Cultivate is a multi-platform application that helps community organizers:
 3. Select a user and change their role
 4. Changes take effect immediately
 
+### 9. Undo
+
+Made a mistake? Choose **Undo** in the top navigation, or press Command-Z (Mac) or Control-Z, to take back your most recent change, including bulk edits, removals and merges. Only the last change can be undone. CSV imports and changes to user accounts cannot be undone, so Cultivate asks you to confirm them first.
+
 ## Getting Started
 
 ### Web Application

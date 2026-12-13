@@ -10,6 +10,10 @@ import { useConnectionStatus } from '../../hooks/useConnectionStatus';
 import { useGlobalGeographicFilter } from '../../hooks/useGlobalGeographicFilter';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { BREAKPOINTS } from '../../utils/responsive';
+import { useUndo } from '../../hooks/useUndo';
+import { undoShortcutLabel } from '../../utils/keyboard.utils';
+import { ConfirmationDialog } from '../common/ConfirmationDialog';
+import { UndoIcon } from './UndoIcon';
 import { GeographicAreaFilterSelector } from './GeographicAreaFilterSelector';
 import styles from './AppLayout.mobile.module.css';
 
@@ -17,8 +21,10 @@ export function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  // Import writes records, so it is offered to editors and administrators only
+  // Import and undo write records, so they are offered to editors and administrators only
   const canImport = user?.role === 'ADMINISTRATOR' || user?.role === 'EDITOR';
+  const { undo, canUndo, label: undoLabel, pageKey, confirmation: undoConfirmation } = useUndo();
+  const undoTitle = canUndo ? `Undo: ${undoLabel} (${undoShortcutLabel()})` : 'Nothing to undo';
   const { isOnline } = useConnectionStatus();
   const { selectedGeographicAreaId } = useGlobalGeographicFilter();
   const isMobile = useMediaQuery(BREAKPOINTS.mobile);
@@ -171,6 +177,15 @@ export function AppLayout() {
                       navigate('/import');
                     },
                   },
+                  {
+                    type: 'button' as const,
+                    text: 'Undo',
+                    ariaLabel: canUndo ? `Undo: ${undoLabel}` : 'Undo',
+                    iconSvg: <UndoIcon disabled={!canUndo} title={undoTitle} />,
+                    onClick: () => {
+                      if (canUndo) undo();
+                    },
+                  },
                 ]
               : []),
             {
@@ -246,12 +261,21 @@ export function AppLayout() {
         onNavigationChange={({ detail }: { detail: { open: boolean } }) => setNavigationOpen(detail.open)}
         content={
           <Suspense fallback={<Spinner size="large" />}>
-            <Outlet />
+            <Outlet key={pageKey} />
           </Suspense>
         }
         // Opt out of CloudScape's default content width cap so pages fill wide screens
         maxContentWidth={Number.MAX_VALUE}
         toolsHide
+      />
+      <ConfirmationDialog
+        visible={undoConfirmation.visible}
+        title="Undo"
+        message={`Undo the last saved change (${undoLabel})? This reloads the form, so anything you have entered but not saved is lost.`}
+        confirmLabel="Undo"
+        cancelLabel="Cancel"
+        onConfirm={undoConfirmation.onConfirm}
+        onCancel={undoConfirmation.onCancel}
       />
     </>
   );
