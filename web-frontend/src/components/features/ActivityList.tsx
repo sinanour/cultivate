@@ -753,7 +753,7 @@ export function ActivityList() {
               id: "status",
               header: "Status",
               sortingField: "status",
-              width: 200,
+              width: 240, // room for the status and "Ongoing" badges side by side, plus the edit pencil
               minWidth: 180,
               cell: (item) => {
                 const statusColors: Record<
