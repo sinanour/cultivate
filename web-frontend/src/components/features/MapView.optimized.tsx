@@ -13,6 +13,7 @@ import Alert from '@cloudscape-design/components/alert';
 import { MapDataService, type MapFilters, type ActivityMarker, type ParticipantHomeMarker, type VenueMarker, type BoundingBox } from '../../services/api/map-data.service';
 import { ActivityTypeService } from '../../services/api/activity-type.service';
 import { useGlobalGeographicFilter } from '../../hooks/useGlobalGeographicFilter';
+import { getClusterRadius } from '../../utils/map-clustering.utils';
 import { formatDate } from '../../utils/date.utils';
 import { getActivityTypeColor, getActivityCategoryColor } from '../../utils/color.utils';
 import { MapLegend } from './MapLegend';
@@ -971,8 +972,7 @@ export function MapView({
         <MarkerClusterGroup
           chunkedLoading
           iconCreateFunction={createClusterCustomIcon}
-          maxClusterRadius={40}
-          disableClusteringAtZoom={16}
+          maxClusterRadius={getClusterRadius}
           spiderfyOnMaxZoom={true}
           showCoverageOnHover={false}
           zoomToBoundsOnClick={true}

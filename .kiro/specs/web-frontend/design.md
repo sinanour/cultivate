@@ -856,6 +856,7 @@ src/
 - In "Participant Homes" mode: fetches lightweight marker data from `/api/v1/map/participant-homes` in batches of 100, displays markers for participant home addresses grouped by venue
 - In "Venues" mode: fetches lightweight marker data from `/api/v1/map/venues` in batches of 100, displays markers for all venues with coordinates
 - Implements marker clustering for dense areas
+  - At street-level zoom (16 and above), groups only pins that (almost) overlap, so that pins sharing the same coordinates can still be fanned out and clicked at every zoom level, including the highest
 - Displays right-aligned legend showing color mapping for activity types (in "Activities by Type" mode) or activity categories (in "Activities by Category" mode)
 - Filters legend items dynamically based on markers actually visible on the map
 - Hides legend when no markers are visible or when in "Participant Homes" or "Venues" modes
