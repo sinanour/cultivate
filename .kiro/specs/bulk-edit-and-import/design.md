@@ -59,7 +59,8 @@ Modelled on Parsimony's expenses page, using CloudScape's Table features:
   link navigates, and a click elsewhere in the cell or on its pencil button edits.
 * **Actions ▾** in the table header:
   * *Edit* opens the selected record's edit page, exactly like each row's Edit button (one row selected).
-  * *Merge* opens the dialog for merging the selected record with another (one row selected).
+  * *Merge* opens the dialog for merging the selected record with another (one row selected), or the two
+    selected records with each other, both pre-populated (two rows selected).
   * *Set values on N…* opens a modal of opt-in "Set <field>" checkboxes; only ticked fields change, on every
     selected record.
   * *Remove N…* asks for confirmation.

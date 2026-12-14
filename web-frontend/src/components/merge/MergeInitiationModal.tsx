@@ -30,6 +30,8 @@ export interface MergeInitiationModalProps {
   entityType: MergeableEntityType;
   currentEntityId: string;
   currentEntityName: string;
+  /** Record to pre-select as the destination, when both records are already known. */
+  initialDestinationId?: string;
   isOpen: boolean;
   onDismiss: () => void;
   onConfirm: (sourceId: string, destinationId: string) => void;
@@ -37,18 +39,19 @@ export interface MergeInitiationModalProps {
 
 /**
  * Dialog for selecting source and destination records for merge
- * Pre-populates source with current entity and allows swapping
+ * Pre-populates source with current entity (and destination, if given) and allows swapping
  */
 export function MergeInitiationModal({
   entityType,
   currentEntityId,
+  initialDestinationId = '',
   isOpen,
   onDismiss,
   onConfirm,
 }: MergeInitiationModalProps) {
   const navigate = useNavigate();
   const [sourceId, setSourceId] = useState(currentEntityId);
-  const [destinationId, setDestinationId] = useState('');
+  const [destinationId, setDestinationId] = useState(initialDestinationId);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [showConfirmation, setShowConfirmation] = useState(false);
 
@@ -59,11 +62,11 @@ export function MergeInitiationModal({
   useEffect(() => {
     if (isOpen) {
       setSourceId(currentEntityId);
-      setDestinationId('');
+      setDestinationId(initialDestinationId);
       setValidationError(null);
       setShowConfirmation(false);
     }
-  }, [isOpen, currentEntityId]);
+  }, [isOpen, currentEntityId, initialDestinationId]);
 
   // Get fetch function and format function based on entity type
   const { fetchFunction, fetchByIdFunction, formatOption, asyncEntityType } = getEntityConfig(entityType);

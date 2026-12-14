@@ -26,7 +26,8 @@ export function PopulationList() {
   const [confirmDelete, setConfirmDelete] = useState<Population | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [showMergeModal, setShowMergeModal] = useState(false);
-  const [mergeSourcePopulation, setMergeSourcePopulation] = useState<Population | null>(null);
+  // The record to merge, and the one to merge it into if two were selected.
+  const [[mergeSource, mergeDestination], setMergeItems] = useState<Population[]>([]);
   const queryClient = useQueryClient();
   const { user } = useAuth();
 
@@ -63,8 +64,8 @@ export function PopulationList() {
     setConfirmDelete(population);
   };
 
-  const handleMerge = (population: Population) => {
-    setMergeSourcePopulation(population);
+  const handleMerge = (items: Population[]) => {
+    setMergeItems(items);
     setShowMergeModal(true);
   };
 
@@ -138,7 +139,7 @@ export function PopulationList() {
                     { id: "remove", text: "Remove", iconName: "remove" }
                   ]}
                   onItemClick={({ detail }) => {
-                    if (detail.id === "merge") handleMerge(item);
+                    if (detail.id === "merge") handleMerge([item]);
                     if (detail.id === "remove") handleDelete(item);
                   }}
                   ariaLabel={`Edit ${item.name}`}
@@ -166,7 +167,7 @@ export function PopulationList() {
                 <SpaceBetween direction="horizontal" size="xs">
                   <SingleRowActions
                     selectedItems={selectedItems}
-                    noun="population"
+                    noun={['population', 'populations']}
                     onEdit={handleEdit}
                     onMerge={handleMerge}
                     onDelete={handleDelete}
@@ -206,19 +207,20 @@ export function PopulationList() {
       />
 
       {/* Merge Initiation Modal */}
-      {mergeSourcePopulation && (
+      {mergeSource && (
         <MergeInitiationModal
           entityType="population"
-          currentEntityId={mergeSourcePopulation.id}
-          currentEntityName={mergeSourcePopulation.name}
+          currentEntityId={mergeSource.id}
+          currentEntityName={mergeSource.name}
+          initialDestinationId={mergeDestination?.id}
           isOpen={showMergeModal}
           onDismiss={() => {
             setShowMergeModal(false);
-            setMergeSourcePopulation(null);
+            setMergeItems([]);
           }}
           onConfirm={() => {
             setShowMergeModal(false);
-            setMergeSourcePopulation(null);
+            setMergeItems([]);
             queryClient.invalidateQueries({ queryKey: ['populations'] });
           }}
         />

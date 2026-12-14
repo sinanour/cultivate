@@ -34,13 +34,14 @@ describe('MergeInitiationModal - Swap Functionality with Ensure Included', () =>
         vi.clearAllMocks();
     });
 
-    const renderModal = (currentEntityId: string) => {
+    const renderModal = (currentEntityId: string, initialDestinationId?: string) => {
         return render(
             <QueryClientProvider client={queryClient}>
                 <BrowserRouter>
                     <MergeInitiationModal
                         entityType="participant"
                         currentEntityId={currentEntityId}
+                        initialDestinationId={initialDestinationId}
                         currentEntityName="Current Participant"
                         isOpen={true}
                         onDismiss={vi.fn()}
@@ -83,6 +84,26 @@ describe('MergeInitiationModal - Swap Functionality with Ensure Included', () =>
         // Note: In a real scenario, the user would select the destination from the dropdown
         // For this test, we're verifying that the fetch mechanism is in place
         // The actual swap test would require more complex interaction simulation
+    });
+
+    it('should pre-populate and swap both records when a destination is given', async () => {
+        vi.mocked(ParticipantService.getParticipantsFlexible).mockResolvedValue({
+            data: [{ id: 'p-source', name: 'Zara Source' }],
+            pagination: { page: 1, limit: 50, total: 1, totalPages: 1 },
+        } as any);
+        // The destination is not in the first page of results
+        vi.mocked(ParticipantService.getParticipantById).mockImplementation(
+            async (id: string) => ({ id, name: 'Zoe Destination' }) as any
+        );
+
+        renderModal('p-source', 'p-dest');
+
+        const values = () => screen.getAllByRole('combobox').map((input) => (input as HTMLInputElement).value);
+        await waitFor(() => expect(values()).toEqual(['Zara Source', 'Zoe Destination']));
+        expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled();
+
+        await user.click(screen.getByRole('button', { name: /swap/i }));
+        await waitFor(() => expect(values()).toEqual(['Zoe Destination', 'Zara Source']));
     });
 
     it('should reset ensured entity state when ensureIncluded prop changes', async () => {

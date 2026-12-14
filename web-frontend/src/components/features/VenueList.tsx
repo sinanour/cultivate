@@ -49,7 +49,8 @@ export function VenueList() {
   const [isExporting, setIsExporting] = useState(false);
   const [csvError, setCsvError] = useState('');
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
-  const [mergeSource, setMergeSource] = useState<Venue | null>(null);
+  // The record to merge, and the one to merge it into if two were selected.
+  const [[mergeSource, mergeDestination], setMergeItems] = useState<Venue[]>([]);
   const [locationError, setLocationError] = useState('');
 
   // Batched loading state removed - using React Query pagination instead
@@ -521,7 +522,7 @@ export function VenueList() {
                       count={bulk.selectedItems.length}
                       noun={['venue', 'venues']}
                       onEdit={() => handleEdit(bulk.selectedItems[0])}
-                      onMerge={() => setMergeSource(bulk.selectedItems[0])}
+                      onMerge={() => setMergeItems(bulk.selectedItems)}
                       onSetValues={() => setBulkEditOpen(true)}
                       onDelete={() => bulk.remove(bulk.selectedItems)}
                       deleteWarning="Venues that are still someone's home or an activity's venue cannot be removed, and then nothing is removed."
@@ -580,9 +581,10 @@ export function VenueList() {
           entityType="venue"
           currentEntityId={mergeSource.id}
           currentEntityName={mergeSource.name}
+          initialDestinationId={mergeDestination?.id}
           isOpen
-          onDismiss={() => setMergeSource(null)}
-          onConfirm={() => setMergeSource(null)}
+          onDismiss={() => setMergeItems([])}
+          onConfirm={() => setMergeItems([])}
         />
       )}
       <BulkEditModal

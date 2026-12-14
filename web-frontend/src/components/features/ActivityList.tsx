@@ -76,7 +76,8 @@ export function ActivityList() {
   const [currentPageIndex, setCurrentPageIndex] = useState(1);
   const [isExporting, setIsExporting] = useState(false);
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
-  const [mergeSource, setMergeSource] = useState<Activity | null>(null);
+  // The record to merge, and the one to merge it into if two were selected.
+  const [[mergeSource, mergeDestination], setMergeItems] = useState<Activity[]>([]);
   const [csvError, setCsvError] = useState("");
 
   // Separate state variables (like EngagementDashboard) - NOT a single filterState object
@@ -868,7 +869,7 @@ export function ActivityList() {
                         count={bulk.selectedItems.length}
                         noun={["activity", "activities"]}
                         onEdit={() => handleEdit(bulk.selectedItems[0])}
-                        onMerge={() => setMergeSource(bulk.selectedItems[0])}
+                        onMerge={() => setMergeItems(bulk.selectedItems)}
                         onSetValues={() => setBulkEditOpen(true)}
                         onDelete={() => bulk.remove(bulk.selectedItems)}
                         deleteWarning="Their venue history and participation records are removed with them."
@@ -938,9 +939,10 @@ export function ActivityList() {
             entityType="activity"
             currentEntityId={mergeSource.id}
             currentEntityName={mergeSource.name}
+            initialDestinationId={mergeDestination?.id}
             isOpen
-            onDismiss={() => setMergeSource(null)}
-            onConfirm={() => setMergeSource(null)}
+            onDismiss={() => setMergeItems([])}
+            onConfirm={() => setMergeItems([])}
           />
         )}
         <BulkEditModal

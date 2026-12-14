@@ -107,7 +107,7 @@ describe('BulkActions', () => {
         expect(onSetValues).toHaveBeenCalled();
     });
 
-    it.each([[1, 1], [2, 0]])('with %i selected, Merge runs %i times', (count, calls) => {
+    it.each([[1, 1], [2, 1], [3, 0]])('with %i selected, Merge runs %i times', (count, calls) => {
         const onMerge = vi.fn();
         const { container } = render(
             <BulkActions count={count} noun={['venue', 'venues']} onEdit={vi.fn()} onMerge={onMerge} onSetValues={vi.fn()} onDelete={vi.fn()} deleteWarning="" />
@@ -121,7 +121,7 @@ describe('SingleRowActions', () => {
     const show = (selectedItems: string[], deleteDisabledReason?: () => string) => {
         const handlers = { onEdit: vi.fn(), onMerge: vi.fn(), onDelete: vi.fn() };
         const { container } = render(
-            <SingleRowActions selectedItems={selectedItems} noun="population" deleteDisabledReason={deleteDisabledReason} {...handlers} />
+            <SingleRowActions selectedItems={selectedItems} noun={['population', 'populations']} deleteDisabledReason={deleteDisabledReason} {...handlers} />
         );
         const dropdown = createWrapper(container).findButtonDropdown()!;
         const choose = (id: string) => {
@@ -138,11 +138,24 @@ describe('SingleRowActions', () => {
     it('merges the one selected row', () => {
         const { choose, onMerge } = show(['a']);
         choose('merge');
-        expect(onMerge).toHaveBeenCalledExactlyOnceWith('a');
+        expect(onMerge).toHaveBeenCalledExactlyOnceWith(['a']);
     });
 
-    it('does not merge with several rows selected', () => {
+    it('merges the two selected rows', () => {
         const { choose, onMerge } = show(['a', 'b']);
+        choose('merge');
+        expect(onMerge).toHaveBeenCalledExactlyOnceWith(['a', 'b']);
+    });
+
+    it.each(['edit', 'remove'])('does not %s with two rows selected', (id) => {
+        const { choose, onEdit, onDelete } = show(['a', 'b']);
+        choose(id);
+        expect(onEdit).not.toHaveBeenCalled();
+        expect(onDelete).not.toHaveBeenCalled();
+    });
+
+    it('does not merge with more than two rows selected', () => {
+        const { choose, onMerge } = show(['a', 'b', 'c']);
         choose('merge');
         expect(onMerge).not.toHaveBeenCalled();
     });

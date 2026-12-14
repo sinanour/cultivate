@@ -29,7 +29,8 @@ export function ActivityTypeList() {
   const [confirmDelete, setConfirmDelete] = useState<ActivityType | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [showMergeModal, setShowMergeModal] = useState(false);
-  const [mergeSourceType, setMergeSourceType] = useState<ActivityType | null>(null);
+  // The record to merge, and the one to merge it into if two were selected.
+  const [[mergeSource, mergeDestination], setMergeItems] = useState<ActivityType[]>([]);
 
   const { data: activityTypes = [], isLoading } = useQuery({
     queryKey: ['activityTypes'],
@@ -74,8 +75,8 @@ export function ActivityTypeList() {
     setConfirmDelete(type);
   };
 
-  const handleMerge = (type: ActivityType) => {
-    setMergeSourceType(type);
+  const handleMerge = (items: ActivityType[]) => {
+    setMergeItems(items);
     setShowMergeModal(true);
   };
 
@@ -177,7 +178,7 @@ export function ActivityTypeList() {
                   }}
                   items={items}
                   onItemClick={({ detail }) => {
-                    if (detail.id === "merge") handleMerge(item);
+                    if (detail.id === "merge") handleMerge([item]);
                     if (detail.id === "remove") handleDelete(item);
                   }}
                   ariaLabel={`Edit ${item.name}`}
@@ -214,7 +215,7 @@ export function ActivityTypeList() {
                 <SpaceBetween direction="horizontal" size="xs">
                   <SingleRowActions
                     selectedItems={selectedItems}
-                    noun="activity type"
+                    noun={['activity type', 'activity types']}
                     onEdit={handleEdit}
                     onMerge={handleMerge}
                     onDelete={handleDelete}
@@ -259,19 +260,20 @@ export function ActivityTypeList() {
       />
 
       {/* Merge Initiation Modal */}
-      {mergeSourceType && (
+      {mergeSource && (
         <MergeInitiationModal
           entityType="activityType"
-          currentEntityId={mergeSourceType.id}
-          currentEntityName={mergeSourceType.name}
+          currentEntityId={mergeSource.id}
+          currentEntityName={mergeSource.name}
+          initialDestinationId={mergeDestination?.id}
           isOpen={showMergeModal}
           onDismiss={() => {
             setShowMergeModal(false);
-            setMergeSourceType(null);
+            setMergeItems([]);
           }}
           onConfirm={() => {
             setShowMergeModal(false);
-            setMergeSourceType(null);
+            setMergeItems([]);
             queryClient.invalidateQueries({ queryKey: ['activityTypes'] });
           }}
         />

@@ -67,7 +67,8 @@ export function ParticipantList() {
   const [isExporting, setIsExporting] = useState(false);
   const [csvError, setCsvError] = useState("");
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
-  const [mergeSource, setMergeSource] = useState<Participant | null>(null);
+  // The record to merge, and the one to merge it into if two were selected.
+  const [[mergeSource, mergeDestination], setMergeItems] = useState<Participant[]>([]);
 
   // Separate state variables for date range and property filters
   const [dateRange, setDateRange] =
@@ -748,7 +749,7 @@ export function ParticipantList() {
                         count={bulk.selectedItems.length}
                         noun={["participant", "participants"]}
                         onEdit={() => handleEdit(bulk.selectedItems[0])}
-                        onMerge={() => setMergeSource(bulk.selectedItems[0])}
+                        onMerge={() => setMergeItems(bulk.selectedItems)}
                         onSetValues={() => setBulkEditOpen(true)}
                         onDelete={() => bulk.remove(bulk.selectedItems)}
                         deleteWarning="Their address history, population memberships and activity participation are removed with them."
@@ -808,9 +809,10 @@ export function ParticipantList() {
             entityType="participant"
             currentEntityId={mergeSource.id}
             currentEntityName={mergeSource.name}
+            initialDestinationId={mergeDestination?.id}
             isOpen
-            onDismiss={() => setMergeSource(null)}
-            onConfirm={() => setMergeSource(null)}
+            onDismiss={() => setMergeItems([])}
+            onConfirm={() => setMergeItems([])}
           />
         )}
         <BulkEditModal
