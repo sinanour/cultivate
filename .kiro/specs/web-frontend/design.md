@@ -116,6 +116,9 @@ src/
 **AppLayout**
 - Uses CloudScape AppLayout component for consistent structure
 - Implements sticky header positioning using CSS (position: sticky or fixed)
+- Keeps the navigation drawer's open/closed state in localStorage (`navigationDrawerOpen`) through the `useNavigationDrawer` hook; on mobile the drawer starts closed and its state is not stored
+- Wraps its content in `InAppLinks`, which handles clicks on same-origin links with React Router, so links only need an `href`; it also scrolls to the top when the path changes, except on back and forward
+- Because links no longer reload the application, `queryClient` drops the cached data of pages that are not open after each change, so that they load it afresh
 - Ensures header remains visible at the top of the viewport during vertical scrolling
 - Adjusts content area padding/margin to prevent header from obscuring content
 - Renders navigation sidebar with links to all sections

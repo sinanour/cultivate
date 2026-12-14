@@ -1482,6 +1482,10 @@ The Web Frontend package provides a responsive React-based web application that 
 11. WHEN a user scrolls vertically through page content, THE Web_App SHALL keep the header visible at the top of the screen at all times
 12. THE Web_App SHALL ensure the sticky header does not obscure page content by adjusting the content area's top padding or margin appropriately
 13. WHEN a user scrolls vertically through the activity, participant, venue, or geographic area list, THE Web_App SHALL keep the table's column headers visible below the application header on all viewport sizes, while the table's title, actions, filter, and pagination scroll away
+14. WHEN a user opens or closes the navigation drawer on a viewport wider than mobile, THE Web_App SHALL keep it that way across navigation, page reloads, and later visits in the same browser until the user changes it
+15. THE Web_App SHALL start with the navigation drawer closed on mobile viewports, without changing the choice remembered for wider viewports
+16. WHEN a user follows a link to another page of the application, THE Web_App SHALL switch to that page without reloading the application, starting at the top of the page
+17. THE Web_App SHALL leave links to other sites, links that open in a new tab, and clicks with a modifier key to the browser
 
 ### Requirement 14: About Page
 

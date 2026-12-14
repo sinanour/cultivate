@@ -1,4 +1,4 @@
-import { Suspense, useState, useEffect } from 'react';
+import { Suspense } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import AppLayoutComponent from '@cloudscape-design/components/app-layout';
 import SideNavigation, { type SideNavigationProps } from '@cloudscape-design/components/side-navigation';
@@ -8,12 +8,12 @@ import Icon from '@cloudscape-design/components/icon';
 import { useAuth } from '../../hooks/useAuth';
 import { useConnectionStatus } from '../../hooks/useConnectionStatus';
 import { useGlobalGeographicFilter } from '../../hooks/useGlobalGeographicFilter';
-import { useMediaQuery } from '../../hooks/useMediaQuery';
-import { BREAKPOINTS } from '../../utils/responsive';
+import { useNavigationDrawer } from '../../hooks/useNavigationDrawer';
 import { useUndo } from '../../hooks/useUndo';
 import { undoShortcutLabel } from '../../utils/keyboard.utils';
 import { ConfirmationDialog } from '../common/ConfirmationDialog';
 import { UndoIcon } from './UndoIcon';
+import { InAppLinks } from './InAppLinks';
 import { GeographicAreaFilterSelector } from './GeographicAreaFilterSelector';
 import styles from './AppLayout.mobile.module.css';
 
@@ -27,17 +27,7 @@ export function AppLayout() {
   const undoTitle = canUndo ? `Undo: ${undoLabel} (${undoShortcutLabel()})` : 'Nothing to undo';
   const { isOnline } = useConnectionStatus();
   const { selectedGeographicAreaId } = useGlobalGeographicFilter();
-  const isMobile = useMediaQuery(BREAKPOINTS.mobile);
-  const [navigationOpen, setNavigationOpen] = useState(!isMobile);
-
-  // Close navigation by default on mobile when viewport changes
-  useEffect(() => {
-    if (isMobile) {
-      setNavigationOpen(false);
-    } else {
-      setNavigationOpen(true);
-    }
-  }, [isMobile]);
+  const { isMobile, navigationOpen, setNavigationOpen } = useNavigationDrawer();
 
   // Helper function to create menu item with icon on the left
   // Accepts either an icon name or a URL (URLs should start with '/' or 'http')
@@ -144,7 +134,7 @@ export function AppLayout() {
       ];
 
   return (
-    <>
+    <InAppLinks>
       <div 
         className={styles.topNavigationContainer}
         data-page-bar
@@ -281,6 +271,6 @@ export function AppLayout() {
         onConfirm={undoConfirmation.onConfirm}
         onCancel={undoConfirmation.onCancel}
       />
-    </>
+    </InAppLinks>
   );
 }
