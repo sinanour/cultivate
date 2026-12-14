@@ -188,7 +188,7 @@ The Backend API package provides the RESTful API service that implements all bus
 21. WHEN age cohort filter is combined with other filters, THE API SHALL apply AND logic across filter dimensions
 22. THE API SHALL validate that age cohort filter values are one of the defined cohort names
 23. WHEN an invalid age cohort name is provided, THE API SHALL return 400 Bad Request with a validation error
-24. THE API SHALL include ageCohort in CSV export responses for participants
+24. THE API SHALL NOT include ageCohort in CSV exports of participants, which follow the import template (see Requirement 23)
 25. THE API SHALL NOT accept ageCohort in CSV import requests (it is a derived field, not an input field)
 26. THE API SHALL calculate ageCohort consistently across all participant response contexts (list, detail, nested in activities/venues)
 27. WHEN filtering by any cohort other than "Deceased", THE API SHALL exclude deceased participants
@@ -964,9 +964,9 @@ The Backend API package provides the RESTful API service that implements all bus
 2. THE API SHALL provide a GET /api/v1/venues/export endpoint that exports all venues to CSV format
 3. THE API SHALL provide a GET /api/v1/activities/export endpoint that exports all activities to CSV format
 4. THE API SHALL provide a GET /api/v1/geographic-areas/export endpoint that exports all geographic areas to CSV format
-5. WHEN exporting participants, THE API SHALL include columns for: id, name, email, phone, notes, dateOfBirth, dateOfDeath, dateOfRegistration, nickname, createdAt, updatedAt
-6. WHEN exporting venues, THE API SHALL include columns for: id, name, address, geographicAreaId, geographicAreaName, latitude, longitude, venueType, createdAt, updatedAt
-7. WHEN exporting activities, THE API SHALL include columns for: id, name, activityTypeId, activityTypeName, activityCategoryId, activityCategoryName, startDate, endDate, status, additionalParticipantCount, createdAt, updatedAt
+5. WHEN exporting participants, THE API SHALL include the columns of the participants import template, in the same order and with the same headers, plus Participant ID
+6. WHEN exporting venues, THE API SHALL include the columns of the venues import template, in the same order and with the same headers, plus Venue ID
+7. WHEN exporting activities, THE API SHALL include the columns of the activities import template, in the same order and with the same headers, plus Activity ID
 8. WHEN exporting geographic areas, THE API SHALL include columns for: id, name, areaType, parentGeographicAreaId, parentGeographicAreaName, createdAt, updatedAt
 9. WHEN no records exist for export, THE API SHALL return an empty CSV with only the header row containing column names
 10. THE API SHALL set the Content-Type header to text/csv for all export responses

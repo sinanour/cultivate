@@ -2,8 +2,8 @@
  * The import field catalog: what a CSV column can be mapped to.
  *
  * Fields belong to slots (a record a row can describe or refer to); a row type offers a fixed set of slots.
- * Labels double as template headers, and every label is also an auto-mapping synonym, so templates and
- * exports map themselves.
+ * Labels double as the headers of templates and exports, and every label is also an auto-mapping synonym, so
+ * both map themselves.
  */
 
 export type RowType = 'venues' | 'participants' | 'activities' | 'participation';
@@ -181,7 +181,7 @@ const SYNONYMS: Record<string, string[]> = {
     'venue.id': ['venueid'],
     'venue.name': ['venue', 'venuename'],
     'venue.address': ['venueaddress', 'streetaddress'],
-    // Exports carry both the area ID and name; the ID comes first in the file, so it wins.
+    // Older exports carry both the area ID and name; the ID comes first in the file, so it wins.
     'venue.geographicArea': ['geographicareaid', 'geographicareaname', 'area', 'areaname', 'neighbourhood', 'neighborhood', 'locality', 'cluster'],
     'venue.geographicAreaType': ['areatype'],
     'venue.venueType': ['venuetype', 'type'],
@@ -205,7 +205,7 @@ const SYNONYMS: Record<string, string[]> = {
 
     'activity.id': ['activityid'],
     'activity.name': ['activity', 'activityname'],
-    // Exports carry both the type ID and name; the ID comes first in the file, so it wins.
+    // Older exports carry both the type ID and name; the ID comes first in the file, so it wins.
     'activity.activityType': ['activitytypeid', 'activitytypename', 'activitytype'],
     'activity.status': ['status', 'activitystatus'],
     'activity.startDate': ['startdate', 'start', 'started', 'activitystartdate'],
@@ -283,9 +283,9 @@ export function rowTypeOf(key: string): ImportRowType | undefined {
     return ROW_TYPES.find((t) => t.key === key);
 }
 
+/** The fields a row type offers, in the order of its template's (and export's) columns. */
 export function fieldsFor(rowType: RowType): ImportField[] {
-    const slots = new Set(rowTypeOf(rowType)!.slots);
-    return FIELDS.filter((f) => slots.has(f.slot));
+    return rowTypeOf(rowType)!.slots.flatMap((slot) => FIELDS.filter((f) => f.slot === slot));
 }
 
 /**

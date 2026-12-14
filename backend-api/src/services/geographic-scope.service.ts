@@ -14,6 +14,8 @@ export interface ScopeAuthorization {
 export interface CurrentVenue {
     venueId: string;
     geographicAreaId: string;
+    /** Since when; null means from the beginning. */
+    effectiveFrom: Date | null;
 }
 
 interface HistoryRecord {
@@ -150,7 +152,7 @@ function groupCurrent<R extends HistoryRecord & { venueId: string; venue: { geog
     const result = new Map<string, CurrentVenue | null>();
     for (const id of ids) {
         const current = pickCurrentHistory(byOwner.get(id) ?? []);
-        result.set(id, current ? { venueId: current.venueId, geographicAreaId: current.venue.geographicAreaId } : null);
+        result.set(id, current ? { venueId: current.venueId, geographicAreaId: current.venue.geographicAreaId, effectiveFrom: current.effectiveFrom } : null);
     }
     return result;
 }

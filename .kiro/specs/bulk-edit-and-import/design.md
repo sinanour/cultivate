@@ -197,7 +197,12 @@ Limits: 10 MB file, 5,000 data rows. The import routes accept JSON bodies up to 
 
 ### Export
 
-Exports stay on the list pages and are made import-friendly: participant exports gain home venue and
-populations columns, activity exports gain venue columns, and Activities gain *Export participation*. Export
-headers are recognised by the importer's auto-mapping, so export → edit in a spreadsheet → import works
-without manual mapping. The participant export now applies geographic restrictions (it previously ignored them).
+Exports stay on the list pages, one per import row type: venues, participants, activities and, in the Activities
+export button's dropdown, activity participation. Each has exactly the columns of the matching import template, in
+the same order and with the same headers, plus the ID columns, so export → edit in a spreadsheet → import works
+without manual mapping and updates the same records. `ExportService` takes the columns from the field catalog
+(`fieldsFor`), so a field added there appears in both. Importing an unchanged export changes nothing.
+
+Enums are written in words ("Public building"), dates as YYYY-MM-DD, and geographic areas by name, or by ID where
+the name is not unique. In the participation export, participants living outside the caller's scope are given by ID,
+name and email only. Headers of older exports are still recognised. The participant export now applies geographic restrictions (it previously ignored them).

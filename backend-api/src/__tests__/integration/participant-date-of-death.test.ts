@@ -147,7 +147,7 @@ describe('Participant date of death', () => {
         expect((await prisma.participant.findUniqueOrThrow({ where: { id: f.pA } })).dateOfDeath).toEqual(day('2021-02-03'));
 
         const csv = (await send('get', `participants/export?geographicAreaId=${f.cityA}`)).text.replace(/"/g, '').split('\n');
-        expect(csv[0]).toContain('dateOfBirth,dateOfDeath,ageCohort');
-        expect(csv.find((line) => line.includes(f.pA))).toMatch(/1950-05-05[^,]*,2021-02-03[^,]*,Deceased/);
+        expect(csv[0]).toContain('Date of birth,Date of death,Date of registration');
+        expect(csv.find((line) => line.includes(f.pA))).toMatch(/,1950-05-05,2021-02-03,/);
     });
 });

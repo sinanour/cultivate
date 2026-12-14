@@ -63,7 +63,7 @@ describe('import column suggestions', () => {
         expect(suggestMapping(['Name', 'Venue'], 'activities')).toEqual({ 0: 'activity.name', 1: 'activityVenue.name' });
     });
 
-    it('maps the export headers back to their fields', () => {
+    it('still maps the headers of exports made before they followed the templates', () => {
         const venues = ['id', 'name', 'address', 'geographicAreaId', 'geographicAreaName', 'latitude', 'longitude', 'venueType', 'createdAt'];
         expect(suggestMapping(venues, 'venues')).toEqual({
             0: 'venue.id', 1: 'venue.name', 2: 'venue.address', 3: 'venue.geographicArea', 5: 'venue.latitude', 6: 'venue.longitude', 7: 'venue.venueType',
