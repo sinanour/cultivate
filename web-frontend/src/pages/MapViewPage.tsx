@@ -13,6 +13,7 @@ import { PopulationService } from '../services/api/population.service';
 import { ParticipantRoleService } from '../services/api/participant-role.service';
 import { activityCategoryService } from '../services/api/activity-category.service';
 import { ActivityTypeService } from '../services/api/activity-type.service';
+import { todayIsoDate } from '../utils/assignment-period.utils';
 import type { ActivityCategory, ActivityType } from '../types';
 import { 
   FilterGroupingPanel, 
@@ -370,16 +371,14 @@ export default function MapViewPage() {
 
   const modeFilters = getFiltersForMode();
 
-  // Convert date range to absolute dates for API
+  // Convert date range to absolute dates for API. Without a date range, the map shows what is current today.
   const getAbsoluteDates = (): { startDate?: string; endDate?: string } => {
-    if (!dateRange) return {};
-    
-    if (dateRange.type === 'absolute' && dateRange.startDate && dateRange.endDate) {
+    if (dateRange?.type === 'absolute' && (dateRange.startDate || dateRange.endDate)) {
       return {
         startDate: dateRange.startDate,
         endDate: dateRange.endDate,
       };
-    } else if (dateRange.type === 'relative' && dateRange.amount && dateRange.unit) {
+    } else if (dateRange?.type === 'relative' && dateRange.amount && dateRange.unit) {
       // Calculate absolute dates from relative range
       const now = new Date();
       const end = new Date(now);
@@ -406,7 +405,8 @@ export default function MapViewPage() {
       };
     }
     
-    return {};
+    const today = todayIsoDate();
+    return { startDate: today, endDate: today };
   };
 
   const absoluteDates = getAbsoluteDates();

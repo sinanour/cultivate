@@ -944,7 +944,7 @@ The Web Frontend package provides a responsive React-based web application that 
 84. WHEN fetching participant home markers with a date range, THE MapDataService SHALL include startDate and endDate in the API request to /api/v1/map/participant-homes
 85. THE Web_App SHALL display only activities that were active during the selected date range on the map
 86. THE Web_App SHALL display only participant home addresses that were active during the selected date range on the map
-87. WHEN no date range is selected, THE Web_App SHALL display all activities and participant homes regardless of temporal status
+87. WHEN no date range is selected on the map view, THE Web_App SHALL display only current activities and participant homes, as though the date range began and ended today
 88. WHEN the date range changes (either absolute or relative), THE Web_App SHALL trigger a refetch of marker data from the backend
 
 ### Requirement 6D: Coordinate-Based Map Filtering

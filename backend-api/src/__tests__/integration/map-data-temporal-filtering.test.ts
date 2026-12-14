@@ -496,6 +496,20 @@ describe('Map Data Temporal Filtering', () => {
             expect(venueIds).not.toContain(venue3Id);
         });
 
+        it('should show a participant who moves after the period at their home during the period', async () => {
+            const getCounts = async (date: Date) => {
+                const result = await mapDataService.getParticipantHomeMarkers(
+                    { startDate: date, endDate: date, geographicAreaIds: [geographicAreaId] },
+                    userId
+                );
+                return Object.fromEntries(result.data.map(m => [m.venueId, m.participantCount]));
+            };
+
+            // participant3 always lives at venue2 and participant4 at venue1; participant2 moves between all three
+            expect(await getCounts(new Date('2024-07-01'))).toEqual({ [venueId]: 1, [venue2Id]: 2 });
+            expect(await getCounts(new Date('2024-10-01'))).toEqual({ [venueId]: 1, [venue2Id]: 1, [venue3Id]: 1 });
+        });
+
         it('should include participant who moved during query period at both venues', async () => {
             const result = await mapDataService.getParticipantHomeMarkers(
                 {

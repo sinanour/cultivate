@@ -155,6 +155,13 @@ ${mainQuery}
             whereConditions.push(sqlIsCurrentHistory('participant_address_history', 'pah'));
         }
 
+        // Leave out moves after the period here, so that DISTINCT ON picks the home before such a move rather than
+        // the participant being dropped by active_addresses
+        if (this.queryParams.endDate) {
+            this.params.push(this.queryParams.endDate);
+            whereConditions.push(`(pah."effectiveFrom" IS NULL OR pah."effectiveFrom" <= $${this.paramIndex++})`);
+        }
+
         // Add coordinate filters
         if (this.queryParams.boundingBox) {
             const coordConditions = this.buildCoordinateFilter();
