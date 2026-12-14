@@ -498,7 +498,7 @@ export function VenueForm({ venue, onSuccess, onCancel }: VenueFormProps) {
                         disabled={isSubmitting}
                       />
                     </FormField>
-                    {venue && <GoogleMapsButton address={address} />}
+                    <GoogleMapsButton address={address} />
                   </SpaceBetween>
                   <FormField label="Geographic Area" errorText={geographicAreaError} constraintText="Required">
                     <EntitySelectorWithActions

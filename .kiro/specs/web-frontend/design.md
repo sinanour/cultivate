@@ -649,7 +649,7 @@ src/
 - Displays error message when address cannot be geocoded
 - Disables geocode button when offline
 - Allows manual override of geocoded coordinates
-- When editing, shows a "View in Google Maps" button (GoogleMapsButton) below the address field, which opens the address as currently entered in a new browser tab. The location popover of the venue list shows the same button beside "Geocode Address". It is disabled without an address
+- When creating or editing, shows a "View in Google Maps" button (GoogleMapsButton) below the address field, which opens the address as currently entered in a new browser tab. The location popover of the venue list shows the same button beside "Geocode Address". It is disabled without an address
 - The location popover is titled with the venue name and shows the address below it as a less prominent subtitle, omitted when the address is already the title (PII_RESTRICTED users)
 - Displays inline validation errors
 - Handles delete validation (prevents deletion if referenced)

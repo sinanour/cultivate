@@ -1765,7 +1765,7 @@ The Web Frontend package provides a responsive React-based web application that 
 8. THE Web_App SHALL allow users to manually override geocoded coordinates
 9. THE Web_App SHALL respect Nominatim usage policy by including appropriate User-Agent header and rate limiting
 10. WHEN offline, THE Web_App SHALL disable the geocode button and display a message that geocoding requires connectivity
-10a. WHEN editing a venue or its location, or viewing the location of a venue on its detail page, THE Web_App SHALL provide a button that opens the current address in Google Maps in a new browser tab
+10a. WHEN creating or editing a venue, editing its location, or viewing the location of a venue on its detail page, THE Web_App SHALL provide a button that opens the current address in Google Maps in a new browser tab
 11. WHEN creating or editing a venue, THE Web_App SHALL display an interactive map view component positioned to the right of the form
 12. THE Web_App SHALL display a "Drop Pin" button in the map view header, right-justified
 13. WHEN the "Drop Pin" button is clicked, THE Web_App SHALL place the pin at the current center point of the map's viewport
