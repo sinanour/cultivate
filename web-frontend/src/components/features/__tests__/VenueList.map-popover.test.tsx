@@ -8,7 +8,7 @@ import { VenueService } from '../../../services/api/venue.service';
 import { GeocodingService } from '../../../services/geocoding.service';
 import type { Venue } from '../../../types';
 
-const permissions = vi.hoisted(() => ({ canEdit: true }));
+const permissions = vi.hoisted(() => ({ canEdit: true, role: 'ADMINISTRATOR' }));
 
 vi.mock('react-leaflet', async () => {
     const { forwardRef, useImperativeHandle } = await import('react');
@@ -45,7 +45,7 @@ vi.mock('../../../hooks/usePermissions', () => ({
 }));
 vi.mock('../../../hooks/useAuth', () => ({
     useAuth: () => ({
-        user: { id: 'user-1', email: 'test@example.com', role: 'ADMINISTRATOR' },
+        user: { id: 'user-1', email: 'test@example.com', role: permissions.role },
     }),
 }));
 vi.mock('../../../hooks/useNotification', () => ({
@@ -97,6 +97,7 @@ describe('VenueList - Map Popover', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         permissions.canEdit = true;
+        permissions.role = 'ADMINISTRATOR';
         vi.mocked(VenueService.getVenuesFlexible).mockResolvedValue({
             data: [
                 venue({ latitude: 49.2827, longitude: -123.1207 }),
@@ -127,6 +128,21 @@ describe('VenueList - Map Popover', () => {
         await user.click(await findButton('Edit location of Community Center'));
         return user;
     };
+
+    it('shows the address below the venue name', async () => {
+        await openPopover();
+        expect(within(screen.getByRole('dialog', { name: 'Community Center' })).getByText('123 Main St')).toBeInTheDocument();
+    });
+
+    it('does not repeat the address when it is already the title', async () => {
+        permissions.canEdit = false;
+        permissions.role = 'PII_RESTRICTED';
+        const user = userEvent.setup();
+        render(<TestWrapper><VenueList /></TestWrapper>);
+        await user.click(await findButton('Show location of 123 Main St'));
+        expect(within(screen.getByRole('dialog', { name: '123 Main St' })).getAllByText('123 Main St')).toHaveLength(1);
+    });
+
     const updateButton = () => within(screen.getByRole('dialog', { name: 'Community Center' })).getByRole('button', { name: 'Update' });
 
     it('saves the location the pin was dragged to, then closes', async () => {

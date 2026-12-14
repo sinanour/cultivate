@@ -21,6 +21,7 @@ export interface VenueCoordinates {
 
 interface VenueLocationPopoverProps extends VenueCoordinates {
   header: string;
+  /** Shown as a subtitle, unless it is already the header. */
   address: string;
   geographicAreaId: string;
   canEdit: boolean;
@@ -61,32 +62,40 @@ export function VenueLocationPopover({
       header={header}
       dismissAriaLabel="Close map"
       content={
-        canEdit ? (
-          <LocationEditor
-            {...coordinates}
-            address={address}
-            geographicAreaId={geographicAreaId}
-            onSave={onSave}
-            onBackgroundError={onBackgroundError}
-            onClose={() => popoverRef.current?.focus()}
-          />
-        ) : (
-          <SpaceBetween size="s">
-            {coordinates.latitude !== null && coordinates.longitude !== null && (
-              <VenueDetailMapPreview latitude={coordinates.latitude} longitude={coordinates.longitude} />
-            )}
-            <ColumnLayout columns={2}>
-              <div>
-                <Box variant="awsui-key-label">Latitude</Box>
-                {coordinates.latitude ?? '-'}
-              </div>
-              <div>
-                <Box variant="awsui-key-label">Longitude</Box>
-                {coordinates.longitude ?? '-'}
-              </div>
-            </ColumnLayout>
-          </SpaceBetween>
-        )
+        <SpaceBetween size="s">
+          {/* The popover only takes a string as its header, so the subtitle leads the content. */}
+          {address && address !== header && (
+            <Box variant="small" color="text-body-secondary">
+              {address}
+            </Box>
+          )}
+          {canEdit ? (
+            <LocationEditor
+              {...coordinates}
+              address={address}
+              geographicAreaId={geographicAreaId}
+              onSave={onSave}
+              onBackgroundError={onBackgroundError}
+              onClose={() => popoverRef.current?.focus()}
+            />
+          ) : (
+            <SpaceBetween size="s">
+              {coordinates.latitude !== null && coordinates.longitude !== null && (
+                <VenueDetailMapPreview latitude={coordinates.latitude} longitude={coordinates.longitude} />
+              )}
+              <ColumnLayout columns={2}>
+                <div>
+                  <Box variant="awsui-key-label">Latitude</Box>
+                  {coordinates.latitude ?? '-'}
+                </div>
+                <div>
+                  <Box variant="awsui-key-label">Longitude</Box>
+                  {coordinates.longitude ?? '-'}
+                </div>
+              </ColumnLayout>
+            </SpaceBetween>
+          )}
+        </SpaceBetween>
       }
     >
       {children}
