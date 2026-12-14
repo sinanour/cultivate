@@ -47,7 +47,7 @@ export function SavedReportsBar({ savedReports }: { savedReports: SavedReports }
   return (
     <SpaceBetween size="xs">
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-        <div style={{ flex: '1 1 240px', minWidth: 0, maxWidth: 480 }}>
+        <div style={{ flex: '1 1 160px', minWidth: 0, maxWidth: 480 }}>
           <Select
             ariaLabel="Saved report"
             placeholder="Choose a saved report"
@@ -68,40 +68,45 @@ export function SavedReportsBar({ savedReports }: { savedReports: SavedReports }
             disabled={isOpening || isSaving}
           />
         </div>
+        {(selected || canCreate) && (
+          // One flex item, so that the buttons wrap below the dropdown together or not at all
+          <div style={{ display: 'flex', flex: 'none', alignItems: 'center', gap: 8 }}>
+            {selected && canEdit && (
+              <ResponsiveButton
+                onClick={() => void savedReports.save()}
+                disabled={!isModified || isOpening}
+                loading={isSaving && !dialog}
+                mobileIcon="check"
+                mobileAriaLabel="Save changes to this report"
+              >
+                Save
+              </ResponsiveButton>
+            )}
+            {canCreate && (
+              <ResponsiveButton
+                onClick={() => setDialog('new')}
+                disabled={isOpening || isSaving}
+                mobileIcon="add-plus"
+                mobileAriaLabel="Save as new report"
+              >
+                Save as new
+              </ResponsiveButton>
+            )}
+            {selected && (
+              <ButtonDropdown
+                variant="icon"
+                ariaLabel="Saved report actions"
+                items={actions}
+                disabled={isOpening || isSaving}
+                onItemClick={({ detail }) => {
+                  if (detail.id === 'discard') savedReports.discardChanges();
+                  else setDialog(detail.id as 'details' | 'remove');
+                }}
+              />
+            )}
+          </div>
+        )}
         {isModified && <StatusIndicator type="info">Modified</StatusIndicator>}
-        {selected && canEdit && (
-          <ResponsiveButton
-            onClick={() => void savedReports.save()}
-            disabled={!isModified || isOpening}
-            loading={isSaving && !dialog}
-            mobileIcon="check"
-            mobileAriaLabel="Save changes to this report"
-          >
-            Save
-          </ResponsiveButton>
-        )}
-        {canCreate && (
-          <ResponsiveButton
-            onClick={() => setDialog('new')}
-            disabled={isOpening || isSaving}
-            mobileIcon="add-plus"
-            mobileAriaLabel="Save as new report"
-          >
-            Save as new
-          </ResponsiveButton>
-        )}
-        {selected && (
-          <ButtonDropdown
-            variant="icon"
-            ariaLabel="Saved report actions"
-            items={actions}
-            disabled={isOpening || isSaving}
-            onItemClick={({ detail }) => {
-              if (detail.id === 'discard') savedReports.discardChanges();
-              else setDialog(detail.id as 'details' | 'remove');
-            }}
-          />
-        )}
       </div>
 
       {unavailable > 0 && (
