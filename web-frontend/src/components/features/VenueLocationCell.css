@@ -1,9 +1,45 @@
 /*
- * Draws the keyboard focus ring of the location button around its whole table cell, like the ring of an inline-editable
- * cell, rather than tightly around the icon. The ring is positioned against the cell, so nothing in between may be.
+ * Makes the location button look and act like an inline-editable CloudScape cell: the whole cell is shaded on hover,
+ * clickable, and ringed on keyboard focus, rather than just the icon. The overlays below are positioned against the
+ * cell, so nothing in between may be positioned.
  */
 td:has(> * .cultivate-location-cell) {
     position: relative;
+}
+
+/* CloudScape positions these, which would shrink the overlay to the icon. */
+.cultivate-location-cell button,
+.cultivate-location-cell button > :has(> .cultivate-location-cell-target) {
+    position: static !important;
+}
+
+/* Extends the button over its cell, including the cell's top and bottom borders. The icon comes after it, so on top. */
+.cultivate-location-cell-target::before {
+    content: '';
+    position: absolute;
+    inset: -1px 0;
+    cursor: pointer;
+}
+
+td:hover > * .cultivate-location-cell-target::before {
+    background-color: var(--location-hover-background);
+    border: 1px solid var(--location-hover-border-color);
+}
+
+/* The same place as the pencil of an inline-editable cell. Clicks go to the button's overlay. */
+.cultivate-location-cell-pencil {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 16px;
+    display: flex;
+    align-items: center;
+    opacity: 0;
+    pointer-events: none;
+}
+
+td:hover > * .cultivate-location-cell-pencil,
+.cultivate-location-cell:has(button:focus) .cultivate-location-cell-pencil {
+    opacity: 1;
 }
 
 body[data-awsui-focus-visible='true'] .cultivate-location-cell:has(button:focus)::before {

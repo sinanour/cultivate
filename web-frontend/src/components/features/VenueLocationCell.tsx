@@ -7,8 +7,10 @@ import type { Venue } from '../../types';
 import { VenueLocationPopover, type VenueCoordinates } from './VenueLocationPopover';
 import './VenueLocationCell.css';
 
-/** CloudScape's own values, for the focus ring in VenueLocationCell.css */
-const focusRingStyle = {
+/** CloudScape's own values, for the hover treatment and focus ring in VenueLocationCell.css */
+const cellStyle = {
+  '--location-hover-background': awsui.colorBackgroundDropdownItemHover,
+  '--location-hover-border-color': awsui.colorBorderDropdownItemHover,
   '--location-focus-ring-color': awsui.colorBorderItemFocused,
   '--location-focus-ring-radius': awsui.borderRadiusControlDefaultFocusRing,
 } as CSSProperties;
@@ -52,7 +54,7 @@ export function VenueLocationCell({ venue, label, canEdit, onSave, onBackgroundE
     );
   }
   return (
-    <div className="cultivate-location-cell" style={{ textAlign: 'center', ...focusRingStyle }}>
+    <div className="cultivate-location-cell" style={{ textAlign: 'center', ...cellStyle }}>
       <VenueLocationPopover
         header={label}
         address={venue.address}
@@ -71,12 +73,20 @@ export function VenueLocationCell({ venue, label, canEdit, onSave, onBackgroundE
           ariaHaspopup="dialog"
           iconSvg={
             // Not iconName, which would lose the icon's color. The tooltip takes precedence over the button's own.
-            <span title={located ? `${venue.latitude}, ${venue.longitude}` : 'No location. Click to set it.'}>
+            <span
+              className="cultivate-location-cell-target"
+              title={located ? `${venue.latitude}, ${venue.longitude}` : 'No location. Click to set it.'}
+            >
               {located ? <Icon name="location-pin" variant="link" /> : <Icon name="status-negative" variant="error" />}
             </span>
           }
         />
       </VenueLocationPopover>
+      {canEdit && (
+        <span className="cultivate-location-cell-pencil" aria-hidden="true">
+          <Icon name="edit" variant="link" />
+        </span>
+      )}
     </div>
   );
 }
