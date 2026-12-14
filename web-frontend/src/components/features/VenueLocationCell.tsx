@@ -1,10 +1,17 @@
 import type { CSSProperties } from 'react';
 import Box from '@cloudscape-design/components/box';
+import Button from '@cloudscape-design/components/button';
 import Icon from '@cloudscape-design/components/icon';
+import * as awsui from '@cloudscape-design/design-tokens';
 import type { Venue } from '../../types';
 import { VenueLocationPopover, type VenueCoordinates } from './VenueLocationPopover';
+import './VenueLocationCell.css';
 
-const iconButtonStyle: CSSProperties = { background: 'none', border: 0, padding: 0, cursor: 'pointer', lineHeight: 0 };
+/** CloudScape's own values, for the focus ring in VenueLocationCell.css */
+const focusRingStyle = {
+  '--location-focus-ring-color': awsui.colorBorderItemFocused,
+  '--location-focus-ring-radius': awsui.borderRadiusControlDefaultFocusRing,
+} as CSSProperties;
 
 interface VenueLocationCellProps {
   venue: Venue;
@@ -45,7 +52,7 @@ export function VenueLocationCell({ venue, label, canEdit, onSave, onBackgroundE
     );
   }
   return (
-    <Box textAlign="center">
+    <div className="cultivate-location-cell" style={{ textAlign: 'center', ...focusRingStyle }}>
       <VenueLocationPopover
         header={label}
         address={venue.address}
@@ -56,16 +63,20 @@ export function VenueLocationCell({ venue, label, canEdit, onSave, onBackgroundE
         onSave={onSave}
         onBackgroundError={onBackgroundError}
       >
-        <button
-          type="button"
-          aria-label={`${canEdit ? 'Edit' : 'Show'} location of ${label}`}
-          aria-haspopup="dialog"
-          title={located ? `${venue.latitude}, ${venue.longitude}` : 'No location. Click to set it.'}
-          style={iconButtonStyle}
-        >
-          {located ? <Icon name="location-pin" variant="link" /> : <Icon name="status-negative" variant="error" />}
-        </button>
+        {/* A CloudScape button, because the table's arrow key navigation skips native ones. */}
+        <Button
+          variant="inline-icon"
+          formAction="none"
+          ariaLabel={`${canEdit ? 'Edit' : 'Show'} location of ${label}`}
+          ariaHaspopup="dialog"
+          iconSvg={
+            // Not iconName, which would lose the icon's color. The tooltip takes precedence over the button's own.
+            <span title={located ? `${venue.latitude}, ${venue.longitude}` : 'No location. Click to set it.'}>
+              {located ? <Icon name="location-pin" variant="link" /> : <Icon name="status-negative" variant="error" />}
+            </span>
+          }
+        />
       </VenueLocationPopover>
-    </Box>
+    </div>
   );
 }

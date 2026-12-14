@@ -1,0 +1,21 @@
+/*
+ * Draws the keyboard focus ring of the location button around its whole table cell, like the ring of an inline-editable
+ * cell, rather than tightly around the icon. The ring is positioned against the cell, so nothing in between may be.
+ */
+td:has(> * .cultivate-location-cell) {
+    position: relative;
+}
+
+body[data-awsui-focus-visible='true'] .cultivate-location-cell:has(button:focus)::before {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    border-radius: var(--location-focus-ring-radius);
+    box-shadow: 0 0 0 2px var(--location-focus-ring-color);
+    pointer-events: none;
+}
+
+/* CloudScape's own ring; its selectors are too specific to override otherwise. */
+.cultivate-location-cell button:focus::before {
+    content: none !important;
+}

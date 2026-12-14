@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import createWrapper from '@cloudscape-design/components/test-utils/dom';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router-dom';
@@ -179,6 +179,21 @@ describe.each([
     });
 
     const locationHeader = () => screen.getAllByRole('columnheader').find((h) => h.textContent?.startsWith('Location'))!;
+
+    it('reaches the location pin with the arrow keys', async () => {
+        await show();
+        // CloudScape reads the keyCode, which user-event does not set for arrow keys.
+        const press = (keyCode: number) => fireEvent.keyDown(document.activeElement!, { keyCode });
+        const [left, down] = [37, 40];
+        const pin = within(cell('First', 'Location')).getByRole('button', { name: 'Edit location of Community Center' });
+        act(() => within(cell('First', 'Venue Type')).getByRole('button').focus());
+        press(left); // the area's edit button
+        press(left); // the area's link
+        press(left);
+        expect(pin).toHaveFocus();
+        press(down);
+        expect(within(cell('Second', 'Location')).getByRole('button')).toHaveFocus();
+    });
 
     it('marks the location column as editable', async () => {
         await show();

@@ -21,6 +21,9 @@ function getPageBarsBottom(bars: HTMLElement[]): number {
  * On narrow screens CloudScape does this by itself. On wider ones it keeps the whole table header visible, so the offset
  * is reduced by the height of everything above the column headers. If that part cannot be found (it is CloudScape's
  * internal markup), the whole table header stays visible.
+ *
+ * The arrow keys move between cells, which makes the table a single tab stop. Interactive cell content has to be a
+ * CloudScape component to be reachable this way.
  */
 export function StickyHeaderTable<T>(props: Omit<TableProps<T>, 'stickyHeader' | 'stickyHeaderVerticalOffset'>) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -47,7 +50,7 @@ export function StickyHeaderTable<T>(props: Omit<TableProps<T>, 'stickyHeader' |
 
   return (
     <div ref={rootRef} className="cultivate-sticky-header-table">
-      <Table {...props} stickyHeader stickyHeaderVerticalOffset={offset} />
+      <Table enableKeyboardNavigation {...props} stickyHeader stickyHeaderVerticalOffset={offset} />
     </div>
   );
 }
