@@ -5,8 +5,9 @@ import './UndoIcon.css';
  * Icon of the Undo item in the top navigation. TopNavigation has no disabled state for its items, so the icon
  * gives the item around it one, wherever TopNavigation puts it (the bar, or the menu it becomes on small screens).
  *
- * This is a bare svg (CloudScape's own "undo" drawing) because TopNavigation wraps it in an Icon: a second Icon inside
- * that one would add its padding twice and sit 2px lower than its neighbours.
+ * This is a bare svg because TopNavigation wraps it in an Icon: a second Icon inside that one would add its padding
+ * twice and sit 2px lower than its neighbours. The drawing is CloudScape's own "undo" with a loop 1px less tall, as
+ * the original reaches the bottom of its box but not the top, and so looks lower than the icons next to it.
  */
 export function UndoIcon({ disabled, title }: { disabled: boolean; title: string }) {
     const ref = useRef<SVGSVGElement>(null);
@@ -27,7 +28,7 @@ export function UndoIcon({ disabled, title }: { disabled: boolean; title: string
             aria-hidden="true"
         >
             <path d="M5 2 1 6l4 4" className="stroke-linejoin-round" />
-            <path d="M1 6h9.5c2.49 0 4.5 2.01 4.5 4.5S12.99 15 10.5 15H8" className="stroke-linejoin-round" />
+            <path d="M1 6h10c2.21 0 4 1.79 4 4s-1.79 4-4 4H8" className="stroke-linejoin-round" />
         </svg>
     );
 }
