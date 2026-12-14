@@ -225,12 +225,13 @@ function LocationEditor({
           ? 'Drag the pin, right-click the map, or enter coordinates to move the location.'
           : 'Geocode the address, right-click the map, or enter coordinates to set the location.'}
       </Box>
-      <SpaceBetween direction="horizontal" size="xs">
+      {/* The same columns as the coordinates, so that the buttons line up with the fields. */}
+      <ColumnLayout columns={2}>
         <Button iconName="search" onClick={handleGeocode} loading={geocoding} disabled={saving || !address?.trim()}>
           Geocode Address
         </Button>
         <GoogleMapsButton address={address} />
-      </SpaceBetween>
+      </ColumnLayout>
       {matches.length > 0 && (
         <FormField label="Several places match the address">
           <RadioGroup
