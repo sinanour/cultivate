@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { GrowthDashboard } from '../GrowthDashboard';
 import { AnalyticsService } from '../../../services/api/analytics.service';
 import { AuthProvider } from '../../../contexts/AuthContext';
+import { NotificationProvider } from '../../../contexts/NotificationContext';
 
 // Mock user for AuthProvider
 const mockUser = {
@@ -18,6 +19,12 @@ const mockUser = {
 vi.mock('../../../services/api/analytics.service', () => ({
   AnalyticsService: {
     getGrowthMetrics: vi.fn(),
+  },
+}));
+
+vi.mock('../../../services/api/saved-report.service', () => ({
+  SavedReportService: {
+    getSavedReports: vi.fn().mockResolvedValue([]),
   },
 }));
 
@@ -68,7 +75,7 @@ const renderWithProviders = (component: React.ReactElement, queryClient: QueryCl
             refreshToken: vi.fn(),
           }}
         >
-          {component}
+          <NotificationProvider>{component}</NotificationProvider>
         </AuthProvider>
       </QueryClientProvider>
     </BrowserRouter>
@@ -120,7 +127,9 @@ describe('GrowthDashboard - Race Condition Fix', () => {
               refreshToken: vi.fn(),
             }}
           >
-            <GrowthDashboard runReportTrigger={1} />
+            <NotificationProvider>
+              <GrowthDashboard runReportTrigger={1} />
+            </NotificationProvider>
           </AuthProvider>
         </QueryClientProvider>
       </BrowserRouter>

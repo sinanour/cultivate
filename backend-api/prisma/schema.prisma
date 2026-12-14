@@ -25,6 +25,8 @@ model User {
   geographicAuthorizations  UserGeographicAuthorization[] @relation("UserAuthorizations")
   createdAuthorizations     UserGeographicAuthorization[] @relation("AuthorizationCreator")
   undoRecord                UndoRecord?
+  savedReports              SavedReport[]
+  savedReportShares         SavedReportShare[]
 
   @@index([lastInvalidationTimestamp])
   @@map("users")
@@ -387,4 +389,51 @@ model UndoRecord {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("undo_records")
+}
+
+// A named filter for an analytics report. The owner always has full access; what others may do is set separately,
+// by isPublic (everyone may view) and the shares (named users may view or edit).
+model SavedReport {
+  id         String             @id @default(uuid())
+  name       String
+  reportType SavedReportType
+  ownerId    String
+  isPublic   Boolean            @default(false)
+  // Date range, filters (as record IDs) and grouping: see utils/saved-report.schemas.ts
+  filter     Json
+  // Rises with every change, including changes to the shares only
+  version    Int                @default(1)
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+  owner      User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  shares     SavedReportShare[]
+
+  @@unique([ownerId, reportType, name])
+  @@index([reportType, isPublic])
+  @@map("saved_reports")
+}
+
+enum SavedReportType {
+  ENGAGEMENT
+  GROWTH
+}
+
+// Access to a saved report for a user other than its owner
+model SavedReportShare {
+  id        String            @id @default(uuid())
+  reportId  String
+  userId    String
+  access    SavedReportAccess @default(VIEW)
+  createdAt DateTime          @default(now())
+  report    SavedReport       @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([reportId, userId])
+  @@index([userId])
+  @@map("saved_report_shares")
+}
+
+enum SavedReportAccess {
+  VIEW
+  EDIT
 }

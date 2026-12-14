@@ -18,6 +18,7 @@
 | Create, update, remove: venues, participants, activities, geographic areas, populations, participant roles, activity types and categories | CSV imports (Import page and geographic areas): any number of records of every kind |
 | Participation, venue history, home address history, population memberships | User accounts, their authorization rules, and the user's own profile: passwords, permissions and sessions |
 | Bulk edits and bulk removes; all merges | |
+| Saved reports, including who they are shared with | |
 
 ## How it works
 

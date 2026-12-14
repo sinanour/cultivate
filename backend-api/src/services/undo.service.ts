@@ -30,6 +30,7 @@ const RECORD_TABLES = [
     'venues',
     'participants',
     'activities',
+    'saved_reports',
 ] as const;
 
 /** Tables whose rows link records together. Nothing refers to them, so they are restored by delete and insert. */
@@ -39,11 +40,12 @@ const LINK_TABLES = [
     'activity_venue_history',
     'assignments',
     'user_geographic_authorizations',
+    'saved_report_shares',
 ] as const;
 
 type TableName = (typeof RECORD_TABLES)[number] | (typeof LINK_TABLES)[number];
 
-export type UndoEntity = 'geographicArea' | 'activityCategory' | 'activityType' | 'role' | 'population' | 'venue' | 'participant' | 'activity';
+export type UndoEntity = 'geographicArea' | 'activityCategory' | 'activityType' | 'role' | 'population' | 'venue' | 'participant' | 'activity' | 'savedReport';
 
 interface EntityRows {
     table: (typeof RECORD_TABLES)[number];
@@ -88,6 +90,7 @@ const ENTITIES: Record<UndoEntity, EntityRows> = {
             ['assignments', 'activityId'],
         ],
     },
+    savedReport: { table: 'saved_reports', owned: [['saved_report_shares', 'reportId']] },
 };
 
 /**
@@ -98,6 +101,7 @@ const SILENT_REFERENCES: Array<[(typeof RECORD_TABLES)[number], TableName, strin
     ['geographic_areas', 'geographic_areas', 'parentGeographicAreaId'],
     ...ENTITIES.participant.owned!.map(([table, column]): [(typeof RECORD_TABLES)[number], TableName, string] => ['participants', table, column]),
     ...ENTITIES.activity.owned!.map(([table, column]): [(typeof RECORD_TABLES)[number], TableName, string] => ['activities', table, column]),
+    ['saved_reports', 'saved_report_shares', 'reportId'],
 ];
 
 const TRANSACTION_OPTIONS = { maxWait: 10_000, timeout: 60_000 };

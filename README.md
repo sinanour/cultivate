@@ -121,6 +121,12 @@ Cultivate is a multi-platform application that helps community organizers:
 5. View charts and tables showing your community's patterns
 6. Export data for further analysis if needed
 
+**Saved Reports:**
+- Set up the filters of an Engagement or Growth report once, then choose **Save as new** to keep them under a name
+- Choose a saved report from the list to run it right away. Time ranges such as "Last 90 days" always count back from today
+- Make a report public for everyone, or share it with chosen people who can view or also edit it. Everyone sees only the data they have access to
+- Change the filters of a saved report and choose **Save** to update it, or **Save as new** to keep both
+
 ### 7. Offline Capability
 
 **What You Can Do:**

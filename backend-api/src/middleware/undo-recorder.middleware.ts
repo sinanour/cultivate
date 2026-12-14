@@ -39,6 +39,7 @@ const NOUNS: Record<UndoEntity, [singular: string, plural: string]> = {
     venue: ['venue', 'venues'],
     participant: ['participant', 'participants'],
     activity: ['activity', 'activities'],
+    savedReport: ['saved report', 'saved reports'],
 };
 
 const COLLECTIONS: Array<[path: string, entity: UndoEntity]> = [
@@ -83,6 +84,10 @@ const ROUTES: Array<[method: string, path: string, route: Route]> = [
     ['DELETE', '/activities/:id/participants/:participantId', { entity: 'activity', label: 'Removed a participant from %', ids: byId }],
     ['PUT', '/activities/:id/participants/assignments/:assignmentId', { entity: 'activity', label: 'Changed a participant of %', ids: byId }],
     ['DELETE', '/activities/:id/participants/assignments/:assignmentId', { entity: 'activity', label: 'Removed a participant from %', ids: byId }],
+
+    ['POST', '/saved-reports', { entity: 'savedReport', label: 'Created %' }],
+    ['PUT', '/saved-reports/:id', { entity: 'savedReport', label: 'Updated %', ids: byId }],
+    ['DELETE', '/saved-reports/:id', { entity: 'savedReport', label: 'Removed %', ids: byId }],
 
     // Imports and offline batches may touch any number of records of every kind
     ['POST', '/imports/commit', { final: true, changed: (response) => response?.data?.committed !== false }],

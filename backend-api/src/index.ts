@@ -74,6 +74,9 @@ import { GeocodingRoutes } from './routes/geocoding.routes';
 import { GeographicAuthorizationRoutes } from './routes/geographic-authorization.routes';
 import { MapDataRoutes } from './routes/map-data.routes';
 import { MergeRoutes } from './routes/merge.routes';
+import { SavedReportRepository } from './repositories/saved-report.repository';
+import { SavedReportService } from './services/saved-report.service';
+import { SavedReportRoutes } from './routes/saved-report.routes';
 import { parseTrustProxy } from './utils/trust-proxy.utils';
 
 // Load environment variables
@@ -157,6 +160,7 @@ const bulkEditService = new BulkEditService(prisma);
 const importService = new ImportService(prisma);
 const exportService = new ExportService(prisma);
 const undoService = new UndoService(prisma);
+const savedReportService = new SavedReportService(new SavedReportRepository(prisma));
 
 // Initialize middleware
 const authMiddleware = new AuthMiddleware(authService, userRepository);
@@ -228,6 +232,7 @@ const mergeRoutes = new MergeRoutes(authMiddleware, authorizationMiddleware, aud
 const bulkEditRoutes = new BulkEditRoutes(bulkEditService, prisma, authMiddleware, authorizationMiddleware, auditLogRepository);
 const importRoutes = new ImportRoutes(importService, prisma, authMiddleware, authorizationMiddleware, auditLogRepository);
 const undoRoutes = new UndoRoutes(undoService, authMiddleware, authorizationMiddleware, auditLogRepository);
+const savedReportRoutes = new SavedReportRoutes(savedReportService, authMiddleware, authorizationMiddleware, auditLoggingMiddleware);
 const exportRoutes = new ExportRoutes(exportService, prisma, authMiddleware, authorizationMiddleware);
 
 // Middleware
@@ -280,6 +285,7 @@ app.use('/api/v1/activity-categories', smartRateLimiter, activityCategoryRoutes.
 app.use('/api/v1/activity-types', smartRateLimiter, activityTypeRoutes.getRouter());
 app.use('/api/v1/roles', smartRateLimiter, roleRoutes.getRouter());
 app.use('/api/v1/undo', smartRateLimiter, undoRoutes.getRouter());
+app.use('/api/v1/saved-reports', smartRateLimiter, savedReportRoutes.getRouter());
 app.use('/api/v1', smartRateLimiter, populationRoutes.getRouter());
 // Mounted on /api/v1 itself, so they apply the rate limiter per route: a limiter here would count every request.
 app.use('/api/v1', bulkEditRoutes.getRouter());

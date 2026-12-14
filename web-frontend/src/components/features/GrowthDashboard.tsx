@@ -12,10 +12,6 @@ import Popover from '@cloudscape-design/components/popover';
 import Icon from '@cloudscape-design/components/icon';
 import Spinner from '@cloudscape-design/components/spinner';
 import { AnalyticsService, type GrowthMetricsParams } from '../../services/api/analytics.service';
-import { PopulationService } from '../../services/api/population.service';
-import { activityCategoryService } from '../../services/api/activity-category.service';
-import { ActivityTypeService } from '../../services/api/activity-type.service';
-import { VenueService } from '../../services/api/venue.service';
 import { useGlobalGeographicFilter } from '../../hooks/useGlobalGeographicFilter';
 import { useAuth } from '../../hooks/useAuth';
 import { InteractiveLegend, useInteractiveLegend, type LegendItem } from '../common/InteractiveLegend';
@@ -23,10 +19,14 @@ import { TimeSeriesAreaChart } from '../common/TimeSeriesAreaChart';
 import { 
   FilterGroupingPanel, 
   type FilterGroupingState, 
-  type FilterProperty, 
+  type FilterGroupingControls,
   type GroupingDimension as FilterGroupingDimension 
 } from '../common/FilterGroupingPanel';
 import type { TimePeriod } from '../../utils/constants';
+import { SavedReportsBar } from '../saved-reports/SavedReportsBar';
+import { useReportFilterProperties } from '../../hooks/useReportFilterProperties';
+import { useSavedReports } from '../../hooks/useSavedReports';
+import type { ReportState } from '../../utils/saved-report.utils';
 import { PullToRefreshWrapper } from '../common/PullToRefreshWrapper';
 import { invalidatePageCaches, getDashboardQueryKeys } from '../../utils/cache-invalidation.utils';
 
@@ -173,113 +173,12 @@ export function GrowthDashboard({ runReportTrigger = 0, onLoadingChange }: Growt
   const [appliedViewMode, setAppliedViewMode] = useState<ViewMode>('all');
   const [appliedPeriod, setAppliedPeriod] = useState<TimePeriod>('MONTH');
 
-  // PropertyFilter configuration with bidirectional label-UUID cache
   const [propertyFilterQuery, setPropertyFilterQuery] = useState<PropertyFilterProps.Query>({
     tokens: [],
     operation: 'and',
   });
   
-  // Bidirectional cache: label ↔ UUID
-  const [labelToUuidCache, setLabelToUuidCache] = useState<Map<string, string>>(new Map());
-
-  // Helper to add to cache
-  const addToCache = (uuid: string, label: string) => {
-    setLabelToUuidCache(prev => new Map(prev).set(label, uuid));
-  };
-
-  // Helper to get UUID from label
-  const getUuidFromLabel = (label: string): string | undefined => {
-    return labelToUuidCache.get(label);
-  };
-
-  // Extract individual values from consolidated tokens (split comma-separated values)
-  const extractValuesFromToken = (token: PropertyFilterProps.Token): string[] => {
-    if (!token.value) return [];
-    // Split by comma and trim whitespace
-    return token.value.split(',').map((v: string) => v.trim()).filter((v: string) => v.length > 0);
-  };
-
-  // FilterGroupingPanel configuration with loadItems callbacks
-  const filteringProperties: FilterProperty[] = useMemo(() => [
-    {
-      key: 'activityCategory',
-      propertyLabel: 'Activity Category',
-      groupValuesLabel: 'Activity Category values',
-      operators: ['='],
-      loadItems: async (filterText: string) => {
-        const categories = await activityCategoryService.getActivityCategories();
-        const filtered = categories.filter(cat => 
-          !filterText || cat.name.toLowerCase().includes(filterText.toLowerCase())
-        );
-        
-        filtered.forEach(cat => addToCache(cat.id, cat.name));
-        return filtered.map(cat => ({
-          propertyKey: 'activityCategory',
-          value: cat.name,
-          label: cat.name,
-        }));
-      },
-    },
-    {
-      key: 'activityType',
-      propertyLabel: 'Activity Type',
-      groupValuesLabel: 'Activity Type values',
-      operators: ['='],
-      loadItems: async (filterText: string) => {
-        const types = await ActivityTypeService.getActivityTypes();
-        const filtered = types.filter(type => 
-          !filterText || type.name.toLowerCase().includes(filterText.toLowerCase())
-        );
-        
-        filtered.forEach(type => addToCache(type.id, type.name));
-        return filtered.map(type => ({
-          propertyKey: 'activityType',
-          value: type.name,
-          label: type.name,
-        }));
-      },
-    },
-    {
-      key: 'venue',
-      propertyLabel: 'Venue',
-      groupValuesLabel: 'Venue values',
-      operators: ['='],
-      loadItems: async (filterText: string) => {
-        const venuesResponse = await VenueService.getVenuesFlexible({
-          page: 1,
-          limit: 50,
-          geographicAreaId: selectedGeographicAreaId,
-          filter: filterText ? { name: filterText } : undefined
-        });
-        
-        venuesResponse.data.forEach(venue => addToCache(venue.id, venue.name));
-        return venuesResponse.data.map(venue => ({
-          propertyKey: 'venue',
-          value: venue.name,
-          label: venue.name,
-        }));
-      },
-    },
-    {
-      key: 'population',
-      propertyLabel: 'Population',
-      groupValuesLabel: 'Population values',
-      operators: ['='],
-      loadItems: async (filterText: string) => {
-        const populations = await PopulationService.getPopulations();
-        const filtered = populations.filter(pop => 
-          !filterText || pop.name.toLowerCase().includes(filterText.toLowerCase())
-        );
-        
-        filtered.forEach(pop => addToCache(pop.id, pop.name));
-        return filtered.map(pop => ({
-          propertyKey: 'population',
-          value: pop.name,
-          label: pop.name,
-        }));
-      },
-    },
-  ], [selectedGeographicAreaId]); // Depend on selectedGeographicAreaId for venue loading
+  const { filterProperties, getIds, resolveId, rememberId } = useReportFilterProperties();
 
   const groupingDimensionsConfig: FilterGroupingDimension[] = [
     { value: 'all', label: 'All' },
@@ -307,6 +206,28 @@ export function GrowthDashboard({ runReportTrigger = 0, onLoadingChange }: Growt
     // Use the current period value from ref (not from closure)
     setAppliedPeriod(periodRef.current);
   }, []); // No dependencies - stable callback
+
+  // Saved reports: the panel registers how to show and run one
+  const filterControls = useRef<FilterGroupingControls | null>(null);
+  const [panelState, setPanelState] = useState<FilterGroupingState | null>(null);
+  const currentReport = useMemo(() => panelState && { ...panelState, period }, [panelState, period]);
+  const runSavedReport = useCallback(({ period: savedPeriod, ...state }: ReportState) => {
+    if (savedPeriod) {
+      periodRef.current = savedPeriod; // handleFilterUpdate reads it right away
+      setPeriod(savedPeriod);
+    }
+    setHasRunReport(true);
+    filterControls.current?.apply(state);
+  }, []);
+  const syncUrl = useCallback((state?: ReportState) => filterControls.current?.syncUrl(state), []);
+  const savedReports = useSavedReports({
+    reportType: 'GROWTH',
+    current: currentReport,
+    resolveId,
+    rememberId,
+    run: runSavedReport,
+    syncUrl,
+  });
 
   // Store view mode in localStorage
   useEffect(() => {
@@ -354,37 +275,21 @@ export function GrowthDashboard({ runReportTrigger = 0, onLoadingChange }: Growt
         }
       }
       
-      // Extract filters from PropertyFilter tokens (convert labels to UUIDs)
-      // Tokens now contain comma-separated values, so we need to split them
-      const activityCategoryLabels = appliedFilterQuery.tokens
-        .filter(t => t.propertyKey === 'activityCategory' && t.operator === '=')
-        .flatMap(t => extractValuesFromToken(t));
-      const activityCategoryIds = activityCategoryLabels.map(label => getUuidFromLabel(label)).filter(Boolean) as string[];
-      
-      const activityTypeLabels = appliedFilterQuery.tokens
-        .filter(t => t.propertyKey === 'activityType' && t.operator === '=')
-        .flatMap(t => extractValuesFromToken(t));
-      const activityTypeIds = activityTypeLabels.map(label => getUuidFromLabel(label)).filter(Boolean) as string[];
-      
-      const venueLabels = appliedFilterQuery.tokens
-        .filter(t => t.propertyKey === 'venue' && t.operator === '=')
-        .flatMap(t => extractValuesFromToken(t));
-      const venueIds = venueLabels.map(label => getUuidFromLabel(label)).filter(Boolean) as string[];
-      
-      const populationLabels = appliedFilterQuery.tokens
-        .filter(t => t.propertyKey === 'population' && t.operator === '=')
-        .flatMap(t => extractValuesFromToken(t));
-      const populationIds = populationLabels.map(label => getUuidFromLabel(label)).filter(Boolean) as string[];
+      // Convert the names in the filter tokens to IDs
+      const activityCategoryIds = getIds(appliedFilterQuery, 'activityCategory');
+      const activityTypeIds = getIds(appliedFilterQuery, 'activityType');
+      const venueIds = getIds(appliedFilterQuery, 'venue');
+      const populationIds = getIds(appliedFilterQuery, 'population');
       
       const params: GrowthMetricsParams = {
         startDate,
         endDate,
         period: appliedPeriod,
-        activityCategoryIds: activityCategoryIds.length > 0 ? activityCategoryIds : undefined,
-        activityTypeIds: activityTypeIds.length > 0 ? activityTypeIds : undefined,
+        activityCategoryIds,
+        activityTypeIds,
         geographicAreaIds: selectedGeographicAreaId ? [selectedGeographicAreaId] : undefined,
-        venueIds: venueIds.length > 0 ? venueIds : undefined,
-        populationIds: populationIds.length > 0 ? populationIds : undefined,
+        venueIds,
+        populationIds,
         groupBy: appliedViewMode === 'all' ? undefined : appliedViewMode,
       };
       
@@ -565,6 +470,8 @@ export function GrowthDashboard({ runReportTrigger = 0, onLoadingChange }: Growt
         }
       >
         <SpaceBetween size="m">
+          <SavedReportsBar savedReports={savedReports} />
+
           {/* Time Period Selector */}
           <div>
             <Box variant="awsui-key-label" margin={{ bottom: 'xs' }}>Time Period</Box>
@@ -583,7 +490,7 @@ export function GrowthDashboard({ runReportTrigger = 0, onLoadingChange }: Growt
 
           {/* FilterGroupingPanel */}
           <FilterGroupingPanel
-            filterProperties={filteringProperties}
+            filterProperties={filterProperties}
             groupingMode="exclusive"
             groupingDimensions={groupingDimensionsConfig}
             initialDateRange={dateRange}
@@ -591,9 +498,13 @@ export function GrowthDashboard({ runReportTrigger = 0, onLoadingChange }: Growt
             initialGrouping={viewMode}
             onUpdate={handleFilterUpdate}
             onRegisterTrigger={(trigger) => { triggerFilterUpdate.current = trigger; }}
+            onRegisterControls={(controls) => { filterControls.current = controls; }}
+            onStateChange={setPanelState}
+            onClearAll={savedReports.close}
+            extendUrl={(params, state) => savedReports.extendUrl(params, { period: periodRef.current, ...state })}
             isLoading={isLoading}
             hideUpdateButton={true}
-              suppressVenueOptions={user?.role === 'PII_RESTRICTED'}
+            suppressVenueOptions={user?.role === 'PII_RESTRICTED'}
           />
         </SpaceBetween>
       </Container>

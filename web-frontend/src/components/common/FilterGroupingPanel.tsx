@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useLayoutEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   SpaceBetween,
@@ -15,6 +15,7 @@ import type {
   SegmentedControlProps,
 } from '@cloudscape-design/components';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { joinParamValues, splitParamValues } from '../../utils/url-params.utils';
 import { BREAKPOINTS } from '../../utils/responsive';
 import { ResponsiveButton } from './ResponsiveButton';
 import styles from './FilterGroupingPanel.mobile.module.css';
@@ -47,6 +48,13 @@ export interface GroupingDimension {
   label: string;
 }
 
+export interface FilterGroupingControls {
+  /** Show and apply the given state, as if the user had entered it. */
+  apply: (state: FilterGroupingState) => void;
+  /** Write a state (by default the one last applied) to the URL without applying it. */
+  syncUrl: (state?: FilterGroupingState) => void;
+}
+
 export interface FilterGroupingPanelProps {
   filterProperties: FilterPropertyWithLoader[];
   groupingMode?: 'additive' | 'exclusive' | 'none';
@@ -69,6 +77,10 @@ export interface FilterGroupingPanelProps {
   hideUpdateButton?: boolean; // Hide Update button for Run Report pattern
   onInitialResolutionComplete?: () => void; // Callback when URL filters are resolved
   onRegisterTrigger?: (trigger: () => void) => void; // Register a function to trigger update from parent
+  onRegisterControls?: (controls: FilterGroupingControls) => void; // Register functions to set the filters from parent
+  onStateChange?: (state: FilterGroupingState) => void; // Called with what the panel shows, applied or not
+  onClearAll?: () => void; // Called just before Clear All applies the cleared state
+  extendUrl?: (params: URLSearchParams, state: FilterGroupingState) => void; // Adjust the parameters written for a state
 }
 
 export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
@@ -87,6 +99,10 @@ export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
   hideUpdateButton = false,
   onInitialResolutionComplete,
   onRegisterTrigger,
+  onRegisterControls,
+  onStateChange,
+  onClearAll,
+  extendUrl,
 }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const isMobile = useMediaQuery(BREAKPOINTS.mobile);
@@ -137,12 +153,11 @@ export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
     filterProperties.forEach((prop) => {
       const paramValue = searchParams.get(`${urlParamPrefix}${prop.key}`);
       if (paramValue) {
-        const values = paramValue.split(',');
-        values.forEach((value) => {
+        splitParamValues(paramValue).forEach((value) => {
           urlFilterTokens.push({
             propertyKey: prop.key,
             operator: '=',
-            value: value.trim(),
+            value,
           });
         });
       }
@@ -257,9 +272,9 @@ export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
     resolveInitialFilters();
   }, []); // Only run once on mount
 
-  // Determine if there are pending changes
-  const isDirty = useMemo(() => {
-    // Normalize current date range to FilterGroupingState format for comparison
+  // What the panel shows now, whether or not it has been applied
+  const currentState = useMemo((): FilterGroupingState => {
+    // Extract date range - preserve type (absolute or relative)
     let currentDateRange: FilterGroupingState['dateRange'] = null;
     
     if (dateRange?.type === 'absolute') {
@@ -275,7 +290,18 @@ export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
         unit: dateRange.unit as 'day' | 'week' | 'month' | 'year',
       };
     }
-    
+
+    return { dateRange: currentDateRange, filterTokens: filterQuery, grouping };
+  }, [dateRange, filterQuery, grouping]);
+
+  // Before painting, so that the parent never shows something else than the panel
+  useLayoutEffect(() => {
+    onStateChange?.(currentState);
+  }, [currentState, onStateChange]);
+
+  // Determine if there are pending changes
+  const isDirty = useMemo(() => {
+    const currentDateRange = currentState.dateRange;
     const lastDateRange = lastAppliedState.dateRange;
 
     // Compare date ranges - handle null cases explicitly
@@ -290,7 +316,7 @@ export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
     const groupingChanged = JSON.stringify(grouping) !== JSON.stringify(lastAppliedState.grouping);
 
     return dateRangeChanged || filterTokensChanged || groupingChanged;
-  }, [dateRange, filterQuery, grouping, lastAppliedState]);
+  }, [currentState, filterQuery, grouping, lastAppliedState]);
 
   // Filter out population and venue properties if disabled/suppressed
   const activeFilterProperties = useMemo(() => {
@@ -407,8 +433,7 @@ export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
       });
 
       tokensByProperty.forEach((values, propertyKey) => {
-        const valuesArray = Array.from(values);
-        newParams.set(`${urlParamPrefix}${propertyKey}`, valuesArray.join(','));
+        newParams.set(`${urlParamPrefix}${propertyKey}`, joinParamValues(Array.from(values)));
       });
 
       // Add grouping parameter
@@ -422,57 +447,43 @@ export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
         }
       }
 
+      extendUrl?.(newParams, state);
       return newParams;
     }, { replace: false }); // Support browser back/forward navigation
   };
 
   const handleUpdate = useCallback(() => {
-    // Extract date range - preserve type (absolute or relative)
-    let currentDateRange: FilterGroupingState['dateRange'] = null;
-    
-    if (dateRange?.type === 'absolute') {
-      currentDateRange = { 
-        type: 'absolute',
-        startDate: dateRange.startDate, 
-        endDate: dateRange.endDate 
-      };
-    } else if (dateRange?.type === 'relative' && dateRange.amount && dateRange.unit) {
-      currentDateRange = {
-        type: 'relative',
-        amount: dateRange.amount,
-        unit: dateRange.unit as 'day' | 'week' | 'month' | 'year',
-      };
+    setLastAppliedState(currentState);
+    syncToURL(currentState);
+    onUpdate(currentState);
+  }, [currentState, onUpdate, syncToURL]);
+
+  const applyState = useCallback((state: FilterGroupingState) => {
+    const range = state.dateRange;
+    if (range?.type === 'relative' && range.amount && range.unit) {
+      setDateRange({ type: 'relative', amount: range.amount, unit: range.unit });
+    } else if (range?.startDate && range.endDate) {
+      setDateRange({ type: 'absolute', startDate: range.startDate, endDate: range.endDate });
+    } else {
+      setDateRange(null);
     }
+    setFilterQuery(state.filterTokens);
+    setGrouping(state.grouping);
 
-    const newState: FilterGroupingState = {
-      dateRange: currentDateRange,
-      filterTokens: filterQuery,
-      grouping,
-    };
-
-    setLastAppliedState(newState);
-    syncToURL(newState);
-    onUpdate(newState);
-  }, [dateRange, filterQuery, grouping, onUpdate, syncToURL]);
+    setLastAppliedState(state);
+    syncToURL(state);
+    onUpdate(state);
+  }, [syncToURL, onUpdate]);
 
   const handleClearAll = useCallback(() => {
-    setDateRange(null);
-    setFilterQuery({ tokens: [], operation: 'and' });
-    const defaultGrouping = groupingMode === 'none' ? null : (groupingMode === 'additive' ? [] : groupingDimensions[0]?.value || '');
-    setGrouping(defaultGrouping);
-    
-    // Create cleared state
-    const clearedState: FilterGroupingState = {
+    onClearAll?.();
+    // Immediately apply the cleared state
+    applyState({
       dateRange: null,
       filterTokens: { tokens: [], operation: 'and' },
-      grouping: defaultGrouping,
-    };
-
-    // Immediately apply the cleared state
-    setLastAppliedState(clearedState);
-    syncToURL(clearedState);
-    onUpdate(clearedState);
-  }, [groupingMode, groupingDimensions, syncToURL, onUpdate]);
+      grouping: groupingMode === 'none' ? null : (groupingMode === 'additive' ? [] : groupingDimensions[0]?.value || ''),
+    });
+  }, [groupingMode, groupingDimensions, applyState, onClearAll]);
 
   // Register trigger function with parent (for Run Report pattern)
   useEffect(() => {
@@ -480,6 +491,10 @@ export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
       onRegisterTrigger(handleUpdate);
     }
   }, [onRegisterTrigger, handleUpdate]);
+
+  useEffect(() => {
+    onRegisterControls?.({ apply: applyState, syncUrl: (state = lastAppliedState) => syncToURL(state) });
+  }, [onRegisterControls, applyState, syncToURL, lastAppliedState]);
 
   // Convert groupingDimensions to Multiselect options (filter out venue if suppressed)
   const multiselectOptions: MultiselectProps.Option[] = groupingDimensions

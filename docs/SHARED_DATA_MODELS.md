@@ -910,6 +910,30 @@ data class GrowthData(
 )
 ```
 
+### SavedReport
+
+A named filter for an analytics report. Its owner always has full access; `isPublic` and the shares give it to others.
+
+**TypeScript**:
+```typescript
+interface SavedReport {
+  id: string;
+  name: string;
+  reportType: 'ENGAGEMENT' | 'GROWTH';
+  isPublic: boolean;
+  filter: SavedReportFilter;
+  filterNames: Record<string, string>;
+  owner: { id: string; name: string | null };
+  access: 'OWNER' | 'EDIT' | 'VIEW';
+  shares?: Array<{ userId: string; name: string; access: 'VIEW' | 'EDIT' }>;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+```
+
+See *Saved Reports* in `API_CONTRACT.md` for the filter and for who may do what.
+
 ## Synchronization
 
 ### SyncOperation

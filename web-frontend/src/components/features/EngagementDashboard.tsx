@@ -22,17 +22,13 @@ import Badge from '@cloudscape-design/components/badge';
 import { AnalyticsService, type EngagementMetricsParams } from '../../services/api/analytics.service';
 import { parseEngagementWireFormat, type ParsedEngagementRow } from '../../utils/wireFormatParser';
 import { parseRoleDistributionWireFormat } from '../../utils/roleDistributionParser';
-import { activityCategoryService } from '../../services/api/activity-category.service';
-import { ActivityTypeService } from '../../services/api/activity-type.service';
-import { VenueService } from '../../services/api/venue.service';
-import { PopulationService } from '../../services/api/population.service';
 import { GroupedBarChart } from '../common/GroupedBarChart';
 import { CARTESIAN_CHART_I18N, PIE_CHART_I18N } from '../../utils/chart.constants';
 import { InteractiveLegend, useInteractiveLegend, type LegendItem } from '../common/InteractiveLegend';
 import { 
   FilterGroupingPanel, 
   type FilterGroupingState, 
-  type FilterProperty, 
+  type FilterGroupingControls,
   type GroupingDimension as FilterGroupingDimension 
 } from '../common/FilterGroupingPanel';
 import { useGlobalGeographicFilter } from '../../hooks/useGlobalGeographicFilter';
@@ -44,6 +40,10 @@ import { generateEngagementSummaryFilename } from '../../utils/csv-filename.util
 import { getAreaTypeBadgeColor } from '../../utils/geographic-area.utils';
 import type { AreaType } from '../../types';
 import { ResponsiveButton } from '../common/ResponsiveButton';
+import { SavedReportsBar } from '../saved-reports/SavedReportsBar';
+import { useReportFilterProperties } from '../../hooks/useReportFilterProperties';
+import { useSavedReports } from '../../hooks/useSavedReports';
+import type { ReportState } from '../../utils/saved-report.utils';
 import { PullToRefreshWrapper } from '../common/PullToRefreshWrapper';
 import { invalidatePageCaches, getDashboardQueryKeys } from '../../utils/cache-invalidation.utils';
 
@@ -199,120 +199,13 @@ export function EngagementDashboard({ runReportTrigger = 0, onLoadingChange }: E
   const { user } = useAuth();
   const notification = useNotification();
 
-  // PropertyFilter configuration with bidirectional label-UUID cache
   const [propertyFilterQuery, setPropertyFilterQuery] = useState<PropertyFilterProps.Query>({
     tokens: [],
     operation: 'and',
   });
   const [isExportingEngagementSummary, setIsExportingEngagementSummary] = useState(false);
   
-  // Bidirectional cache: label ↔ UUID
-  const [labelToUuid, setLabelToUuid] = useState<Map<string, string>>(new Map());
-  
-  // Use ref to access current labelToUuid without causing re-renders
-  const labelToUuidRef = useRef(labelToUuid);
-  useEffect(() => {
-    labelToUuidRef.current = labelToUuid;
-  }, [labelToUuid]);
-
-  // Helper to add to cache
-  const addToCache = (uuid: string, label: string) => {
-    setLabelToUuid(prev => new Map(prev).set(label, uuid));
-  };
-
-  // Helper to get UUID from label (uses ref to avoid dependency issues)
-  const getUuidFromLabel = useCallback((label: string): string | undefined => {
-    return labelToUuidRef.current.get(label);
-  }, []);
-
-  // Extract individual values from consolidated tokens (split comma-separated values)
-  const extractValuesFromToken = (token: PropertyFilterProps.Token): string[] => {
-    if (!token.value) return [];
-    // Split by comma and trim whitespace
-    return token.value.split(',').map((v: string) => v.trim()).filter((v: string) => v.length > 0);
-  };
-
-  // FilterGroupingPanel configuration with loadItems callbacks
-  const filteringProperties: FilterProperty[] = useMemo(() => [
-    {
-      key: 'activityCategory',
-      propertyLabel: 'Activity Category',
-      groupValuesLabel: 'Activity Category values',
-      operators: ['='],
-      loadItems: async (filterText: string) => {
-        const categories = await activityCategoryService.getActivityCategories();
-        const filtered = categories.filter(cat => 
-          !filterText || cat.name.toLowerCase().includes(filterText.toLowerCase())
-        );
-        
-        filtered.forEach(cat => addToCache(cat.id, cat.name));
-        return filtered.map(cat => ({
-          propertyKey: 'activityCategory',
-          value: cat.name,
-          label: cat.name,
-        }));
-      },
-    },
-    {
-      key: 'activityType',
-      propertyLabel: 'Activity Type',
-      groupValuesLabel: 'Activity Type values',
-      operators: ['='],
-      loadItems: async (filterText: string) => {
-        const types = await ActivityTypeService.getActivityTypes();
-        const filtered = types.filter(type => 
-          !filterText || type.name.toLowerCase().includes(filterText.toLowerCase())
-        );
-        
-        filtered.forEach(type => addToCache(type.id, type.name));
-        return filtered.map(type => ({
-          propertyKey: 'activityType',
-          value: type.name,
-          label: type.name,
-        }));
-      },
-    },
-    {
-      key: 'venue',
-      propertyLabel: 'Venue',
-      groupValuesLabel: 'Venue values',
-      operators: ['='],
-      loadItems: async (filterText: string) => {
-        const venuesResponse = await VenueService.getVenuesFlexible({
-          page: 1,
-          limit: 50,
-          geographicAreaId: selectedGeographicAreaId,
-          filter: filterText ? { name: filterText } : undefined
-        });
-        
-        venuesResponse.data.forEach(venue => addToCache(venue.id, venue.name));
-        return venuesResponse.data.map(venue => ({
-          propertyKey: 'venue',
-          value: venue.name,
-          label: venue.name,
-        }));
-      },
-    },
-    {
-      key: 'population',
-      propertyLabel: 'Population',
-      groupValuesLabel: 'Population values',
-      operators: ['='],
-      loadItems: async (filterText: string) => {
-        const populations = await PopulationService.getPopulations();
-        const filtered = populations.filter(pop => 
-          !filterText || pop.name.toLowerCase().includes(filterText.toLowerCase())
-        );
-        
-        filtered.forEach(pop => addToCache(pop.id, pop.name));
-        return filtered.map(pop => ({
-          propertyKey: 'population',
-          value: pop.name,
-          label: pop.name,
-        }));
-      },
-    },
-  ], [selectedGeographicAreaId]); // Depend on selectedGeographicAreaId for venue loading
+  const { filterProperties, getIds, resolveId, rememberId } = useReportFilterProperties();
 
   const groupingDimensionsConfig: FilterGroupingDimension[] = [
     { value: 'activityCategory', label: 'Activity Category' },
@@ -346,9 +239,28 @@ export function EngagementDashboard({ runReportTrigger = 0, onLoadingChange }: E
     cachedTotalRowRef.current = null;
   }, []);
 
+  // Saved reports: the panel registers how to show and run one
+  const filterControls = useRef<FilterGroupingControls | null>(null);
+  const [panelState, setPanelState] = useState<FilterGroupingState | null>(null);
+  const runSavedReport = useCallback((state: ReportState) => {
+    setHasRunReport(true);
+    filterControls.current?.apply(state);
+  }, []);
+  const syncUrl = useCallback((state?: ReportState) => filterControls.current?.syncUrl(state), []);
+  const savedReports = useSavedReports({
+    reportType: 'ENGAGEMENT',
+    current: panelState,
+    resolveId,
+    rememberId,
+    run: runSavedReport,
+    syncUrl,
+  });
+
   // Update URL when pagination changes
   useEffect(() => {
-    const newParams = new URLSearchParams(searchParams);
+    // Start from the address bar: running a report resets the page and writes the filters to the URL at once, and
+    // `searchParams` may not have those filters yet
+    const newParams = new URLSearchParams(window.location.search);
     newParams.set('page', String(currentPage));
     newParams.set('pageSize', String(pageSize));
     newParams.set('geoPage', String(geoBreakdownPage));
@@ -406,37 +318,22 @@ export function EngagementDashboard({ runReportTrigger = 0, onLoadingChange }: E
       }
     }
     
-    // Extract filters from PropertyFilter tokens
-    const activityCategoryLabels = appliedFilterQuery.tokens
-      .filter(t => t.propertyKey === 'activityCategory' && t.operator === '=')
-      .flatMap(t => extractValuesFromToken(t));
-    const activityCategoryIds = activityCategoryLabels.map(label => getUuidFromLabel(label)).filter(Boolean) as string[];
-    
-    const activityTypeLabels = appliedFilterQuery.tokens
-      .filter(t => t.propertyKey === 'activityType' && t.operator === '=')
-      .flatMap(t => extractValuesFromToken(t));
-    const activityTypeIds = activityTypeLabels.map(label => getUuidFromLabel(label)).filter(Boolean) as string[];
-    
-    const venueLabels = appliedFilterQuery.tokens
-      .filter(t => t.propertyKey === 'venue' && t.operator === '=')
-      .flatMap(t => extractValuesFromToken(t));
-    const venueIds = venueLabels.map(label => getUuidFromLabel(label)).filter(Boolean) as string[];
-    
-    const populationLabels = appliedFilterQuery.tokens
-      .filter(t => t.propertyKey === 'population' && t.operator === '=')
-      .flatMap(t => extractValuesFromToken(t));
-    const populationIds = populationLabels.map(label => getUuidFromLabel(label)).filter(Boolean) as string[];
+    // Convert the names in the filter tokens to IDs
+    const activityCategoryIds = getIds(appliedFilterQuery, 'activityCategory');
+    const activityTypeIds = getIds(appliedFilterQuery, 'activityType');
+    const venueIds = getIds(appliedFilterQuery, 'venue');
+    const populationIds = getIds(appliedFilterQuery, 'population');
     
     return {
       startDate,
       endDate,
       geographicAreaIds: selectedGeographicAreaId ? [selectedGeographicAreaId] : undefined,
-      activityCategoryIds: activityCategoryIds.length > 0 ? activityCategoryIds : undefined,
-      activityTypeIds: activityTypeIds.length > 0 ? activityTypeIds : undefined,
-      venueIds: venueIds.length > 0 ? venueIds : undefined,
-      populationIds: populationIds.length > 0 ? populationIds : undefined,
+      activityCategoryIds,
+      activityTypeIds,
+      venueIds,
+      populationIds,
     };
-  }, [appliedDateRange, appliedFilterQuery, selectedGeographicAreaId, getUuidFromLabel]);
+  }, [appliedDateRange, appliedFilterQuery, selectedGeographicAreaId, getIds]);
 
   // Fetch optimized wire format data
   const { data: wireFormat, isFetching: isFetchingMain } = useQuery({
@@ -677,38 +574,21 @@ export function EngagementDashboard({ runReportTrigger = 0, onLoadingChange }: E
         }
       }
       
-      // Extract filters from PropertyFilter tokens (convert labels to UUIDs)
-      // Support multiple values per property (OR logic within dimension)
-      // Tokens now contain comma-separated values, so we need to split them
+      // Convert the names in the filter tokens to IDs
       // IMPORTANT: Use appliedFilterQuery (not propertyFilterQuery) to ensure consistency with main query
-      const activityCategoryLabels = appliedFilterQuery.tokens
-        .filter(t => t.propertyKey === 'activityCategory' && t.operator === '=')
-        .flatMap(t => extractValuesFromToken(t));
-      const activityCategoryIds = activityCategoryLabels.map(label => getUuidFromLabel(label)).filter(Boolean) as string[];
-      
-      const activityTypeLabels = appliedFilterQuery.tokens
-        .filter(t => t.propertyKey === 'activityType' && t.operator === '=')
-        .flatMap(t => extractValuesFromToken(t));
-      const activityTypeIds = activityTypeLabels.map(label => getUuidFromLabel(label)).filter(Boolean) as string[];
-      
-      const venueLabels = appliedFilterQuery.tokens
-        .filter(t => t.propertyKey === 'venue' && t.operator === '=')
-        .flatMap(t => extractValuesFromToken(t));
-      const venueIds = venueLabels.map(label => getUuidFromLabel(label)).filter(Boolean) as string[];
-      
-      const populationLabels = appliedFilterQuery.tokens
-        .filter(t => t.propertyKey === 'population' && t.operator === '=')
-        .flatMap(t => extractValuesFromToken(t));
-      const populationIds = populationLabels.map(label => getUuidFromLabel(label)).filter(Boolean) as string[];
+      const activityCategoryIds = getIds(appliedFilterQuery, 'activityCategory');
+      const activityTypeIds = getIds(appliedFilterQuery, 'activityType');
+      const venueIds = getIds(appliedFilterQuery, 'venue');
+      const populationIds = getIds(appliedFilterQuery, 'population');
       
       return AnalyticsService.getGeographicAnalytics(
         selectedGeographicAreaId || undefined, // parentGeographicAreaId
         startDate,
         endDate,
-        activityCategoryIds.length > 0 ? activityCategoryIds : undefined,
-        activityTypeIds.length > 0 ? activityTypeIds : undefined,
-        venueIds.length > 0 ? venueIds : undefined,
-        populationIds.length > 0 ? populationIds : undefined,
+        activityCategoryIds,
+        activityTypeIds,
+        venueIds,
+        populationIds,
         geoBreakdownPage,
         geoBreakdownPageSize
       );
@@ -1085,19 +965,26 @@ export function EngagementDashboard({ runReportTrigger = 0, onLoadingChange }: E
       <Container
         header={<Header variant="h3">Filters and Grouping</Header>}
       >
-        <FilterGroupingPanel
-          filterProperties={filteringProperties}
-          groupingMode="additive"
-          groupingDimensions={groupingDimensionsConfig}
-          initialDateRange={dateRange}
-          initialFilterTokens={propertyFilterQuery}
-          initialGrouping={groupByDimensions}
-          onUpdate={handleFilterUpdate}
-          onRegisterTrigger={(trigger) => { triggerFilterUpdate.current = trigger; }}
-          isLoading={isLoading}
-          hideUpdateButton={true}
+        <SpaceBetween size="m">
+          <SavedReportsBar savedReports={savedReports} />
+          <FilterGroupingPanel
+            filterProperties={filterProperties}
+            groupingMode="additive"
+            groupingDimensions={groupingDimensionsConfig}
+            initialDateRange={dateRange}
+            initialFilterTokens={propertyFilterQuery}
+            initialGrouping={groupByDimensions}
+            onUpdate={handleFilterUpdate}
+            onRegisterTrigger={(trigger) => { triggerFilterUpdate.current = trigger; }}
+            onRegisterControls={(controls) => { filterControls.current = controls; }}
+            onStateChange={setPanelState}
+            onClearAll={savedReports.close}
+            extendUrl={savedReports.extendUrl}
+            isLoading={isLoading}
+            hideUpdateButton={true}
             suppressVenueOptions={user?.role === 'PII_RESTRICTED'}
-        />
+          />
+        </SpaceBetween>
       </Container>
 
       {/* Engagement Summary Table - Always visible */}

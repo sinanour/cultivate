@@ -53,3 +53,17 @@ export function getValidatedUUIDs(
 ): string[] {
     return searchParams.getAll(key).filter(isValidUUID);
 }
+
+/**
+ * Joins values into one comma-separated parameter. Commas within a value, such as a venue called "Hall, North Wing",
+ * are escaped with a backslash; read the parameter with `splitParamValues`.
+ */
+export function joinParamValues(values: string[]): string {
+    return values.map(value => value.replace(/[\\,]/g, '\\$&')).join(',');
+}
+
+/** Splits a comma-separated parameter into its values. Also reads parameters written without escaping. */
+export function splitParamValues(param: string): string[] {
+    const values = param.match(/(?:\\[\\,]|[^,])+/g) ?? [];
+    return values.map(value => value.replace(/\\([\\,])/g, '$1').trim()).filter(value => value.length > 0);
+}

@@ -1560,6 +1560,55 @@ Removes the participant from the activity entirely (all roles and periods).
 
 **Note**: The `geographicAreaId` filter parameter is not currently implemented for this endpoint.
 
+## Saved Reports
+
+Saved filters for the engagement and growth reports. See `.kiro/specs/saved-reports/design.md`.
+
+| Endpoint | Who |
+|---|---|
+| **GET** `/api/v1/saved-reports?reportType=ENGAGEMENT\|GROWTH` (type optional) | All roles: own, shared and public reports |
+| **GET** `/api/v1/saved-reports/:id` | All roles, with access to the report |
+| **POST** `/api/v1/saved-reports` | EDITOR, ADMINISTRATOR |
+| **PUT** `/api/v1/saved-reports/:id` | EDITOR, ADMINISTRATOR: the owner and those who can edit it |
+| **DELETE** `/api/v1/saved-reports/:id` → 204 | The owner (EDITOR, ADMINISTRATOR) |
+| **GET** `/api/v1/saved-reports/shareable-users` → `[{ id, name, email, canEdit }]` | EDITOR, ADMINISTRATOR |
+
+**Create** (update takes the same fields except `reportType`, all optional, plus `version`):
+
+```json
+{
+  "name": "Study circles, last 90 days",
+  "reportType": "ENGAGEMENT",
+  "filter": {
+    "dateRange": { "type": "relative", "amount": 90, "unit": "day" },
+    "activityCategoryIds": [],
+    "activityTypeIds": ["uuid"],
+    "venueIds": [],
+    "populationIds": [],
+    "groupBy": ["activityType", "venue"]
+  },
+  "isPublic": false,
+  "shares": [{ "userId": "uuid", "access": "VIEW | EDIT" }]
+}
+```
+
+* `dateRange` is `{ "type": "absolute", "startDate": "2026-01-01", "endDate": "2026-03-31" }`,
+  `{ "type": "relative", "amount": 1-10000, "unit": "day | week | month | year" }`, or `null` for all time.
+* `groupBy` for ENGAGEMENT is a list of `activityCategory`, `activityType`, `venue`, `geographicArea`. For GROWTH it is one
+  of `all`, `type`, `category`, `ageCohort`, and the filter also has a `period`: `DAY`, `WEEK`, `MONTH`, `YEAR`.
+* `filter` and `shares` replace what was stored. Only the owner may send `isPublic` or `shares`.
+
+**Response**: the stored fields plus `id`, `version`, `createdAt`, `updatedAt`, and
+
+* `access`: `OWNER`, `EDIT` or `VIEW` for the caller.
+* `owner`: `{ id, name }`. `name` may be null for roles that cannot look up users.
+* `filterNames`: names by ID for the records in the filter, without those that are gone or that the caller may not see.
+* `shares`: `[{ userId, name, access }]`, for the owner only.
+
+**Errors:** 400 `VALIDATION_ERROR`, 400 `DUPLICATE_NAME` (the owner already has a report of this type with the name),
+400 `INVALID_REFERENCE` (unknown user in `shares`), 403 `FORBIDDEN`, 404 `NOT_FOUND` (also without access),
+409 `VERSION_CONFLICT`.
+
 ## Synchronization
 
 ### Batch Sync

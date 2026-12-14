@@ -217,7 +217,7 @@ export function UserList() {
       >
         Are you sure you want to remove user{" "}
         <strong>{userToDelete ? getDisplayName(userToDelete) : ""}</strong>?
-        This action cannot be undone.
+        Their saved reports are removed too, including those others use. This action cannot be undone.
       </Modal>
     </>
   );
