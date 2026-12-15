@@ -16,6 +16,7 @@ import { AuthService } from '../services/auth/auth.service';
 import IconAnimation from '../components/common/IconAnimation';
 import PasswordResetPage from './PasswordResetPage';
 import { Popover } from '@cloudscape-design/components';
+import * as awsui from '@cloudscape-design/design-tokens';
 
 type AnimationPhase = 'idle' | 'formFadeOut' | 'iconAnimation' | 'complete';
 
@@ -245,7 +246,7 @@ export default function LoginPage() {
                         Forgot Password?
                       </Link>
                     ) : (
-                      <span style={{ color: '#687078', cursor: 'default' }}>Forgot Password?</span>
+                      <span style={{ color: awsui.colorTextInteractiveDisabled, cursor: 'default' }}>Forgot Password?</span>
                     )}
                   </Box>
                   <Popover

@@ -19,6 +19,7 @@ model User {
   passwordHash              String
   role                      UserRole
   lastInvalidationTimestamp DateTime?
+  theme                     ThemePreference              @default(SYSTEM)
   createdAt                 DateTime                     @default(now())
   updatedAt                 DateTime                     @updatedAt
   auditLogs                 AuditLog[]
@@ -37,6 +38,13 @@ enum UserRole {
   EDITOR
   READ_ONLY
   PII_RESTRICTED
+}
+
+// The colour scheme of the web app. SYSTEM follows the device's light or dark setting.
+enum ThemePreference {
+  SYSTEM
+  LIGHT
+  DARK
 }
 
 // User Geographic Authorization model for granular geographic access control

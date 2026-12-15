@@ -4,7 +4,7 @@ import { AuthMiddleware } from '../middleware/auth.middleware';
 import { AuthorizationMiddleware } from '../middleware/authorization.middleware';
 import { AuditLoggingMiddleware } from '../middleware/audit-logging.middleware';
 import { ValidationMiddleware } from '../middleware/validation.middleware';
-import { UserCreateSchema, UserUpdateSchema, UserProfileUpdateSchema, UuidParamSchema } from '../utils/validation.schemas';
+import { UserCreateSchema, UserUpdateSchema, UserProfileUpdateSchema, UserPreferencesUpdateSchema, UuidParamSchema } from '../utils/validation.schemas';
 import { AuthenticatedRequest } from '../types/express.types';
 
 export class UserRoutes {
@@ -34,6 +34,14 @@ export class UserRoutes {
       ValidationMiddleware.validateBody(UserProfileUpdateSchema),
       this.auditLoggingMiddleware.logEntityModification('USER_PROFILE'),
       this.updateProfile.bind(this)
+    );
+
+    // Unlike the profile, preferences only change how the app looks: they are not audited and do not end undo
+    this.router.put(
+      '/me/preferences',
+      this.authMiddleware.authenticate(),
+      ValidationMiddleware.validateBody(UserPreferencesUpdateSchema),
+      this.updatePreferences.bind(this)
     );
 
     // All user management endpoints require ADMINISTRATOR role
@@ -265,6 +273,27 @@ export class UserRoutes {
       res.status(500).json({
         code: 'INTERNAL_ERROR',
         message: 'An error occurred while updating profile',
+        details: {},
+      });
+    }
+  }
+
+  private async updatePreferences(req: AuthenticatedRequest, res: Response) {
+    try {
+      const userId = req.user!.userId;
+      const profile = await this.userService.updateCurrentUserPreferences(userId, req.body);
+      res.status(200).json({ success: true, data: profile });
+    } catch (error) {
+      if (error instanceof Error && error.message === 'User not found') {
+        return res.status(404).json({
+          code: 'NOT_FOUND',
+          message: error.message,
+          details: {},
+        });
+      }
+      res.status(500).json({
+        code: 'INTERNAL_ERROR',
+        message: 'An error occurred while updating preferences',
         details: {},
       });
     }

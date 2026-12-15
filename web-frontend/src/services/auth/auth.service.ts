@@ -166,7 +166,7 @@ export class AuthService {
         localStorage.setItem(this.TOKEN_KEY, JSON.stringify(tokens));
     }
 
-    private static storeUser(user: User): void {
+    static storeUser(user: User): void {
         localStorage.setItem(this.USER_KEY, JSON.stringify(user));
     }
 

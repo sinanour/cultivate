@@ -1,0 +1,8 @@
+@use '@cloudscape-design/design-tokens' as awsui;
+
+// Leaflet draws popups white with dark text, which would leave Cloudscape's light text unreadable in the dark theme
+.leaflet-container .leaflet-popup-content-wrapper,
+.leaflet-container .leaflet-popup-tip {
+  background: awsui.$color-background-popover;
+  color: awsui.$color-text-body-default;
+}

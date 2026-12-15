@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import "./inlineEditors.css";
+import "./inlineEditors.scss";
 import Input from "@cloudscape-design/components/input";
 import Select, { type SelectProps } from "@cloudscape-design/components/select";
 import DatePicker from "@cloudscape-design/components/date-picker";
@@ -96,7 +96,7 @@ export function dateEdit<T>(
     },
     editingCell: (item, { currentValue, setValue }) => (
       // The calendar is as wide as the date picker, so keep the picker wide enough for a whole month
-      // (it overlaps the next column if its own is narrower, see inlineEditors.css) and render the calendar
+      // (it overlaps the next column if its own is narrower, see inlineEditors.scss) and render the calendar
       // outside the table, so the row does not clip it.
       <div
         className="cultivate-date-editor"

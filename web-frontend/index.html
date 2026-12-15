@@ -12,6 +12,19 @@
     <title>Cultivate</title>
   </head>
   <body>
+    <script>
+      // Shows the page in the user's theme before the app loads, so that it does not flash light first. In <body>, as
+      // the class goes there: Cloudscape sets the light colours on <body>.
+      // Keep in step with useApplyTheme.
+      (function () {
+        var theme;
+        try {
+          theme = JSON.parse(localStorage.getItem('authUser') || '{}').theme;
+        } catch (e) {}
+        var dark = theme === 'DARK' || (theme !== 'LIGHT' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        if (dark) document.body.classList.add('awsui-dark-mode');
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

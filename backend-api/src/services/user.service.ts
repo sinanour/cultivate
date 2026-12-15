@@ -1,4 +1,4 @@
-import { User, UserRole, AuthorizationRuleType } from '@prisma/client';
+import { User, UserRole, AuthorizationRuleType, ThemePreference } from '@prisma/client';
 import bcrypt from 'bcrypt';
 import { UserRepository } from '../repositories/user.repository';
 import { UserGeographicAuthorizationRepository } from '../repositories/user-geographic-authorization.repository';
@@ -28,6 +28,10 @@ interface UpdateProfileData {
   displayName?: string | null;
   currentPassword?: string;
   newPassword?: string;
+}
+
+interface UpdatePreferencesData {
+  theme: ThemePreference;
 }
 
 export class UserService {
@@ -267,6 +271,17 @@ export class UserService {
     }
 
     const updated = await this.userRepository.update(userId, updateData);
+    const { passwordHash: _, ...userWithoutPassword } = updated;
+    return userWithoutPassword;
+  }
+
+  async updateCurrentUserPreferences(userId: string, data: UpdatePreferencesData): Promise<Omit<User, 'passwordHash'>> {
+    const existing = await this.userRepository.findById(userId);
+    if (!existing) {
+      throw new Error('User not found');
+    }
+
+    const updated = await this.userRepository.update(userId, { theme: data.theme });
     const { passwordHash: _, ...userWithoutPassword } = updated;
     return userWithoutPassword;
   }

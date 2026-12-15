@@ -117,6 +117,14 @@ export const UserProfileUpdateSchema = z.object({
   }
 );
 
+// Personal settings that only change how the web app looks, so they can be changed without the confirmation that
+// account changes need
+export const UserPreferencesUpdateSchema = z.object({
+  theme: z.enum(['SYSTEM', 'LIGHT', 'DARK'], {
+    error: 'Theme must be SYSTEM, LIGHT, or DARK',
+  }),
+});
+
 // Participant schemas
 export const ParticipantCreateSchema = z.object({
   name: z.string().min(1, 'Name is required').max(200, 'Name must be at most 200 characters'),

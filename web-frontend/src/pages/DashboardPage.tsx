@@ -6,6 +6,7 @@ import Box from '@cloudscape-design/components/box';
 import Icon from '@cloudscape-design/components/icon';
 import { useAuth } from '../hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
+import * as awsui from '@cloudscape-design/design-tokens';
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -114,28 +115,28 @@ export default function DashboardPage() {
               cursor: 'pointer',
               transition: 'all 0.15s ease',
               borderRadius: '8px',
-              border: '1px solid #e9ebed',
-              backgroundColor: '#ffffff',
+              border: `1px solid ${awsui.colorBorderDividerDefault}`,
+              backgroundColor: awsui.colorBackgroundContainerContent,
               padding: '20px',
             }}
             onMouseEnter={(e) => {
               e.currentTarget.style.cursor = 'pointer';
-              e.currentTarget.style.backgroundColor = 'rgba(0, 7, 22, 0.04)';
+              e.currentTarget.style.backgroundColor = awsui.colorBackgroundDropdownItemHover;
               e.currentTarget.style.transform = 'translateY(-2px)';
               e.currentTarget.style.boxShadow = '0 4px 8px rgba(0, 0, 0, 0.1)';
             }}
             onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = '#ffffff';
+              e.currentTarget.style.backgroundColor = awsui.colorBackgroundContainerContent;
               e.currentTarget.style.transform = 'translateY(0)';
               e.currentTarget.style.boxShadow = 'none';
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '16px', cursor: 'pointer' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: '48px', cursor: 'pointer', color: '#0972d3' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: '48px', cursor: 'pointer', color: awsui.colorTextLinkDefault }}>
                 <Icon name={link.icon as any} size="big" />
               </div>
               <SpaceBetween size="xs">
-                <div style={{ fontSize: '18px', fontWeight: 'bold', color: '#0972d3' }}>
+                <div style={{ fontSize: '18px', fontWeight: 'bold', color: awsui.colorTextLinkDefault }}>
                   {link.title}
                 </div>
                 <Box variant="small" color="text-body-secondary">

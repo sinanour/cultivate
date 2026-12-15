@@ -46,6 +46,7 @@ import { useSavedReports } from '../../hooks/useSavedReports';
 import type { ReportState } from '../../utils/saved-report.utils';
 import { PullToRefreshWrapper } from '../common/PullToRefreshWrapper';
 import { invalidatePageCaches, getDashboardQueryKeys } from '../../utils/cache-invalidation.utils';
+import * as awsui from '@cloudscape-design/design-tokens';
 
 // Helper function to convert YYYY-MM-DD to ISO datetime string
 function toISODateTime(dateString: string, isEndOfDay = false): string {
@@ -1570,7 +1571,7 @@ export function EngagementDashboard({ runReportTrigger = 0, onLoadingChange }: E
                   left: 0,
                   right: 0,
                   bottom: 0,
-                  backgroundColor: 'rgba(255, 255, 255, 0.7)',
+                  backgroundColor: `color-mix(in srgb, ${awsui.colorBackgroundContainerContent} 70%, transparent)`,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',

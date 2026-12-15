@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { BREAKPOINTS } from '../../utils/responsive';
-import styles from './ResponsiveFormContainer.mobile.module.css';
+import styles from './ResponsiveFormContainer.mobile.module.scss';
 
 interface ResponsiveFormContainerProps {
   children: ReactNode;

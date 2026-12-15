@@ -5,6 +5,7 @@ import SideNavigation, { type SideNavigationProps } from '@cloudscape-design/com
 import TopNavigation from '@cloudscape-design/components/top-navigation';
 import Spinner from '@cloudscape-design/components/spinner';
 import Icon from '@cloudscape-design/components/icon';
+import * as awsui from '@cloudscape-design/design-tokens';
 import { useAuth } from '../../hooks/useAuth';
 import { useConnectionStatus } from '../../hooks/useConnectionStatus';
 import { useGlobalGeographicFilter } from '../../hooks/useGlobalGeographicFilter';
@@ -15,7 +16,7 @@ import { ConfirmationDialog } from '../common/ConfirmationDialog';
 import { UndoIcon } from './UndoIcon';
 import { InAppLinks } from './InAppLinks';
 import { GeographicAreaFilterSelector } from './GeographicAreaFilterSelector';
-import styles from './AppLayout.mobile.module.css';
+import styles from './AppLayout.mobile.module.scss';
 
 export function AppLayout() {
   const location = useLocation();
@@ -145,7 +146,7 @@ export function AppLayout() {
           // CloudScape's bar is shorter on tablets; fill the space above the filter bar, which sticks at 56px
           minHeight: isMobile ? undefined : '56px',
           zIndex: 1001,
-          backgroundColor: '#ffffff',
+          backgroundColor: awsui.colorBackgroundContainerContent,
         }}
       >
         <TopNavigation
@@ -228,8 +229,8 @@ export function AppLayout() {
           top: isMobile ? 'auto' : '56px',
           zIndex: 1000,
           padding: isMobile ? '12px 16px' : '8px 20px',
-          borderBottom: '2px solid #e9ebed',
-          backgroundColor: selectedGeographicAreaId ? '#f1fdf6' : '#ffffff',
+          borderBottom: `2px solid ${awsui.colorBorderDividerDefault}`,
+          backgroundColor: selectedGeographicAreaId ? awsui.colorBackgroundStatusSuccess : awsui.colorBackgroundContainerContent,
           boxShadow: '0 1px 1px 0 rgba(0,28,36,0.3)',
           transition: 'background-color 0.2s ease',
         }}

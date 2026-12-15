@@ -2,7 +2,7 @@ import { type ReactNode } from 'react';
 import Table, { type TableProps } from '@cloudscape-design/components/table';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { BREAKPOINTS } from '../../utils/responsive';
-import styles from './ResponsiveTable.mobile.module.css';
+import styles from './ResponsiveTable.mobile.module.scss';
 
 // Type constraint to ensure items have an id property for React keys
 type ItemWithId = { id: string };

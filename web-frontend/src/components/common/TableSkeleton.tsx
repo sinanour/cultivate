@@ -1,4 +1,5 @@
 import Box from '@cloudscape-design/components/box';
+import * as awsui from '@cloudscape-design/design-tokens';
 
 interface TableSkeletonProps {
   rows?: number;
@@ -17,7 +18,7 @@ export function TableSkeleton({ rows = 5, columns = 4 }: TableSkeletonProps) {
                 style={{
                   flex: 1,
                   height: '20px',
-                  backgroundColor: '#e9ebed',
+                  backgroundColor: awsui.colorBorderDividerDefault,
                   borderRadius: '4px',
                   animation: 'pulse 1.5s ease-in-out infinite',
                 }}

@@ -1,4 +1,4 @@
-import { PrismaClient, UserRole } from '@prisma/client';
+import { PrismaClient, UserRole, ThemePreference } from '@prisma/client';
 import { UserService } from '../../services/user.service';
 import { UserRepository } from '../../repositories/user.repository';
 import { UserGeographicAuthorizationRepository } from '../../repositories/user-geographic-authorization.repository';
@@ -188,6 +188,35 @@ describe('User Profile Management Integration Tests', () => {
 
       const updatedUser = await prisma.user.findUnique({ where: { id: testUserId } });
       expect(updatedUser?.passwordHash).toBe(originalHash);
+    });
+  });
+
+  describe('updateCurrentUserPreferences', () => {
+    it('defaults the theme to the system setting', async () => {
+      const profile = await userService.getCurrentUserProfile(testUserId);
+      expect(profile.theme).toBe(ThemePreference.SYSTEM);
+    });
+
+    it('should update the theme without changing the profile', async () => {
+      const before = await prisma.user.findUniqueOrThrow({ where: { id: testUserId } });
+
+      const updated = await userService.updateCurrentUserPreferences(testUserId, { theme: ThemePreference.DARK });
+
+      expect(updated.theme).toBe(ThemePreference.DARK);
+      expect((updated as any).passwordHash).toBeUndefined();
+      const after = await prisma.user.findUniqueOrThrow({ where: { id: testUserId } });
+      expect(after.theme).toBe(ThemePreference.DARK);
+      expect(after.displayName).toBe(before.displayName);
+      expect(after.passwordHash).toBe(before.passwordHash);
+      expect(after.lastInvalidationTimestamp).toEqual(before.lastInvalidationTimestamp);
+
+      await userService.updateCurrentUserPreferences(testUserId, { theme: ThemePreference.SYSTEM });
+    });
+
+    it('should throw error when user not found', async () => {
+      await expect(
+        userService.updateCurrentUserPreferences('non-existent-id', { theme: ThemePreference.LIGHT })
+      ).rejects.toThrow('User not found');
     });
   });
 });

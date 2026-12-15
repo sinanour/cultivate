@@ -1,3 +1,5 @@
+@use '@cloudscape-design/design-tokens' as awsui;
+
 /* Mobile card-based table layout */
 
 @media (max-width: 767px) {
@@ -9,8 +11,8 @@
   }
   
   .mobileCard {
-    background: white;
-    border: 1px solid #e9ebed;
+    background: awsui.$color-background-container-content;
+    border: 1px solid awsui.$color-border-divider-default;
     border-radius: 8px;
     padding: 16px;
     box-shadow: 0 1px 1px 0 rgba(0, 28, 36, 0.1);
@@ -20,15 +22,15 @@
   }
   
   .mobileCard:hover {
-    background: #fafafa;
+    background: awsui.$color-background-dropdown-item-hover;
   }
   
   .mobileCard:active {
-    background: #f0f0f0;
+    background: awsui.$color-background-dropdown-item-selected;
   }
   
   .mobileCard:focus {
-    outline: 2px solid #0972d3;
+    outline: 2px solid awsui.$color-border-item-focused;
     outline-offset: 2px;
   }
   
@@ -37,7 +39,7 @@
     font-size: 16px;
     line-height: 1.4;
     margin-bottom: 8px;
-    color: #0972d3;
+    color: awsui.$color-text-link-default;
   }
   
   .cardDetails {
@@ -46,7 +48,7 @@
     gap: 6px;
     font-size: 14px;
     line-height: 1.4;
-    color: #5f6b7a;
+    color: awsui.$color-text-body-secondary;
   }
   
   .cardDetail {
@@ -57,7 +59,7 @@
   
   .cardDetailLabel {
     font-weight: 500;
-    color: #414d5c;
+    color: awsui.$color-text-label;
     min-width: 80px;
   }
   
@@ -71,7 +73,7 @@
     gap: 8px;
     margin-top: 12px;
     padding-top: 12px;
-    border-top: 1px solid #e9ebed;
+    border-top: 1px solid awsui.$color-border-divider-default;
   }
   
   .cardAction {

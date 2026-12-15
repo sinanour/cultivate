@@ -342,6 +342,15 @@ describe('Undo', () => {
         expect(await latest(f.editorToken)).toBeNull();
     });
 
+    it('keeps the undo when the user changes how the app looks', async () => {
+        await call('put', `/venues/${f.venueA}`, { address: 'Before theme change' });
+        const before = await latest();
+        const res = await call('put', '/users/me/preferences', { theme: 'DARK' });
+        expect([res.status, res.body.data.theme]).toEqual([200, 'DARK']);
+        expect(await latest()).toEqual(before);
+        await call('put', '/users/me/preferences', { theme: 'SYSTEM' });
+    });
+
     it('is refused to users who cannot edit', async () => {
         expect((await request(app).get('/api/v1/undo')).status).toBe(401);
     });
@@ -349,6 +358,7 @@ describe('Undo', () => {
     it('covers every API route that changes data', () => {
         const readOnly = [
             /^\/auth\//, // sessions, not data
+            /^\/users\/me\/preferences$/, // how the app looks, not data
             /^\/undo\/(redo)?$/,
             /^\/analytics\//,
             /^\/geographic-areas\/batch-(ancestors|details)$/,

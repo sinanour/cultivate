@@ -58,6 +58,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
         setTokens(storedTokens);
         setUser(storedUser);
         setIsLoading(false);
+        // The stored user may be out of date, such as its theme after a change on another device: catch up quietly
+        AuthService.fetchCurrentUser()
+          .then((freshUser) => setUser((current) => (current ? freshUser : current)))
+          .catch(() => {});
       }
     } else {
       setIsLoading(false);
@@ -100,7 +104,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const updateUser = (updatedUser: User) => {
     setUser(updatedUser);
     // Also update localStorage so it persists across page reloads
-    localStorage.setItem('user', JSON.stringify(updatedUser));
+    AuthService.storeUser(updatedUser);
   };
 
   const value = {

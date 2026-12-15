@@ -60,6 +60,8 @@ describe('AuthContext', () => {
     vi.spyOn(AuthService, 'getStoredTokens').mockReturnValue(mockTokens);
     vi.spyOn(AuthService, 'getCurrentUser').mockReturnValue(mockUser);
     vi.spyOn(AuthService, 'isTokenExpired').mockReturnValue(false);
+    // Never answers, so the stored user stays
+    vi.spyOn(AuthService, 'fetchCurrentUser').mockReturnValue(new Promise(() => {}));
 
     render(
       <QueryClientProvider client={queryClient}>
@@ -74,6 +76,24 @@ describe('AuthContext', () => {
     });
 
     expect(screen.getByTestId('user')).toHaveTextContent('Test User');
+  });
+
+  it('should catch up with changes to the stored user, such as its theme', async () => {
+    const storedUser = { id: '1', email: 'test@example.com', role: 'EDITOR' as const, theme: 'LIGHT' as const };
+    vi.spyOn(AuthService, 'getStoredTokens').mockReturnValue({ accessToken: 'a', refreshToken: 'r' });
+    vi.spyOn(AuthService, 'getCurrentUser').mockReturnValue(storedUser as any);
+    vi.spyOn(AuthService, 'isTokenExpired').mockReturnValue(false);
+    vi.spyOn(AuthService, 'fetchCurrentUser').mockResolvedValue({ ...storedUser, theme: 'DARK' } as any);
+
+    const { result } = renderHook(() => useAuth(), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>{children}</AuthProvider>
+        </QueryClientProvider>
+      ),
+    });
+
+    await waitFor(() => expect(result.current.user?.theme).toBe('DARK'));
   });
 
   it('should refresh expired token on mount', async () => {

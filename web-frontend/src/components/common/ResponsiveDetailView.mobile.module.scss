@@ -1,3 +1,5 @@
+@use '@cloudscape-design/design-tokens' as awsui;
+
 /* Mobile detail view layout styles */
 
 /* Desktop detail view (default) - preserve existing layouts */
@@ -43,7 +45,7 @@
   
   .mobileDetail :global(.related-item) {
     padding: 12px;
-    border-bottom: 1px solid #e9ebed;
+    border-bottom: 1px solid awsui.$color-border-divider-default;
     min-height: 44px;
   }
   

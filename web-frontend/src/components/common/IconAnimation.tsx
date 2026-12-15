@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import * as awsui from '@cloudscape-design/design-tokens';
 
 interface IconAnimationProps {
   onComplete: () => void;
@@ -44,7 +45,7 @@ export default function IconAnimation({ onComplete }: IconAnimationProps) {
         alignItems: 'center',
         backgroundColor: '#0B1F3B',
         zIndex: 9999,
-        animation: isReady ? 'fadeToWhite 1000ms ease-in-out 2000ms forwards' : 'none',
+        animation: isReady ? 'fadeToBackground 1000ms ease-in-out 2000ms forwards' : 'none',
       }}
     >
       <svg
@@ -108,9 +109,9 @@ export default function IconAnimation({ onComplete }: IconAnimationProps) {
             opacity: 1;
           }
         }
-        @keyframes fadeToWhite {
+        @keyframes fadeToBackground {
           to {
-            background-color: #ffffff;
+            background-color: ${awsui.colorBackgroundLayoutMain};
           }
         }
       `}</style>

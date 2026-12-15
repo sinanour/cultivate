@@ -1,3 +1,5 @@
+@use '@cloudscape-design/design-tokens' as awsui;
+
 /* Mobile form layout styles */
 
 /* Desktop form (default) - preserve existing layouts */
@@ -43,9 +45,9 @@
     gap: 12px;
     position: sticky;
     bottom: 0;
-    background: white;
+    background: awsui.$color-background-container-content;
     padding: 16px;
-    border-top: 1px solid #e9ebed;
+    border-top: 1px solid awsui.$color-border-divider-default;
     margin: 0 -16px;
     box-shadow: 0 -2px 4px rgba(0, 0, 0, 0.05);
   }

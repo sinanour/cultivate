@@ -1,4 +1,4 @@
-import { UserRole } from '@prisma/client';
+import { ThemePreference, UserRole } from '@prisma/client';
 
 export interface LoginCredentials {
     email: string;
@@ -39,6 +39,7 @@ export interface UserInfo {
     displayName?: string | null;
     email: string;
     role: UserRole;
+    theme: ThemePreference;
     createdAt: Date;
     updatedAt: Date;
 }

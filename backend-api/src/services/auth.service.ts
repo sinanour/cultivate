@@ -166,6 +166,7 @@ export class AuthService {
           displayName: user.displayName,
           email: user.email,
           role: user.role,
+          theme: user.theme,
           createdAt: user.createdAt,
           updatedAt: user.updatedAt,
       };

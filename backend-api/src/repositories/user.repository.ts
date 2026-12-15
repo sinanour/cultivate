@@ -1,4 +1,4 @@
-import { PrismaClient, User, UserRole } from '@prisma/client';
+import { PrismaClient, User, UserRole, ThemePreference } from '@prisma/client';
 
 export class UserRepository {
   constructor(private prisma: PrismaClient) {}
@@ -29,7 +29,7 @@ export class UserRepository {
 
   async update(
     id: string,
-    data: { displayName?: string | null; email?: string; passwordHash?: string; role?: UserRole; lastInvalidationTimestamp?: Date }
+    data: { displayName?: string | null; email?: string; passwordHash?: string; role?: UserRole; lastInvalidationTimestamp?: Date; theme?: ThemePreference }
   ): Promise<User> {
     return this.prisma.user.update({
       where: { id },

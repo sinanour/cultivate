@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { BREAKPOINTS } from '../../utils/responsive';
-import styles from './ResponsiveDetailView.mobile.module.css';
+import styles from './ResponsiveDetailView.mobile.module.scss';
 
 interface ResponsiveDetailViewProps {
   children: ReactNode;

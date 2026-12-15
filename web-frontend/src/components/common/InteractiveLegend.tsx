@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import * as awsui from '@cloudscape-design/design-tokens';
 
 export interface LegendItem {
   name: string;
@@ -47,11 +48,11 @@ const LegendItemComponent: React.FC<LegendItemProps> = ({ item, isVisible, onCli
         transition: 'opacity 0.2s ease, background-color 0.2s ease',
         padding: '4px 8px',
         borderRadius: '4px',
-        backgroundColor: isHovered ? 'rgba(0, 0, 0, 0.05)' : 'transparent',
+        backgroundColor: isHovered ? awsui.colorBackgroundDropdownItemHover : 'transparent',
         outline: 'none',
       }}
       onFocus={(e) => {
-        e.currentTarget.style.boxShadow = '0 0 0 2px #0972d3';
+        e.currentTarget.style.boxShadow = `0 0 0 2px ${awsui.colorBorderItemFocused}`;
       }}
       onBlur={(e) => {
         e.currentTarget.style.boxShadow = 'none';

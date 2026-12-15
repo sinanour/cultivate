@@ -1,5 +1,6 @@
 import { ExpandableSection } from '@cloudscape-design/components';
 import Table from '@cloudscape-design/components/table';
+import * as awsui from '@cloudscape-design/design-tokens';
 
 interface LegendItem {
   id: string;
@@ -66,7 +67,7 @@ export function MapLegend({ title, items, expanded, onExpandedChange }: MapLegen
                     flexShrink: 0,
                   }}
                 />
-                <span style={{ fontSize: '13px', color: '#333' }}>
+                <span style={{ fontSize: '13px', color: awsui.colorTextBodyDefault }}>
                   {item.name}
                 </span>
               </div>

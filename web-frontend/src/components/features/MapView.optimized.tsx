@@ -4,6 +4,8 @@ import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import MarkerClusterGroup from 'react-leaflet-cluster';
 import { Icon, divIcon, point, type LatLngBoundsExpression } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import '../../styles/leaflet-theme.scss';
+import * as awsui from '@cloudscape-design/design-tokens';
 import Box from '@cloudscape-design/components/box';
 import Link from '@cloudscape-design/components/link';
 import Spinner from '@cloudscape-design/components/spinner';
@@ -907,7 +909,7 @@ export function MapView({
           left: '50%',
           transform: 'translate(-50%, -50%)',
           zIndex: 1000,
-          background: 'white',
+          background: awsui.colorBackgroundContainerContent,
           padding: '20px',
           borderRadius: '8px',
           boxShadow: '0 2px 8px rgba(0,0,0,0.15)',

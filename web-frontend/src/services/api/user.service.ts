@@ -1,4 +1,4 @@
-import type { User, UserRole } from '../../types';
+import type { ThemePreference, User, UserRole } from '../../types';
 import { ApiClient } from './api.client';
 
 interface AuthorizationRuleInput {
@@ -55,5 +55,10 @@ export class UserService {
 
     static async updateCurrentUserProfile(data: UpdateProfileData): Promise<User> {
         return ApiClient.put<User>('/users/me/profile', data);
+    }
+
+    /** Unlike profile changes, these do not end the user's undo */
+    static async updateCurrentUserPreferences(data: { theme: ThemePreference }): Promise<User> {
+        return ApiClient.put<User>('/users/me/preferences', data);
     }
 }

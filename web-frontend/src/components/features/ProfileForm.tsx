@@ -12,13 +12,22 @@ import Alert from '@cloudscape-design/components/alert';
 import Box from '@cloudscape-design/components/box';
 import ColumnLayout from '@cloudscape-design/components/column-layout';
 import Modal from '@cloudscape-design/components/modal';
-import type { User } from '../../types';
+import type { ThemePreference, User } from '../../types';
 import { UserService } from '../../services/api/user.service';
 import { AuthService } from '../../services/auth/auth.service';
 import { useNotification } from '../../hooks/useNotification';
 import { useAuth } from '../../hooks/useAuth';
 import { ConfirmationDialog } from '../common/ConfirmationDialog';
+import { ThemeSettings } from './ThemeSettings';
 import { formatDate } from '../../utils/date.utils';
+
+type AccountUpdate = Parameters<typeof UserService.updateCurrentUserProfile>[0];
+
+/** The account and the theme are saved separately: only account changes end the user's undo */
+interface ProfileUpdate {
+  account?: AccountUpdate;
+  theme?: ThemePreference;
+}
 
 interface ProfileFormProps {
   user: User;
@@ -35,8 +44,9 @@ export function ProfileForm({ user, onSuccess, onCancel }: ProfileFormProps) {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  
-  const [pendingUpdate, setPendingUpdate] = useState<Parameters<typeof UserService.updateCurrentUserProfile>[0] | null>(null);
+  const [theme, setTheme] = useState<ThemePreference>(user.theme ?? 'SYSTEM');
+
+  const [pendingUpdate, setPendingUpdate] = useState<ProfileUpdate | null>(null);
   const [displayNameError, setDisplayNameError] = useState('');
   const [currentPasswordError, setCurrentPasswordError] = useState('');
   const [newPasswordError, setNewPasswordError] = useState('');
@@ -48,15 +58,17 @@ export function ProfileForm({ user, onSuccess, onCancel }: ProfileFormProps) {
   // Track initial values for dirty state detection
   const initialValues = useMemo(() => ({
     displayName: user.displayName || '',
-  }), [user.displayName]);
+    theme: user.theme ?? 'SYSTEM',
+  }), [user.displayName, user.theme]);
 
   // Check if form is dirty
   const isDirty = useMemo(() => {
     return displayName !== initialValues.displayName ||
+           theme !== initialValues.theme ||
            currentPassword !== '' ||
            newPassword !== '' ||
            confirmPassword !== '';
-  }, [displayName, currentPassword, newPassword, confirmPassword, initialValues]);
+  }, [displayName, theme, currentPassword, newPassword, confirmPassword, initialValues]);
 
   // Navigation guard
   const blocker = useBlocker(({ currentLocation, nextLocation }) => {
@@ -70,8 +82,12 @@ export function ProfileForm({ user, onSuccess, onCancel }: ProfileFormProps) {
   }, [blocker.state]);
 
   const updateMutation = useMutation({
-    mutationFn: (data: { displayName?: string | null; currentPassword?: string; newPassword?: string }) =>
-      UserService.updateCurrentUserProfile(data),
+    mutationFn: async ({ account, theme }: ProfileUpdate): Promise<User> => {
+      // The account first: if its password is wrong, nothing is saved
+      let updated = account ? await UserService.updateCurrentUserProfile(account) : undefined;
+      if (theme) updated = await UserService.updateCurrentUserPreferences({ theme });
+      return updated!;
+    },
     onSuccess: (updatedUser: User) => {
       // Update React Query cache
       queryClient.setQueryData(['user-profile'], updatedUser);
@@ -159,7 +175,7 @@ export function ProfileForm({ user, onSuccess, onCancel }: ProfileFormProps) {
       return;
     }
 
-    const updateData: { displayName?: string | null; currentPassword?: string; newPassword?: string } = {};
+    const updateData: AccountUpdate = {};
 
     // Include displayName if changed (including empty string to clear)
     if (displayName !== (user.displayName || '')) {
@@ -172,14 +188,23 @@ export function ProfileForm({ user, onSuccess, onCancel }: ProfileFormProps) {
       updateData.newPassword = newPassword;
     }
 
+    const update: ProfileUpdate = {
+      account: Object.keys(updateData).length > 0 ? updateData : undefined,
+      theme: theme !== initialValues.theme ? theme : undefined,
+    };
+
     // Only submit if there are changes
-    if (Object.keys(updateData).length === 0) {
+    if (!update.account && !update.theme) {
       showError('No changes to save');
       return;
     }
 
-    // Account changes cannot be undone, so ask first
-    setPendingUpdate(updateData);
+    // Account changes cannot be undone, so ask first. The theme only changes how the app looks, and keeps the undo.
+    if (update.account) {
+      setPendingUpdate(update);
+    } else {
+      updateMutation.mutate(update);
+    }
   };
 
   const handleConfirmNavigation = () => {
@@ -249,6 +274,8 @@ export function ProfileForm({ user, onSuccess, onCancel }: ProfileFormProps) {
               </ColumnLayout>
             </SpaceBetween>
           </Container>
+
+          <ThemeSettings value={theme} onChange={setTheme} />
 
           <Container header={<Header variant="h2">Change Password</Header>}>
             <SpaceBetween size="m">
