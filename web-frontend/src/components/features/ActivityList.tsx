@@ -14,8 +14,6 @@ import Badge from "@cloudscape-design/components/badge";
 import Link from "@cloudscape-design/components/link";
 import Pagination from "@cloudscape-design/components/pagination";
 import Alert from "@cloudscape-design/components/alert";
-import DatePicker from "@cloudscape-design/components/date-picker";
-import FormField from "@cloudscape-design/components/form-field";
 import ButtonDropdown from "@cloudscape-design/components/button-dropdown";
 import type { PropertyFilterProps } from "@cloudscape-design/components/property-filter";
 import type { Activity } from "../../types";
@@ -23,7 +21,6 @@ import {
   ActivityService,
   type ActivityFilterParams,
 } from "../../services/api/activity.service";
-import { ActivityTypeService } from "../../services/api/activity-type.service";
 import { activityCategoryService } from "../../services/api/activity-category.service";
 import { PopulationService } from "../../services/api/population.service";
 import { usePermissions } from "../../hooks/usePermissions";
@@ -44,7 +41,16 @@ import {
 } from "../../utils/cache-invalidation.utils";
 import { ConfirmationDialog } from "../common/ConfirmationDialog";
 import { pluralize, useBulkEdit } from "../bulk-edit/useBulkEdit";
-import { useCurrentVenueColumns } from "./useCurrentVenueColumns";
+import {
+  currentVenueFilterColumns,
+  useCurrentVenueColumns,
+} from "./useCurrentVenueColumns";
+import { useColumnFilterProperties } from "../../hooks/useColumnFilterProperties";
+import {
+  toApiColumnFilters,
+  toFilterOptions,
+  type ColumnFilter,
+} from "../../utils/column-filters";
 import { CellLink } from "../bulk-edit/CellLink";
 import { BulkActions } from "../bulk-edit/BulkActions";
 import { BulkEditModal } from "../bulk-edit/BulkEditModal";
@@ -54,6 +60,25 @@ import { customEdit, dateEdit, selectEdit, textEdit, textValue, toDay } from "..
 import { ActivityTypePicker } from "../bulk-edit/pickers";
 
 const ITEMS_PER_PAGE = 100;
+
+/** The columns of the list that can be filtered by. */
+const ACTIVITY_FILTER_COLUMNS: ColumnFilter[] = [
+  // Text typed without choosing a column is found in the name
+  { key: "name", field: "name", label: "Name", kind: "text", freeText: true },
+  { key: "activityType", field: "type", label: "Activity Type", kind: "text" },
+  { key: "startDate", field: "startDate", label: "Start Date", kind: "date" },
+  // Ongoing activities have no end date
+  { key: "endDate", field: "endDate", label: "End Date", kind: "date", canBeBlank: true },
+  {
+    key: "status",
+    field: "status",
+    label: "Status",
+    kind: "enum",
+    options: toFilterOptions(ACTIVITY_STATUS_OPTIONS),
+  },
+  { key: "lastUpdated", field: "updatedAt", label: "Last Updated", kind: "date" },
+  ...currentVenueFilterColumns({ name: "Venue Name", address: "Venue Address" }),
+];
 
 // Helper function to convert YYYY-MM-DD to ISO datetime string
 function toISODateTime(dateString: string, isEndOfDay = false): string {
@@ -112,28 +137,16 @@ export function ActivityList() {
       .filter((v: string) => v.length > 0);
   };
 
-  // Filter properties configuration with loadItems callbacks
+  // Every column but the location can be filtered by, as can the categories of the activities, and the populations,
+  // roles and age cohorts of their participants
+  const columnFilterProperties = useColumnFilterProperties(
+    "activities",
+    ACTIVITY_FILTER_COLUMNS,
+    selectedGeographicAreaId,
+  );
   const filterProperties: FilterProperty[] = useMemo(
     () => [
-      {
-        key: "name",
-        propertyLabel: "Name",
-        groupValuesLabel: "Name values",
-        operators: ["="],
-        loadItems: async (filterText: string) => {
-          // For name filtering, we use the search text directly (no need to fetch from backend)
-          // The backend will handle partial matching on activity names
-          if (!filterText) return [];
-
-          return [
-            {
-              propertyKey: "name",
-              value: filterText, // Use the search text directly
-              label: filterText,
-            },
-          ];
-        },
-      },
+      ...columnFilterProperties,
       {
         key: "activityCategory",
         propertyLabel: "Activity Category",
@@ -153,53 +166,6 @@ export function ActivityList() {
             propertyKey: "activityCategory",
             value: cat.name, // Store label as value for display in tokens
             label: cat.name, // Display label in dropdown
-          }));
-        },
-      },
-      {
-        key: "activityType",
-        propertyLabel: "Activity Type",
-        groupValuesLabel: "Activity Type values",
-        operators: ["="],
-        loadItems: async (filterText: string) => {
-          const types = await ActivityTypeService.getActivityTypes();
-          const filtered = types.filter(
-            (type: any) =>
-              !filterText ||
-              type.name.toLowerCase().includes(filterText.toLowerCase()),
-          );
-
-          filtered.forEach((type: any) => addToCache(type.id, type.name));
-          return filtered.map((type: any) => ({
-            propertyKey: "activityType",
-            value: type.name, // Store label as value for display in tokens
-            label: type.name, // Display label in dropdown
-          }));
-        },
-      },
-      {
-        key: "status",
-        propertyLabel: "Status",
-        groupValuesLabel: "Status values",
-        operators: ["="],
-        loadItems: async (filterText: string) => {
-          const statuses = [
-            { value: "PLANNED", label: "Planned" },
-            { value: "ACTIVE", label: "Active" },
-            { value: "COMPLETED", label: "Completed" },
-            { value: "CANCELLED", label: "Cancelled" },
-          ];
-          const filtered = statuses.filter(
-            (s) =>
-              !filterText ||
-              s.label.toLowerCase().includes(filterText.toLowerCase()),
-          );
-
-          filtered.forEach((s) => addToCache(s.value, s.label));
-          return filtered.map((s) => ({
-            propertyKey: "status",
-            value: s.label, // Store label as value for display in tokens
-            label: s.label, // Display label in dropdown
           }));
         },
       },
@@ -274,68 +240,28 @@ export function ActivityList() {
           }));
         },
       },
-      {
-        key: "lastUpdated",
-        propertyLabel: "Last Updated",
-        groupValuesLabel: "Last Updated value",
-        operators: ["<=", "<", ">=", ">"].map((operator) => ({
-          operator,
-          form: ({
-            value,
-            onChange,
-          }: {
-            value?: string;
-            onChange: (value: string) => void;
-          }) => (
-            <FormField>
-              <DatePicker
-                value={value ?? ""}
-                onChange={(event) => onChange(event.detail.value)}
-                placeholder="YYYY/MM/DD"
-                expandToViewport={true}
-              />
-            </FormField>
-          ),
-          match: "date" as const,
-        })) as any, // Cast to any to bypass type checking for custom form operators
-        loadItems: async () => [], // No async loading for date picker
-      },
     ],
-    [],
-  ); // Empty deps - functions are stable
+    [columnFilterProperties],
+  );
 
   // Pre-populate cache when filter tokens are restored from URL
   useEffect(() => {
     const populateCache = async () => {
       // Check if we have any filter tokens that need cache population
       const needsCache = propertyFilterQuery.tokens.some((t) =>
-        ["activityCategory", "activityType", "status", "population"].includes(
-          t.propertyKey || "",
-        ),
+        ["activityCategory", "population"].includes(t.propertyKey || ""),
       );
 
       if (!needsCache) return;
 
       try {
-        // Fetch all reference data to populate the cache
-        const [categories, types, populations] = await Promise.all([
+        const [categories, populations] = await Promise.all([
           activityCategoryService.getActivityCategories(),
-          ActivityTypeService.getActivityTypes(),
           PopulationService.getPopulations(),
         ]);
 
         categories.forEach((cat: any) => addToCache(cat.id, cat.name));
-        types.forEach((type: any) => addToCache(type.id, type.name));
         populations.forEach((pop: any) => addToCache(pop.id, pop.name));
-
-        // Add status mappings
-        const statuses = [
-          { value: "PLANNED", label: "Planned" },
-          { value: "ACTIVE", label: "Active" },
-          { value: "COMPLETED", label: "Completed" },
-          { value: "CANCELLED", label: "Cancelled" },
-        ];
-        statuses.forEach((s) => addToCache(s.value, s.label));
       } catch (error) {
         console.error("Error pre-populating filter cache:", error);
       }
@@ -363,6 +289,12 @@ export function ActivityList() {
       filter: {}, // Initialize filter object
     };
 
+    // Filters on the columns of the list
+    Object.assign(
+      params.filter!,
+      toApiColumnFilters(propertyFilterQuery, ACTIVITY_FILTER_COLUMNS),
+    );
+
     // Extract filters from propertyFilterQuery tokens (convert labels to UUIDs)
     const activityCategoryLabels = propertyFilterQuery.tokens
       .filter((t) => t.propertyKey === "activityCategory" && t.operator === "=")
@@ -372,26 +304,6 @@ export function ActivityList() {
       .filter(Boolean) as string[];
     if (activityCategoryIds.length > 0) {
       params.filter!.activityCategoryIds = activityCategoryIds.join(",");
-    }
-
-    const activityTypeLabels = propertyFilterQuery.tokens
-      .filter((t) => t.propertyKey === "activityType" && t.operator === "=")
-      .flatMap((t) => extractValuesFromToken(t));
-    const activityTypeIds = activityTypeLabels
-      .map((label) => labelToUuid.get(label))
-      .filter(Boolean) as string[];
-    if (activityTypeIds.length > 0) {
-      params.filter!.activityTypeIds = activityTypeIds.join(",");
-    }
-
-    const statusLabels = propertyFilterQuery.tokens
-      .filter((t) => t.propertyKey === "status" && t.operator === "=")
-      .flatMap((t) => extractValuesFromToken(t));
-    const statusValues = statusLabels
-      .map((label) => labelToUuid.get(label))
-      .filter(Boolean) as string[];
-    if (statusValues.length > 0) {
-      params.filter!.status = statusValues.join(",");
     }
 
     const populationLabels = propertyFilterQuery.tokens
@@ -423,51 +335,14 @@ export function ActivityList() {
       params.filter!.ageCohorts = ageCohortValues.join(",");
     }
 
-    // Name filter - use the search text directly (no UUID conversion needed)
-    const nameValues = propertyFilterQuery.tokens
-      .filter((t) => t.propertyKey === "name" && t.operator === "=")
-      .flatMap((t) => extractValuesFromToken(t));
-    if (nameValues.length > 0) {
-      // For name filtering, we use the first value (typically only one name filter at a time)
-      params.filter!.name = nameValues[0];
-    }
-
-    // Last Updated filter - convert PropertyFilter tokens to updatedAt query parameters
-    const lastUpdatedTokens = propertyFilterQuery.tokens.filter(
-      (t) => t.propertyKey === "lastUpdated",
-    );
-    if (lastUpdatedTokens.length > 0) {
-      if (!params.filter!.updatedAt) {
-        params.filter!.updatedAt = {};
-      }
-
-      lastUpdatedTokens.forEach((token) => {
-        const operator = token.operator;
-        const value = token.value;
-
-        if (!value) return;
-
-        // Convert operator to backend format and convert date to ISO datetime
-        if (operator === "<=") {
-          params.filter!.updatedAt.lte = toISODateTime(value, true); // End of day
-        } else if (operator === "<") {
-          params.filter!.updatedAt.lt = toISODateTime(value, false); // Start of day
-        } else if (operator === ">=") {
-          params.filter!.updatedAt.gte = toISODateTime(value, false); // Start of day
-        } else if (operator === ">") {
-          params.filter!.updatedAt.gt = toISODateTime(value, true); // End of day
-        }
-      });
-    }
-
     // Date range - convert to ISO datetime format and add to filter
     if (
       dateRange?.type === "absolute" &&
       dateRange.startDate &&
       dateRange.endDate
     ) {
-      params.filter!.startDate = toISODateTime(dateRange.startDate, false);
-      params.filter!.endDate = toISODateTime(dateRange.endDate, true);
+      params.filter!.activeFrom = toISODateTime(dateRange.startDate, false);
+      params.filter!.activeUntil = toISODateTime(dateRange.endDate, true);
     } else if (
       dateRange?.type === "relative" &&
       dateRange.amount &&
@@ -493,8 +368,8 @@ export function ActivityList() {
           break;
       }
 
-      params.filter!.startDate = startDate.toISOString();
-      params.filter!.endDate = endDate.toISOString();
+      params.filter!.activeFrom = startDate.toISOString();
+      params.filter!.activeUntil = endDate.toISOString();
     }
 
     // Remove empty filter object if no filters

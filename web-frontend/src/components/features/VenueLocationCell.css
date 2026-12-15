@@ -55,3 +55,17 @@ body[data-awsui-focus-visible='true'] .cultivate-location-cell:has(button:focus)
 .cultivate-location-cell button:focus::before {
     content: none !important;
 }
+
+/*
+ * The icons are medium (20px), but the button keeps a normal (16px) icon slot, which they overflow to the bottom and
+ * end. The negative margin centres them on the slot, and so in the cell.
+ */
+.cultivate-location-cell-target {
+    display: flex;
+    margin: -2px;
+}
+
+/* The pin's glyph fills less of its box than the "no location" icon's circle, so it looked smaller beside it. */
+.cultivate-location-cell-pin svg {
+    transform: scale(1.15);
+}

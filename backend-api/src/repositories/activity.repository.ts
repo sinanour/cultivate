@@ -29,6 +29,11 @@ export interface ActivityFilters {
   geographicAreaIds?: string[];
   roleIds?: string[];
   ageCohorts?: string[];
+  name?: string;
+  /** The rows that meet the column filters of the list. */
+  columnWhere?: unknown;
+  /** By default, list the most recently updated first, as when filtering by the last update. */
+  recentlyUpdatedFirst?: boolean;
 }
 
 export class ActivityRepository {
@@ -163,10 +168,10 @@ export class ActivityRepository {
     const andConditions: any[] = [];
 
     // Name filter (high-cardinality text field with partial matching)
-    if ((filters as any).name) {
+    if (filters.name) {
       andConditions.push({
         name: {
-          contains: (filters as any).name,
+          contains: filters.name,
           mode: 'insensitive'
         }
       });
@@ -220,27 +225,8 @@ export class ActivityRepository {
       andConditions.push({ startDate: { lte: filters.endDate } });
     }
 
-    // Updated At filter (flexible date-range filtering with comparison operators)
-    if ((filters as any).updatedAt) {
-      const updatedAtFilter = (filters as any).updatedAt;
-      const updatedAtCondition: any = {};
-
-      if (updatedAtFilter.lte) {
-        updatedAtCondition.lte = new Date(updatedAtFilter.lte);
-      }
-      if (updatedAtFilter.lt) {
-        updatedAtCondition.lt = new Date(updatedAtFilter.lt);
-      }
-      if (updatedAtFilter.gte) {
-        updatedAtCondition.gte = new Date(updatedAtFilter.gte);
-      }
-      if (updatedAtFilter.gt) {
-        updatedAtCondition.gt = new Date(updatedAtFilter.gt);
-      }
-
-      if (Object.keys(updatedAtCondition).length > 0) {
-        andConditions.push({ updatedAt: updatedAtCondition });
-      }
+    if (filters.columnWhere) {
+      andConditions.push(filters.columnWhere);
     }
 
     // Population filter (activities with at least one participant in specified populations)
@@ -323,8 +309,8 @@ export class ActivityRepository {
       where.AND = andConditions;
     }
 
-    // When the updatedAt filter is active, the default order is the most recently updated first
-    const orderBy = !sort && (filters as any).updatedAt
+    // When filtering by the last update, the default order is the most recently updated first
+    const orderBy = !sort && filters.recentlyUpdatedFirst
       ? [{ updatedAt: 'desc' as const }, ...ACTIVITY_SORT.tieBreakers]
       : buildOrderBy(ACTIVITY_SORT, sort);
 

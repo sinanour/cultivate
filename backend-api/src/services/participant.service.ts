@@ -6,6 +6,7 @@ import { GeographicAuthorizationService, AccessLevel } from './geographic-author
 import { PrismaClient } from '@prisma/client';
 import { PaginatedResponse, PaginationHelper } from '../utils/pagination';
 import { AppError, ValidationError } from '../types/errors.types';
+import { columnFiltersOf, FilterValuesScope, PARTICIPANT_FILTERS, suggestFilterValues } from '../utils/list-filters';
 import { buildWhereClause, buildSelectClause, getValidFieldNames } from '../utils/query-builder.util';
 import { lifeDatesError, transformParticipantResponses } from '../utils/participant.utils';
 import { ListSort } from '../utils/list-sort';
@@ -54,6 +55,8 @@ export interface FlexibleParticipantQuery {
     geographicAreaId?: string;
     // Removed legacy search parameter - use filter.name or filter.email instead
     filter?: Record<string, any>;
+    /** The rows that meet the column filters, as parseColumnFilters reads them. */
+    columnFilters?: { where?: unknown; columns: string[] };
     fields?: string[];
     sort?: ListSort;
     authorizedAreaIds?: string[];
@@ -128,8 +131,12 @@ export class ParticipantService {
      * Supports unified filter[fieldName] + fields parameters
      */
     async getParticipantsFlexible(query: FlexibleParticipantQuery): Promise<PaginatedResponse<Participant>> {
-        const { page, limit, geographicAreaId, filter, fields, sort, authorizedAreaIds = [], hasGeographicRestrictions = false } = query;
+        const { page, limit, geographicAreaId, fields, sort, authorizedAreaIds = [], hasGeographicRestrictions = false } = query;
         const { page: validPage, limit: validLimit } = PaginationHelper.validateAndNormalize({ page, limit });
+
+        // Filters on any column, filter[<column>][<operator>]; the rest are the older filters
+        const { where: columnWhere, rest } = columnFiltersOf(query.filter, query.columnFilters, PARTICIPANT_FILTERS);
+        const filter: Record<string, any> | undefined = query.filter && rest;
 
         // Validate roleIds if provided
         if (filter?.roleIds) {
@@ -268,7 +275,7 @@ export class ParticipantService {
         const areaWhere = effectiveAreaIds && { venueView: { geographicAreaId: { in: effectiveAreaIds } } };
 
         // Merge all filters using AND logic
-        const whereClauses = [areaWhere, ageCohortWhere, populationWhere, assignmentWhere, flexibleWhere].filter(Boolean);
+        const whereClauses = [areaWhere, ageCohortWhere, populationWhere, assignmentWhere, flexibleWhere, columnWhere].filter(Boolean);
         const where = whereClauses.length > 0 ? { AND: whereClauses } : undefined;
 
         const { data, total } = await this.participantRepository.findAllPaginated(validPage, validLimit, where, select, sort);
@@ -335,6 +342,17 @@ export class ParticipantService {
             ...participant,
             ageCohort: calculateParticipantCohort(participant)
         };
+    }
+
+    /** Values to filter a column of the list by, among the participants in the user's scope. */
+    async getParticipantFilterValues(column: string, search: string, limit: number, scope: FilterValuesScope): Promise<string[] | undefined> {
+        const areaIds = await this.geographicFilteringService.getEffectiveGeographicAreaIds(
+            scope.geographicAreaId,
+            scope.authorizedAreaIds,
+            scope.hasGeographicRestrictions
+        );
+        const where = areaIds ? { venueView: { is: { geographicAreaId: { in: areaIds } } } } : undefined;
+        return suggestFilterValues(this.prisma, PARTICIPANT_FILTERS, column, where, search, limit);
     }
 
     // Removed deprecated searchParticipants method - use getParticipantsFlexible with filter instead

@@ -18,7 +18,9 @@ import { usePermissions } from '../../hooks/usePermissions';
 import { useAuth } from '../../hooks/useAuth';
 import { useGlobalGeographicFilter } from '../../hooks/useGlobalGeographicFilter';
 import { useListSorting } from '../../hooks/useListSorting';
-import { FilterGroupingPanel, type FilterGroupingState, type FilterProperty } from '../common/FilterGroupingPanel';
+import { FilterGroupingPanel, type FilterGroupingState } from '../common/FilterGroupingPanel';
+import { useColumnFilterProperties } from '../../hooks/useColumnFilterProperties';
+import { toApiColumnFilters, toFilterOptions, type ColumnFilter } from '../../utils/column-filters';
 import { ResponsiveButton } from '../common/ResponsiveButton';
 import { VenueDisplay } from '../common/VenueDisplay';
 import { PullToRefreshWrapper } from '../common/PullToRefreshWrapper';
@@ -36,6 +38,15 @@ import { customEdit, optionalText, selectEdit, textEdit, textValue } from '../bu
 import { AreaPicker } from '../bulk-edit/pickers';
 
 const ITEMS_PER_PAGE = 100;
+
+/** The columns of the list that can be filtered by. */
+const VENUE_FILTER_COLUMNS: ColumnFilter[] = [
+  // Text typed without choosing a column is found in the name
+  { key: 'name', field: 'name', label: 'Name', kind: 'text', freeText: true },
+  { key: 'address', field: 'address', label: 'Address', kind: 'text' },
+  { key: 'geographicArea', field: 'geographicArea', label: 'Geographic Area', kind: 'text' },
+  { key: 'venueType', field: 'venueType', label: 'Venue Type', kind: 'enum', options: toFilterOptions(VENUE_TYPE_OPTIONS), canBeBlank: true },
+];
 
 export function VenueList() {
   const queryClient = useQueryClient();
@@ -63,81 +74,8 @@ export function VenueList() {
 
   const [filtersReady, setFiltersReady] = useState(false); // Track if initial filters are resolved
 
-  // Extract individual values from consolidated tokens
-  const extractValuesFromToken = (token: PropertyFilterProps.Token): string[] => {
-    if (!token.value) return [];
-    return token.value.split(',').map((v: string) => v.trim()).filter((v: string) => v.length > 0);
-  };
-
-  // Filter properties configuration with loadItems callbacks
-  const filterProperties: FilterProperty[] = useMemo(() => [
-    {
-      key: 'name',
-      propertyLabel: 'Name',
-      groupValuesLabel: 'Name values',
-      operators: ['='], // Use equals operator for consistency
-      loadItems: async (filterText: string) => {
-        // Load sample values even with empty filter text
-        const response = await VenueService.getVenuesFlexible({
-          page: 1,
-          limit: 20,
-          geographicAreaId: selectedGeographicAreaId,
-          filter: filterText ? { name: filterText } : undefined,
-          fields: ['id', 'name']
-        });
-        
-        return response.data.map((v: any) => ({
-          propertyKey: 'name',
-          value: v.name,
-          label: v.name,
-        }));
-      },
-    },
-    {
-      key: 'address',
-      propertyLabel: 'Address',
-      groupValuesLabel: 'Address values',
-      operators: ['='], // Use equals operator for consistency
-      loadItems: async (filterText: string) => {
-        // Load sample values even with empty filter text
-        const response = await VenueService.getVenuesFlexible({
-          page: 1,
-          limit: 20,
-          geographicAreaId: selectedGeographicAreaId,
-          filter: filterText ? { address: filterText } : undefined,
-          fields: ['id', 'address']
-        });
-        
-        return response.data.map((v: any) => ({
-          propertyKey: 'address',
-          value: v.address,
-          label: v.address,
-        }));
-      },
-    },
-    {
-      key: 'venueType',
-      propertyLabel: 'Venue Type',
-      groupValuesLabel: 'Venue Type values',
-      operators: ['='],
-      loadItems: async (filterText: string) => {
-        // Only two valid venue types from the backend enum
-        const venueTypes = [
-          { value: 'PUBLIC_BUILDING', label: 'Public Building' },
-          { value: 'PRIVATE_RESIDENCE', label: 'Private Residence' },
-        ];
-        const filtered = venueTypes.filter(vt => 
-          !filterText || vt.label.toLowerCase().includes(filterText.toLowerCase())
-        );
-        
-        return filtered.map(vt => ({
-          propertyKey: 'venueType',
-          value: vt.value, // Use enum value for backend
-          label: vt.label, // Use human-friendly label for display
-        }));
-      },
-    },
-  ], [selectedGeographicAreaId]); // Depend on selectedGeographicAreaId for venue and area loading
+  // Every column but the location can be filtered by
+  const filterProperties = useColumnFilterProperties('venues', VENUE_FILTER_COLUMNS, selectedGeographicAreaId);
 
   // Handler for FilterGroupingPanel updates (called when "Update" button clicked)
   const handleFilterUpdate = (state: FilterGroupingState) => {
@@ -152,45 +90,11 @@ export function VenueList() {
 
   // Build filter params from propertyFilterQuery
   const filterParams = useMemo(() => {
-    const params: any = {
+    const filter = toApiColumnFilters(propertyFilterQuery, VENUE_FILTER_COLUMNS);
+    return {
       geographicAreaId: selectedGeographicAreaId,
-      filter: {}, // Initialize filter object
+      filter: Object.keys(filter).length > 0 ? filter : undefined,
     };
-    
-    // Extract filters from tokens and add to filter object
-    const nameLabels = propertyFilterQuery.tokens
-      .filter(t => t.propertyKey === 'name' && t.operator === '=')
-      .flatMap(t => extractValuesFromToken(t));
-    
-    const addressLabels = propertyFilterQuery.tokens
-      .filter(t => t.propertyKey === 'address' && t.operator === '=')
-      .flatMap(t => extractValuesFromToken(t));
-    
-    const venueTypeLabels = propertyFilterQuery.tokens
-      .filter(t => t.propertyKey === 'venueType' && t.operator === '=')
-      .flatMap(t => extractValuesFromToken(t));
-    
-    // Add name filter if present
-    if (nameLabels.length > 0) {
-      params.filter.name = nameLabels[0];
-    }
-    
-    // Add address filter if present
-    if (addressLabels.length > 0) {
-      params.filter.address = addressLabels[0];
-    }
-    
-    // Add venueType filter if present
-    if (venueTypeLabels.length > 0) {
-      params.filter.venueType = venueTypeLabels[0];
-    }
-    
-    // Remove empty filter object if no filters
-    if (Object.keys(params.filter).length === 0) {
-      delete params.filter;
-    }
-    
-    return params;
   }, [propertyFilterQuery, selectedGeographicAreaId]);
 
   const resetToFirstPage = useCallback(() => setCurrentPageIndex(1), []);

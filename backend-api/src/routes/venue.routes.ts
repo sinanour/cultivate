@@ -4,13 +4,21 @@ import { AuthMiddleware } from '../middleware/auth.middleware';
 import { AuthorizationMiddleware } from '../middleware/authorization.middleware';
 import { AuditLoggingMiddleware } from '../middleware/audit-logging.middleware';
 import { ValidationMiddleware } from '../middleware/validation.middleware';
-import { parseFilterParameters, ParsedFilterRequest } from '../middleware/filter-parser.middleware';
+import {
+    parseColumnFilterParameters,
+    parseFilterParameters,
+    ParsedColumnFilterRequest,
+    ParsedFilterRequest,
+} from '../middleware/filter-parser.middleware';
 import { parseSortParameters, ParsedSortRequest } from '../middleware/sort-parser.middleware';
 import { VENUE_SORT } from '../utils/list-sort';
+import { VENUE_FILTERS } from '../utils/list-filters';
+import { filterValuesHandler } from './filter-values.handler';
 import {
     VenueCreateSchema,
     VenueUpdateSchema,
     UuidParamSchema,
+    FilterValuesQuerySchema,
 } from '../utils/validation.schemas';
 import { AuthenticatedRequest } from '../types/express.types';
 import { parsePaginationParams, QUERY_PARAMS } from '../utils/query-params.utils';
@@ -35,11 +43,23 @@ export class VenueRoutes {
             this.authMiddleware.authenticate(),
             this.authorizationMiddleware.requireAuthenticated(),
             parseFilterParameters,
+            parseColumnFilterParameters(VENUE_FILTERS),
             parseSortParameters(VENUE_SORT),
             this.getAll.bind(this)
         );
 
         // Removed deprecated GET /search endpoint - use unified filter[] API with GET / instead
+
+        // Before /:id, which would take "filter-values" for an ID
+        this.router.get(
+            '/filter-values',
+            this.authMiddleware.authenticate(),
+            this.authorizationMiddleware.requireAuthenticated(),
+            ValidationMiddleware.validateQuery(FilterValuesQuerySchema),
+            filterValuesHandler((column, search, limit, scope) =>
+                this.venueService.getVenueFilterValues(column, search, limit, scope)
+            )
+        );
 
         this.router.get(
             '/:id',
@@ -94,7 +114,7 @@ export class VenueRoutes {
         );
     }
 
-    private async getAll(req: AuthenticatedRequest & ParsedFilterRequest & ParsedSortRequest, res: Response) {
+    private async getAll(req: AuthenticatedRequest & ParsedFilterRequest & ParsedColumnFilterRequest & ParsedSortRequest, res: Response) {
         try {
             // Parse pagination parameters
             const { pagination, errors } = parsePaginationParams(req.query);
@@ -135,6 +155,7 @@ export class VenueRoutes {
                     limit: pagination.limit,
                     geographicAreaId,
                     filter,
+                    columnFilters: req.columnFilters,
                     fields,
                     sort,
                     authorizedAreaIds,

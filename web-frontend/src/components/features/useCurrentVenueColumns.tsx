@@ -13,6 +13,7 @@ import {
 } from "../../services/api/bulk-edit.service";
 import { VenueService } from "../../services/api/venue.service";
 import { VENUE_TYPE_OPTIONS } from "../bulk-edit/bulkEditFields";
+import { toFilterOptions, type ColumnFilter } from "../../utils/column-filters";
 import { CellLink } from "../bulk-edit/CellLink";
 import {
   customEdit,
@@ -57,6 +58,32 @@ const toVenueChanges: Record<
     venueType: optionalText(value) as VenueBulkChanges["venueType"],
   }),
 };
+
+/**
+ * Filters for the columns of the venue an activity takes place at, or a participant lives at, right now. All of them
+ * are blank for rows without one. The location is left out: its coordinates are of no use to filter by.
+ */
+export function currentVenueFilterColumns(headers: { name: string; address: string }): ColumnFilter[] {
+  return [
+    { key: "venueName", field: "venueName", label: headers.name, kind: "text", canBeBlank: true },
+    { key: "venueAddress", field: "venueAddress", label: headers.address, kind: "text", canBeBlank: true },
+    {
+      key: "venueGeographicArea",
+      field: "venueGeographicArea",
+      label: "Geographic Area",
+      kind: "text",
+      canBeBlank: true,
+    },
+    {
+      key: "venueType",
+      field: "venueType",
+      label: "Venue Type",
+      kind: "enum",
+      options: toFilterOptions(VENUE_TYPE_OPTIONS),
+      canBeBlank: true,
+    },
+  ];
+}
 
 /**
  * Table columns for the venue an activity takes place at, or a participant lives at, right now.

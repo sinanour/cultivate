@@ -1,5 +1,6 @@
 import type { Activity } from '../../types';
 import { ApiClient } from './api.client';
+import { appendFilterParams } from '../../utils/column-filters';
 import { appendSortParams, type ListSort } from '../../utils/list-sort.utils';
 
 interface CreateActivityData {
@@ -76,36 +77,18 @@ export class ActivityService {
             options.filter.populationIds = options.populationIds.join(',');
         }
 
-        // Convert startDate to filter[startDate]
+        // Convert startDate to filter[activeFrom]: activities active at some time from then
         if (options.startDate) {
-            options.filter.startDate = options.startDate;
+            options.filter.activeFrom = options.startDate;
         }
 
-        // Convert endDate to filter[endDate]
+        // Convert endDate to filter[activeUntil]: activities active at some time until then
         if (options.endDate) {
-            options.filter.endDate = options.endDate;
+            options.filter.activeUntil = options.endDate;
         }
 
         // Add flexible filter params using filter[fieldName]=value syntax
-        if (options.filter) {
-            for (const [key, value] of Object.entries(options.filter)) {
-                if (value !== undefined && value !== null) {
-                    // Handle nested objects (like updatedAt with operators)
-                    if (typeof value === 'object' && !Array.isArray(value)) {
-                        // For nested objects like updatedAt: { gte: '...', lte: '...' }
-                        for (const [nestedKey, nestedValue] of Object.entries(value)) {
-                            if (nestedValue !== undefined && nestedValue !== null) {
-                                params.append(`filter[${key}][${nestedKey}]`, String(nestedValue));
-                            }
-                        }
-                    } else if (Array.isArray(value)) {
-                        params.append(`filter[${key}]`, value.join(','));
-                    } else {
-                        params.append(`filter[${key}]`, value.toString());
-                    }
-                }
-            }
-        }
+        appendFilterParams(params, options.filter);
 
         appendSortParams(params, options.sort);
 

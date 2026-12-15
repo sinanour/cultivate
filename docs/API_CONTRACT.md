@@ -148,6 +148,8 @@ Clients should refresh the access token before it expires using the refresh toke
 - `limit` (optional, default: 50, max: 100): Items per page
 - `sortBy` (optional): Column to sort by: `name`, `type`, `startDate`, `endDate`, `status`, `updatedAt`, `venueName`, `venueAddress`, `venueLocation`, `venueGeographicArea`, `venueType`. Default order: `startDate` descending, or the last update descending when filtering by `updatedAt`. See [Sorting](#sorting)
 - `sortOrder` (optional, default: `asc`): `asc` or `desc`; requires `sortBy`
+- `filter[<column>][<operator>]` (optional): Filter by a column: `name`, `type`, `startDate`, `endDate`, `status`, `updatedAt`, `venueName`, `venueAddress`, `venueGeographicArea`, `venueType`. See [Filtering by Column](#filtering-by-column)
+- `filter[activeFrom]`, `filter[activeUntil]` (optional): Activities active at some time in this window: started on or before `activeUntil`, and ending on or after `activeFrom` or ongoing. `filter[startDate]` and `filter[endDate]` with a plain value are older names for them
 
 **Response** (200 OK):
 
@@ -389,6 +391,7 @@ Each item of a paginated response also has `currentVenue`: the full venue, inclu
 - `limit` (optional, default: 50, max: 100): Items per page
 - `sortBy` (optional): Column to sort by: `name`, `ageCohort`, `populations`, `email`, `phone`, `venueName`, `venueAddress`, `venueLocation`, `venueGeographicArea`, `venueType`. Default order: `name`. See [Sorting](#sorting)
 - `sortOrder` (optional, default: `asc`): `asc` or `desc`; requires `sortBy`
+- `filter[<column>][<operator>]` (optional): Filter by a column: `name`, `ageCohort`, `populations`, `email`, `phone`, `venueName`, `venueAddress`, `venueGeographicArea`, `venueType`. See [Filtering by Column](#filtering-by-column)
 
 **Response** (200 OK):
 
@@ -580,6 +583,7 @@ Each item of a paginated response also has `currentVenue`: the full venue, inclu
 - `limit` (optional, default: 50, max: 100): Items per page
 - `sortBy` (optional): Column to sort by: `name`, `address`, `location`, `geographicArea`, `venueType`. Default order: `name`. See [Sorting](#sorting)
 - `sortOrder` (optional, default: `asc`): `asc` or `desc`; requires `sortBy`
+- `filter[<column>][<operator>]` (optional): Filter by a column: `name`, `address`, `geographicArea`, `venueType`. See [Filtering by Column](#filtering-by-column)
 
 **Response** (200 OK):
 
@@ -1756,6 +1760,56 @@ The activity, participant and venue lists accept `sortBy` and `sortOrder`, for e
 - `ageCohort` sorts by date of birth, ascending from youngest to oldest. Deceased participants come last in either direction.
 - `populations` sorts by the participant's population names in alphabetical order.
 - `status` sorts as planned, active, completed, cancelled.
+
+## Filtering by Column
+
+The activity, participant and venue lists can be filtered by any of their columns but the location, as
+`filter[<column>][<operator>]=<value>`, for example
+`GET /participants?page=1&filter[venueAddress][contains]=main&filter[email][blank]=true`.
+Repeat a parameter for several values: `filter[status][eq]=ACTIVE&filter[status][eq]=PLANNED`.
+
+| Kind of column | Columns | Operators |
+|---|---|---|
+| Text | `name`, `email`, `phone`, `address`, `type`, `populations`, `geographicArea`, `venueName`, `venueAddress`, `venueGeographicArea` | `eq`, `ne`, `contains`, `notContains`, `startsWith`, `notStartsWith` |
+| Enumerated | `status` (`PLANNED`, `ACTIVE`, `COMPLETED`, `CANCELLED`), `venueType` (`PUBLIC_BUILDING`, `PRIVATE_RESIDENCE`), `ageCohort` (`Child`, `Junior Youth`, `Youth`, `Young Adult`, `Adult`, `Unknown`, `Deceased`) | `eq`, `ne` |
+| Date | `startDate`, `endDate`, `updatedAt` | `eq`, `ne`, `lt`, `lte`, `gt`, `gte` |
+
+Columns that can be blank also take `blank=true` (rows without a value) or `blank=false` (rows with one): `email`,
+`phone`, `populations`, `endDate` (ongoing activities), the `venue*` columns of activities and participants (rows
+without a current venue, or `venueType` without a type), and `venueType` of venues.
+
+- Text is compared without regard to case, and taken literally: `%` and `_` are no wildcards.
+- `eq`, `contains` and `startsWith` match rows that meet any of their values. `ne`, `notContains` and `notStartsWith`
+  match rows that meet none of them, including rows without a value. `lt`, `lte`, `gt` and `gte` must all hold, so two
+  of them make a range. Separate columns, and separate operators on a column, must all hold.
+- A date is a day, `YYYY-MM-DD`, in UTC as the lists show it: `lte` a day takes in the whole of it. An ISO 8601
+  timestamp is compared as it is.
+- `populations` matches participants that have a population meeting the condition: `ne` matches those that have none.
+- `type` of activities, `geographicArea` of venues and the `venue*` columns compare names.
+- Filters in the older form `filter[<name>]=<value>`, such as `filter[name]` (contains) or `filter[populationIds]`,
+  still work alongside.
+- An unknown column, an operator the column does not take, or an invalid value is a 400 `VALIDATION_ERROR` listing what
+  is wrong in `details.errors`.
+
+### Values to Filter By
+
+**Endpoint**: `GET /activities/filter-values`, `GET /participants/filter-values`, `GET /venues/filter-values`
+
+The distinct values of a text column, among the rows the user may see, alphabetically, to suggest values to filter by.
+For an enumerated column, its values.
+
+**Query Parameters**:
+- `column` (required): A text or enumerated column of the list
+- `search` (optional): Only values that contain this text, regardless of case
+- `limit` (optional, default: 20, max: 100): At most this many values
+- `geographicAreaId` (optional): Only values of rows in this area, as for the list
+
+**Response** (200 OK):
+```json
+{ "success": true, "data": ["12 Main St", "9 Main Ave"] }
+```
+
+**Errors**: 400 for a column without values to suggest, such as dates; 403 for an area the user may not see.
 
 ## Timestamps
 

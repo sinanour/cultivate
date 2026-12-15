@@ -8,6 +8,7 @@ import { PaginatedResponse, PaginationHelper } from '../utils/pagination';
 import { AppError } from '../types/errors.types';
 import { buildSelectClause, getValidFieldNames } from '../utils/query-builder.util';
 import { ListSort } from '../utils/list-sort';
+import { ACTIVITY_FILTERS, columnFiltersOf, FilterValuesScope, suggestFilterValues } from '../utils/list-filters';
 import { GeographicFilteringService } from './geographic-filtering.service';
 import { attachCurrentVenues } from './current-venue';
 
@@ -45,11 +46,15 @@ export interface FlexibleActivityQuery {
   startDate?: string;
   endDate?: string;
   filter?: Record<string, any>;
+  /** The rows that meet the column filters, and the columns filtered by, as parseColumnFilters reads them. */
+  columnFilters?: { where?: unknown; columns: string[] };
   fields?: string[];
   sort?: ListSort;
   authorizedAreaIds?: string[];
   hasGeographicRestrictions?: boolean;
 }
+
+const dateOf = (value: unknown): Date | undefined => (typeof value === 'string' && value ? new Date(value) : undefined);
 
 export class ActivityService {
   private geographicFilteringService: GeographicFilteringService;
@@ -182,7 +187,6 @@ export class ActivityService {
       populationIds,
       startDate,
       endDate,
-      filter,
       fields,
       sort,
       authorizedAreaIds = [],
@@ -190,6 +194,10 @@ export class ActivityService {
     } = query;
 
     const { page: validPage, limit: validLimit } = PaginationHelper.validateAndNormalize({ page, limit });
+
+    // Filters on any column, filter[<column>][<operator>]; the rest are the older filters
+    const columnFilters = columnFiltersOf(query.filter, query.columnFilters, ACTIVITY_FILTERS);
+    const filter: Record<string, any> | undefined = query.filter && columnFilters.rest;
 
     // Build select clause for attribute selection
     let select: any = undefined;
@@ -215,8 +223,10 @@ export class ActivityService {
       activityCategoryIds: this.normalizeToArray(activityCategoryIds || filter?.activityCategoryIds),
       status: this.normalizeToArray(status || filter?.status),
       populationIds: this.normalizeToArray(populationIds || filter?.populationIds),
-      startDate: startDate ? new Date(startDate) : (filter?.startDate ? new Date(filter.startDate) : undefined),
-      endDate: endDate ? new Date(endDate) : (filter?.endDate ? new Date(filter.endDate) : undefined),
+      // Activities active at some time in this window. filter[startDate] and filter[endDate] are older names, from
+      // before they could be filters on the columns of the same name, filter[startDate][<operator>].
+      startDate: dateOf(startDate ?? filter?.activeFrom ?? filter?.startDate),
+      endDate: dateOf(endDate ?? filter?.activeUntil ?? filter?.endDate),
       geographicAreaIds: effectiveAreaIds,
       roleIds: this.normalizeToArray(filter?.roleIds),
       ageCohorts: this.normalizeToArray(filter?.ageCohorts),
@@ -244,10 +254,9 @@ export class ActivityService {
       repositoryFilters.name = filter.name;
     }
 
-    // Add updatedAt filter if provided (timestamp range filtering)
-    if (filter?.updatedAt) {
-      repositoryFilters.updatedAt = filter.updatedAt;
-    }
+    // Filters on any column of the list, including the last update: filter[updatedAt][lte]=...
+    repositoryFilters.columnWhere = columnFilters.where;
+    repositoryFilters.recentlyUpdatedFirst = columnFilters.columns.includes('updatedAt');
 
     // Use repository's comprehensive filtering method
     const { data, total } = await this.activityRepository.findWithFilters(
@@ -263,6 +272,17 @@ export class ActivityService {
       ? activitiesWithComputed
       : await attachCurrentVenues(this.prisma, 'activity', activitiesWithComputed);
     return PaginationHelper.createResponse(items, validPage, validLimit, total);
+  }
+
+  /** Values to filter a column of the list by, among the activities in the user's scope. */
+  async getActivityFilterValues(column: string, search: string, limit: number, scope: FilterValuesScope): Promise<string[] | undefined> {
+    const areaIds = await this.geographicFilteringService.getEffectiveGeographicAreaIds(
+      scope.geographicAreaId,
+      scope.authorizedAreaIds,
+      scope.hasGeographicRestrictions
+    );
+    const where = areaIds ? { venueView: { is: { geographicAreaId: { in: areaIds } } } } : undefined;
+    return suggestFilterValues(this.prisma, ACTIVITY_FILTERS, column, where, search, limit);
   }
 
   async getActivityById(id: string, userId?: string, userRole?: string): Promise<Activity> {

@@ -1,5 +1,6 @@
 import type { Participant, Assignment } from '../../types';
 import { ApiClient } from './api.client';
+import { appendFilterParams } from '../../utils/column-filters';
 import { appendSortParams, type ListSort } from '../../utils/list-sort.utils';
 
 interface CreateParticipantData {
@@ -61,17 +62,7 @@ export class ParticipantService {
         if (options.geographicAreaId) params.append('geographicAreaId', options.geographicAreaId);
 
         // Add flexible filter params using filter[fieldName]=value syntax
-        if (options.filter) {
-            for (const [key, value] of Object.entries(options.filter)) {
-                if (value !== undefined && value !== null) {
-                    if (Array.isArray(value)) {
-                        params.append(`filter[${key}]`, value.join(','));
-                    } else {
-                        params.append(`filter[${key}]`, value.toString());
-                    }
-                }
-            }
-        }
+        appendFilterParams(params, options.filter);
 
         appendSortParams(params, options.sort);
 

@@ -6,6 +6,7 @@ import { PaginatedResponse, PaginationHelper } from '../utils/pagination';
 import { AppError } from '../types/errors.types';
 import { buildWhereClause, buildSelectClause, getValidFieldNames } from '../utils/query-builder.util';
 import { ListSort } from '../utils/list-sort';
+import { columnFiltersOf, FilterValuesScope, suggestFilterValues, VENUE_FILTERS } from '../utils/list-filters';
 import { transformParticipantResponses } from '../utils/participant.utils';
 import { GeographicFilteringService } from './geographic-filtering.service';
 import { PrismaClient } from '@prisma/client';
@@ -35,6 +36,8 @@ export interface FlexibleVenueQuery {
     geographicAreaId?: string;
     // Removed legacy search parameter - use filter.name or filter.address instead
     filter?: Record<string, any>;
+    /** The rows that meet the column filters, as parseColumnFilters reads them. */
+    columnFilters?: { where?: unknown; columns: string[] };
     fields?: string[];
     sort?: ListSort;
     authorizedAreaIds?: string[];
@@ -48,7 +51,7 @@ export class VenueService {
         private venueRepository: VenueRepository,
         private geographicAreaRepository: GeographicAreaRepository,
         private geographicAuthorizationService: GeographicAuthorizationService,
-        prisma: PrismaClient
+        private prisma: PrismaClient
     ) {
         this.geographicFilteringService = new GeographicFilteringService(prisma);
     }
@@ -80,13 +83,15 @@ export class VenueService {
      * Get venues with flexible filtering and customizable attribute selection
      */
     async getVenuesFlexible(query: FlexibleVenueQuery): Promise<PaginatedResponse<Venue>> {
-        const { page, limit, geographicAreaId, filter, fields, sort, authorizedAreaIds = [], hasGeographicRestrictions = false } = query;
+        const { page, limit, geographicAreaId, fields, sort, authorizedAreaIds = [], hasGeographicRestrictions = false } = query;
+        // Filters on any column, filter[<column>][<operator>]; the rest are the older filters
+        const { where: columnWhere, rest: filter } = columnFiltersOf(query.filter, query.columnFilters, VENUE_FILTERS);
         const { page: validPage, limit: validLimit } = PaginationHelper.validateAndNormalize({ page, limit });
 
         // Removed legacy search parameter handling - use filter.name or filter.address instead
 
         // Build flexible filter where clause
-        const flexibleWhere = filter ? buildWhereClause('venue', filter) : undefined;
+        const flexibleWhere = Object.keys(filter).length > 0 || columnWhere ? buildWhereClause('venue', filter, columnWhere) : undefined;
 
         // Build select clause for attribute selection
         let select: any = undefined;
@@ -115,6 +120,17 @@ export class VenueService {
         // Filter venues by geographic area with pagination and flexible filters
         const { data, total } = await this.venueRepository.findByGeographicAreaIdsPaginated(effectiveAreaIds, validPage, validLimit, flexibleWhere, select, sort);
         return PaginationHelper.createResponse(data, validPage, validLimit, total);
+    }
+
+    /** Values to filter a column of the list by, among the venues in the user's scope. */
+    async getVenueFilterValues(column: string, search: string, limit: number, scope: FilterValuesScope): Promise<string[] | undefined> {
+        const areaIds = await this.geographicFilteringService.getEffectiveGeographicAreaIds(
+            scope.geographicAreaId,
+            scope.authorizedAreaIds,
+            scope.hasGeographicRestrictions
+        );
+        const where = areaIds ? { geographicAreaId: { in: areaIds } } : undefined;
+        return suggestFilterValues(this.prisma, VENUE_FILTERS, column, where, search, limit);
     }
 
     async getVenueById(id: string, userId?: string, userRole?: string): Promise<Venue> {

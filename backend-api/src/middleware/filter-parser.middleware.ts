@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { FilterDefinition, parseColumnFilters } from '../utils/list-filters';
 
 /**
  * Middleware to parse filter[fieldName] query parameters into a structured filter object
@@ -42,4 +43,30 @@ export function parseFilterParameters(
   }
 
   next();
+}
+
+export interface ParsedColumnFilterRequest {
+  /** The rows that meet the column filters, and the columns filtered by. */
+  columnFilters?: { where?: unknown; columns: string[] };
+}
+
+/**
+ * Middleware to read the column filters of a list, `filter[<column>][<operator>]=<value>`, into `req.columnFilters`.
+ * The other entries of the filter parameter stay in `req.parsedFilter`. Run it after `parseFilterParameters`.
+ */
+export function parseColumnFilterParameters<Where>(definition: FilterDefinition<Where>) {
+  return (req: Request & ParsedFilterRequest & ParsedColumnFilterRequest, res: Response, next: NextFunction): void => {
+    const { where, columns, rest, errors } = parseColumnFilters(req.parsedFilter, definition);
+    if (errors.length > 0) {
+      res.status(400).json({
+        code: 'VALIDATION_ERROR',
+        message: 'Invalid filter parameters',
+        details: { errors },
+      });
+      return;
+    }
+    req.parsedFilter = req.parsedFilter && rest;
+    req.columnFilters = { where, columns };
+    next();
+  };
 }

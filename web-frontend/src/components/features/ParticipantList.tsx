@@ -12,7 +12,6 @@ import ButtonDropdown from "@cloudscape-design/components/button-dropdown";
 import type { PropertyFilterProps } from "@cloudscape-design/components/property-filter";
 import type { Participant } from "../../types";
 import { ParticipantService } from "../../services/api/participant.service";
-import { PopulationService } from "../../services/api/population.service";
 import { usePermissions } from "../../hooks/usePermissions";
 import { useAuth } from "../../hooks/useAuth";
 import { useGlobalGeographicFilter } from "../../hooks/useGlobalGeographicFilter";
@@ -33,7 +32,16 @@ import {
 } from "../../utils/cache-invalidation.utils";
 import { ConfirmationDialog } from "../common/ConfirmationDialog";
 import { pluralize, useBulkEdit } from "../bulk-edit/useBulkEdit";
-import { useCurrentVenueColumns } from "./useCurrentVenueColumns";
+import {
+  currentVenueFilterColumns,
+  useCurrentVenueColumns,
+} from "./useCurrentVenueColumns";
+import { useColumnFilterProperties } from "../../hooks/useColumnFilterProperties";
+import {
+  AGE_COHORT_FILTER_OPTIONS,
+  toApiColumnFilters,
+  type ColumnFilter,
+} from "../../utils/column-filters";
 import { CellLink } from "../bulk-edit/CellLink";
 import { BulkActions } from "../bulk-edit/BulkActions";
 import { BulkEditModal } from "../bulk-edit/BulkEditModal";
@@ -54,6 +62,29 @@ import {
 } from "../../utils/age-cohort.utils";
 
 const ITEMS_PER_PAGE = 100;
+
+/** The columns of the list that can be filtered by. */
+const PARTICIPANT_FILTER_COLUMNS: ColumnFilter[] = [
+  // Text typed without choosing a column is found in the name
+  { key: "name", field: "name", label: "Name", kind: "text", freeText: true },
+  {
+    key: "ageCohort",
+    field: "ageCohort",
+    label: "Age Cohort",
+    kind: "enum",
+    options: AGE_COHORT_FILTER_OPTIONS,
+  },
+  {
+    key: "population",
+    field: "populations",
+    label: "Population",
+    kind: "text",
+    canBeBlank: true,
+  },
+  { key: "email", field: "email", label: "Email", kind: "text", canBeBlank: true },
+  { key: "phone", field: "phone", label: "Phone", kind: "text", canBeBlank: true },
+  ...currentVenueFilterColumns({ name: "Home", address: "Home Address" }),
+];
 
 export function ParticipantList() {
   const queryClient = useQueryClient();
@@ -102,104 +133,15 @@ export function ParticipantList() {
       .filter((v: string) => v.length > 0);
   };
 
-  // Filter properties configuration with loadItems callbacks
+  // Every column but the location can be filtered by, as can the roles participants have had in activities
+  const columnFilterProperties = useColumnFilterProperties(
+    "participants",
+    PARTICIPANT_FILTER_COLUMNS,
+    selectedGeographicAreaId,
+  );
   const filterProperties: FilterProperty[] = useMemo(
     () => [
-      {
-        key: "name",
-        propertyLabel: "Name",
-        groupValuesLabel: "Name values",
-        operators: ["="], // Use equals operator for consistency
-        loadItems: async (filterText: string) => {
-          // Load sample values even with empty filter text
-          const response = await ParticipantService.getParticipantsFlexible({
-            page: 1,
-            limit: 20,
-            geographicAreaId: selectedGeographicAreaId,
-            filter: filterText ? { name: filterText } : undefined,
-            fields: ["id", "name"],
-          });
-
-          return response.data.map((p: any) => ({
-            propertyKey: "name",
-            value: p.name,
-            label: p.name,
-          }));
-        },
-      },
-      {
-        key: "email",
-        propertyLabel: "Email",
-        groupValuesLabel: "Email values",
-        operators: ["="], // Use equals operator for consistency
-        loadItems: async (filterText: string) => {
-          // Load sample values even with empty filter text
-          const response = await ParticipantService.getParticipantsFlexible({
-            page: 1,
-            limit: 20,
-            geographicAreaId: selectedGeographicAreaId,
-            filter: filterText ? { email: filterText } : undefined,
-            fields: ["id", "email"],
-          });
-
-          return response.data
-            .filter((p: any) => p.email)
-            .map((p: any) => ({
-              propertyKey: "email",
-              value: p.email!,
-              label: p.email!,
-            }));
-        },
-      },
-      {
-        key: "ageCohort",
-        propertyLabel: "Age Cohort",
-        groupValuesLabel: "Age Cohort values",
-        operators: ["="],
-        loadItems: async () => {
-          // Predefined list - no async loading needed
-          return [
-            { propertyKey: "ageCohort", value: "Child", label: "Child" },
-            {
-              propertyKey: "ageCohort",
-              value: "Junior Youth",
-              label: "Junior Youth",
-            },
-            { propertyKey: "ageCohort", value: "Youth", label: "Youth" },
-            {
-              propertyKey: "ageCohort",
-              value: "Young Adult",
-              label: "Young Adult",
-            },
-            { propertyKey: "ageCohort", value: "Adult", label: "Adult" },
-            { propertyKey: "ageCohort", value: "Unknown", label: "Unknown" },
-            { propertyKey: "ageCohort", value: "Deceased", label: "Deceased" },
-          ];
-        },
-      },
-      {
-        key: "population",
-        propertyLabel: "Population",
-        groupValuesLabel: "Population values",
-        operators: ["="],
-        loadItems: async (filterText: string) => {
-          const populations = await PopulationService.getPopulations();
-          const filtered = populations.filter(
-            (pop: any) =>
-              !filterText ||
-              pop.name.toLowerCase().includes(filterText.toLowerCase()),
-          );
-
-          // Cache both directions: UUID -> label and label -> UUID
-          filtered.forEach((pop: any) => addToCache(pop.id, pop.name));
-
-          return filtered.map((pop: any) => ({
-            propertyKey: "population",
-            value: pop.name, // Store label as value for display in tokens
-            label: pop.name, // Display label in dropdown
-          }));
-        },
-      },
+      ...columnFilterProperties,
       {
         key: "role",
         propertyLabel: "Role",
@@ -221,40 +163,21 @@ export function ParticipantList() {
         },
       },
     ],
-    [selectedGeographicAreaId],
+    [columnFilterProperties],
   );
 
   // Pre-populate cache when filter tokens are restored from URL
   useEffect(() => {
     const populateCache = async () => {
-      // Get all population tokens
-      const populationTokens = propertyFilterQuery.tokens.filter(
-        (t) => t.propertyKey === "population",
-      );
-
-      // Get all role tokens
-      const roleTokens = propertyFilterQuery.tokens.filter(
-        (t) => t.propertyKey === "role",
-      );
-
-      if (populationTokens.length === 0 && roleTokens.length === 0) {
+      if (!propertyFilterQuery.tokens.some((t) => t.propertyKey === "role")) {
         return;
       }
 
       try {
-        // Fetch all populations to populate the cache
-        if (populationTokens.length > 0) {
-          const populations = await PopulationService.getPopulations();
-          populations.forEach((pop: any) => addToCache(pop.id, pop.name));
-        }
-
-        // Fetch all roles to populate the cache
-        if (roleTokens.length > 0) {
-          const { ParticipantRoleService } =
-            await import("../../services/api/participant-role.service");
-          const roles = await ParticipantRoleService.getRoles();
-          roles.forEach((role: any) => addToCache(role.id, role.name));
-        }
+        const { ParticipantRoleService } =
+          await import("../../services/api/participant-role.service");
+        const roles = await ParticipantRoleService.getRoles();
+        roles.forEach((role: any) => addToCache(role.id, role.name));
       } catch (error) {
         console.error("Error pre-populating cache:", error);
       }
@@ -282,43 +205,11 @@ export function ParticipantList() {
       filter: {}, // Initialize filter object
     };
 
-    // Extract filters from tokens and add to filter object
-    const nameLabels = propertyFilterQuery.tokens
-      .filter((t) => t.propertyKey === "name" && t.operator === "=")
-      .flatMap((t) => extractValuesFromToken(t));
-
-    const emailLabels = propertyFilterQuery.tokens
-      .filter((t) => t.propertyKey === "email" && t.operator === "=")
-      .flatMap((t) => extractValuesFromToken(t));
-
-    // Add name filter if present
-    if (nameLabels.length > 0) {
-      params.filter.name = nameLabels[0];
-    }
-
-    // Add email filter if present
-    if (emailLabels.length > 0) {
-      params.filter.email = emailLabels[0];
-    }
-
-    // Extract age cohort filter
-    const ageCohortLabels = propertyFilterQuery.tokens
-      .filter((t) => t.propertyKey === "ageCohort" && t.operator === "=")
-      .flatMap((t) => extractValuesFromToken(t));
-    if (ageCohortLabels.length > 0) {
-      params.filter.ageCohorts = ageCohortLabels.join(",");
-    }
-
-    const populationLabels = propertyFilterQuery.tokens
-      .filter((t) => t.propertyKey === "population" && t.operator === "=")
-      .flatMap((t) => extractValuesFromToken(t));
-    // Convert labels to UUIDs for API call
-    const populationIds = populationLabels
-      .map((label) => labelToUuid.get(label))
-      .filter(Boolean) as string[];
-    if (populationIds.length > 0) {
-      params.filter!.populationIds = populationIds.join(",");
-    }
+    // Filters on the columns of the list
+    Object.assign(
+      params.filter,
+      toApiColumnFilters(propertyFilterQuery, PARTICIPANT_FILTER_COLUMNS),
+    );
 
     // Extract role filter
     const roleLabels = propertyFilterQuery.tokens

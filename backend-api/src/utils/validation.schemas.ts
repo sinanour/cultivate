@@ -831,3 +831,12 @@ export const GeographicAreaImportSchema = z.object({
 });
 
 export type GeographicAreaImportInput = z.infer<typeof GeographicAreaImportSchema>;
+
+/** Query of the endpoints that suggest values to filter a list column by. */
+export const FilterValuesQuerySchema = z.object({
+  column: z.string().min(1).max(100),
+  search: z.string().max(200).optional().default(''),
+  limit: z.coerce.number().int().min(1).max(100).optional().default(20),
+  geographicAreaId: z.string().guid('Invalid geographic area ID format').optional(),
+});
+export type FilterValuesQuery = z.infer<typeof FilterValuesQuerySchema>;

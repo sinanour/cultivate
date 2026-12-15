@@ -4,9 +4,16 @@ import { AuthMiddleware } from '../middleware/auth.middleware';
 import { AuthorizationMiddleware } from '../middleware/authorization.middleware';
 import { AuditLoggingMiddleware } from '../middleware/audit-logging.middleware';
 import { ValidationMiddleware } from '../middleware/validation.middleware';
-import { parseFilterParameters, ParsedFilterRequest } from '../middleware/filter-parser.middleware';
+import {
+    parseColumnFilterParameters,
+    parseFilterParameters,
+    ParsedColumnFilterRequest,
+    ParsedFilterRequest,
+} from '../middleware/filter-parser.middleware';
 import { parseSortParameters, ParsedSortRequest } from '../middleware/sort-parser.middleware';
 import { ACTIVITY_SORT } from '../utils/list-sort';
+import { ACTIVITY_FILTERS } from '../utils/list-filters';
+import { filterValuesHandler } from './filter-values.handler';
 import {
     ActivityCreateSchema,
     ActivityUpdateSchema,
@@ -14,6 +21,7 @@ import {
     ActivityVenueAssociationSchema,
     ActivityVenueAssociationUpdateSchema,
     UuidParamSchema,
+    FilterValuesQuerySchema,
 } from '../utils/validation.schemas';
 import { AuthenticatedRequest } from '../types/express.types';
 import { QUERY_PARAMS } from '../utils/query-params.utils';
@@ -38,10 +46,22 @@ export class ActivityRoutes {
             this.authMiddleware.authenticate(),
             this.authorizationMiddleware.requireAuthenticated(),
             parseFilterParameters,
+            parseColumnFilterParameters(ACTIVITY_FILTERS),
             parseSortParameters(ACTIVITY_SORT),
             ValidationMiddleware.validateQuery(ActivityQuerySchema),
             this.getAll.bind(this)
         );
+
+      // Before /:id, which would take "filter-values" for an ID
+      this.router.get(
+          '/filter-values',
+          this.authMiddleware.authenticate(),
+          this.authorizationMiddleware.requireAuthenticated(),
+          ValidationMiddleware.validateQuery(FilterValuesQuerySchema),
+          filterValuesHandler((column, search, limit, scope) =>
+              this.activityService.getActivityFilterValues(column, search, limit, scope)
+          )
+      );
 
       this.router.get(
           '/:id',
@@ -115,7 +135,7 @@ export class ActivityRoutes {
       );
   }
 
-    private async getAll(req: AuthenticatedRequest & ParsedFilterRequest & ParsedSortRequest, res: Response) {
+    private async getAll(req: AuthenticatedRequest & ParsedFilterRequest & ParsedColumnFilterRequest & ParsedSortRequest, res: Response) {
         try {
             // Query parameters are already validated and normalized by ActivityQuerySchema
             const {
@@ -154,6 +174,7 @@ export class ActivityRoutes {
                 limit,
                 geographicAreaId,
                 filter,
+                columnFilters: req.columnFilters,
                 fields,
                 sort,
                 authorizedAreaIds,

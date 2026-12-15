@@ -5,6 +5,8 @@ export const openApiSpec = {
         version: '1.0.0',
         description: 'RESTful API for managing community activities, participants, and analytics. ' +
             'Supports flexible filtering via filter[fieldName] parameters. ' +
+            'The activity, participant and venue lists can also be filtered by any column as filter[column][operator]=value, ' +
+            'and suggest values to filter by at GET /<list>/filter-values?column=<column>; see docs/API_CONTRACT.md. ' +
             'Population filtering: Use filter[populationIds]=uuid1,uuid2 to filter participants by population (OR logic within dimension).',
         contact: {
             name: 'API Support',

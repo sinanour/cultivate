@@ -145,6 +145,7 @@ model GeographicArea {
   userGeographicAuthorizations UserGeographicAuthorization[]
 
   @@index([parentGeographicAreaId])
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "geographic_areas_name_trgm_idx")
   @@map("geographic_areas")
 }
 
@@ -182,6 +183,8 @@ model Venue {
   @@index([name])
   @@index([address])
   @@index([latitude, longitude])
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "venues_name_trgm_idx")
+  @@index([address(ops: raw("gin_trgm_ops"))], type: Gin, map: "venues_address_trgm_idx")
   @@map("venues")
 }
 
@@ -211,6 +214,10 @@ model Participant {
   populationNames        ParticipantPopulationNames?
 
   @@index([name])
+  // Trigram indexes for filtering by text anywhere in a value (ILIKE); they need the pg_trgm extension
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "participants_name_trgm_idx")
+  @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "participants_email_trgm_idx")
+  @@index([phone(ops: raw("gin_trgm_ops"))], type: Gin, map: "participants_phone_trgm_idx")
   @@map("participants")
 }
 
@@ -302,6 +309,7 @@ model Activity {
   @@index([startDate])
   @@index([endDate])
   @@index([updatedAt])
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "activities_name_trgm_idx")
   @@map("activities")
 }
 

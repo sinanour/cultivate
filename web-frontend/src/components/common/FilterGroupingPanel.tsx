@@ -16,6 +16,7 @@ import type {
 } from '@cloudscape-design/components';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { joinParamValues, splitParamValues } from '../../utils/url-params.utils';
+import { OPERATOR_NAMES } from '../../utils/column-filters';
 import { BREAKPOINTS } from '../../utils/responsive';
 import { ResponsiveButton } from './ResponsiveButton';
 import styles from './FilterGroupingPanel.mobile.module.css';
@@ -37,6 +38,7 @@ export interface FilterPropertyWithLoader {
   propertyLabel: string;
   groupValuesLabel: string;
   operators?: PropertyFilterProps.ComparisonOperator[] | any; // Allow any for custom form operators
+  defaultOperator?: PropertyFilterProps.ComparisonOperator; // The operator of a token typed after choosing the property; '=' by default
   loadItems: (filterText: string, property: FilterPropertyWithLoader) => Promise<PropertyFilterProps.FilteringOption[]>;
 }
 
@@ -81,6 +83,31 @@ export interface FilterGroupingPanelProps {
   onStateChange?: (state: FilterGroupingState) => void; // Called with what the panel shows, applied or not
   onClearAll?: () => void; // Called just before Clear All applies the cleared state
   extendUrl?: (params: URLSearchParams, state: FilterGroupingState) => void; // Adjust the parameters written for a state
+}
+
+/** The operators of a property, whether given as strings or as objects with a form. */
+function operatorsOf(prop: FilterPropertyWithLoader): string[] {
+  const operators: Array<string | { operator: string }> = prop.operators || ['='];
+  return operators.map((op) => (typeof op === 'string' ? op : op.operator));
+}
+
+/**
+ * The URL parameter for the tokens of a property with an operator: `filter_email` for "=", which links written before
+ * there were other operators use, and `filter_email.notContains` for the others.
+ */
+function tokenParamName(prefix: string, key: string, operator: string): string {
+  return operator === '=' ? `${prefix}${key}` : `${prefix}${key}.${OPERATOR_NAMES[operator]}`;
+}
+
+/** The URL parameter name, after the prefix, of text typed without choosing a property: `filter_search=...`. */
+const FREE_TEXT_PARAM = 'search';
+
+/** The operators of text typed without choosing a property, as the property filter offers them. */
+const FREE_TEXT_OPERATORS = [':', '!:'];
+
+/** The URL parameter for text typed without choosing a property, with an operator. */
+function freeTextParamName(prefix: string, operator: string): string {
+  return tokenParamName(prefix, FREE_TEXT_PARAM, operator === ':' ? '=' : operator);
 }
 
 export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
@@ -150,17 +177,21 @@ export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
     })();
 
     const urlFilterTokens: PropertyFilterProps.Token[] = [];
-    filterProperties.forEach((prop) => {
-      const paramValue = searchParams.get(`${urlParamPrefix}${prop.key}`);
+    FREE_TEXT_OPERATORS.forEach((operator) => {
+      const paramValue = searchParams.get(freeTextParamName(urlParamPrefix, operator));
       if (paramValue) {
-        splitParamValues(paramValue).forEach((value) => {
-          urlFilterTokens.push({
-            propertyKey: prop.key,
-            operator: '=',
-            value,
-          });
-        });
+        splitParamValues(paramValue).forEach((value) => urlFilterTokens.push({ operator, value }));
       }
+    });
+    filterProperties.forEach((prop) => {
+      operatorsOf(prop).forEach((operator) => {
+        const paramValue = searchParams.get(tokenParamName(urlParamPrefix, prop.key, operator));
+        if (paramValue) {
+          splitParamValues(paramValue).forEach((value) => {
+            urlFilterTokens.push({ propertyKey: prop.key, operator, value });
+          });
+        }
+      });
     });
 
     const urlGrouping = (() => {
@@ -414,26 +445,27 @@ export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
         }
       }
 
-      // Add filter token parameters (consolidate by property key)
-      const tokensByProperty = new Map<string, Set<string>>();
+      // Add filter token parameters (consolidate by property key and operator)
+      const tokensByParam = new Map<string, Set<string>>();
       state.filterTokens.tokens.forEach((token) => {
         const key = token.propertyKey;
         const value = token.value;
         
-        // Skip tokens without propertyKey or value
-        if (!key || value === undefined || value === null) return;
+        // Skip tokens without value, or with an operator the URL cannot hold
+        if (value === undefined || value === null || !OPERATOR_NAMES[token.operator]) return;
+        if (!key && !FREE_TEXT_OPERATORS.includes(token.operator)) return;
         
-        // Convert value to string
-        const valueStr = String(value);
-        
-        if (!tokensByProperty.has(key)) {
-          tokensByProperty.set(key, new Set());
+        const param = key
+          ? tokenParamName(urlParamPrefix, key, token.operator)
+          : freeTextParamName(urlParamPrefix, token.operator);
+        if (!tokensByParam.has(param)) {
+          tokensByParam.set(param, new Set());
         }
-        tokensByProperty.get(key)!.add(valueStr);
+        tokensByParam.get(param)!.add(String(value));
       });
 
-      tokensByProperty.forEach((values, propertyKey) => {
-        newParams.set(`${urlParamPrefix}${propertyKey}`, joinParamValues(Array.from(values)));
+      tokensByParam.forEach((values, param) => {
+        newParams.set(param, joinParamValues(Array.from(values)));
       });
 
       // Add grouping parameter
@@ -457,6 +489,18 @@ export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
     syncToURL(currentState);
     onUpdate(currentState);
   }, [currentState, onUpdate, syncToURL]);
+
+  // Clearing the filters, with "Clear filters" or by removing the last one, applies at once: there is nothing left to
+  // edit before updating. With the rest of the panel as it is now, including changes not applied yet.
+  const handleFilterQueryChange = (query: PropertyFilterProps.Query) => {
+    setFilterQuery(query);
+    if (query.tokens.length === 0 && filterQuery.tokens.length > 0 && !hideUpdateButton) {
+      const cleared = { ...currentState, filterTokens: query };
+      setLastAppliedState(cleared);
+      syncToURL(cleared);
+      onUpdate(cleared);
+    }
+  };
 
   const applyState = useCallback((state: FilterGroupingState) => {
     const range = state.dateRange;
@@ -484,6 +528,21 @@ export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
       grouping: groupingMode === 'none' ? null : (groupingMode === 'additive' ? [] : groupingDimensions[0]?.value || ''),
     });
   }, [groupingMode, groupingDimensions, applyState, onClearAll]);
+
+  // Enter anywhere in the panel applies the filters, as the default button of a form would. The input handles the key
+  // first, turning typed text into a token, so apply once that has rendered; and only if something changed, so that
+  // Enter that merely chooses a property or an operator does not apply anything.
+  const [submitRequests, setSubmitRequests] = useState(0);
+  const handleKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key === 'Enter' && !event.nativeEvent.isComposing && !hideUpdateButton && !isLoading) {
+      setSubmitRequests((count) => count + 1);
+    }
+  };
+  useEffect(() => {
+    if (submitRequests > 0 && isDirty) handleUpdate();
+    // Only on a new request: handleUpdate and isDirty are those of the render that follows it
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [submitRequests]);
 
   // Register trigger function with parent (for Run Report pattern)
   useEffect(() => {
@@ -513,7 +572,7 @@ export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
     }));
 
   return (
-    <div className={isMobile ? styles.mobileLayout : styles.desktopLayout}>
+    <div className={isMobile ? styles.mobileLayout : styles.desktopLayout} onKeyDown={handleKeyDown}>
       <SpaceBetween size="m" direction="vertical">
         {isResolvingInitialFilters && (
           <Alert type="info">
@@ -588,17 +647,20 @@ export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
           <div className={styles.filterComponent}>
             <PropertyFilter
               query={filterQuery}
-              onChange={({ detail }) => setFilterQuery(detail)}
+              onChange={({ detail }) => handleFilterQueryChange(detail)}
               filteringProperties={activeFilterProperties.map((prop) => ({
                 key: prop.key,
                 propertyLabel: prop.propertyLabel,
                 groupValuesLabel: prop.groupValuesLabel,
                 operators: prop.operators || ['='],
+                defaultOperator: prop.defaultOperator,
               }))}
               filteringOptions={filteringOptions}
               filteringStatusType={filteringStatusType}
               onLoadItems={handleLoadItems}
               disabled={isLoading}
+              // Render the token editor and the suggestions over the page, so the navigation drawer cannot clip them
+              expandToViewport
               filteringPlaceholder="Filter data"
               filteringEmpty="No matches found"
               filteringLoadingText="Loading options..."
@@ -621,6 +683,8 @@ export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
                 operatorDoesNotContainText: 'Does not contain',
                 operatorEqualsText: 'Equals',
                 operatorDoesNotEqualText: 'Does not equal',
+                operatorStartsWithText: 'Starts with',
+                operatorDoesNotStartWithText: 'Does not start with',
                 editTokenHeader: 'Edit filter',
                 propertyText: 'Property',
                 operatorText: 'Operator',

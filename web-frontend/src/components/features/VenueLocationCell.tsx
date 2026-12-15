@@ -74,10 +74,14 @@ export function VenueLocationCell({ venue, label, canEdit, onSave, onBackgroundE
           iconSvg={
             // Not iconName, which would lose the icon's color. The tooltip takes precedence over the button's own.
             <span
-              className="cultivate-location-cell-target"
+              className={`cultivate-location-cell-target${located ? ' cultivate-location-cell-pin' : ''}`}
               title={located ? `${venue.latitude}, ${venue.longitude}` : 'No location. Click to set it.'}
             >
-              {located ? <Icon name="location-pin" variant="link" /> : <Icon name="status-negative" variant="error" />}
+              {located ? (
+                <Icon name="location-pin" variant="link" size="medium" />
+              ) : (
+                <Icon name="status-negative" variant="error" size="medium" />
+              )}
             </span>
           }
         />
