@@ -3,15 +3,17 @@
 ## Behaviour
 
 * Editors and administrators can undo **their own most recent change**: with *Undo* in the top navigation (beside
-  *Import*) or with Command-Z / Control-Z. There is one level and no redo. *Undo* is disabled when there is nothing to
-  undo or the app is offline; its tooltip names the change.
+  *Import*) or with Command-Z / Control-Z. Once undone, the same item becomes *Redo* (with the icon mirrored), and
+  Command-Shift-Z / Control-Shift-Z redoes the change; after a redo it is *Undo* again. There is one level of each, and
+  the next change discards the redo. The item is disabled when there is nothing to undo or redo or the app is offline;
+  its tooltip names the change.
 * A change is whatever the user did in one step: an inline cell edit, *Set values on N…*, *Remove N…*, a merge, or
   everything one form save sends (`asOneChange`).
 * The change is remembered on the server, per user, until the next one. It survives page reloads and works from any tab.
-* The shortcut is ignored while a text field has the focus (the browser's own undo applies) and while a modal is open.
-  On edit pages, undoing asks first, as it reloads the form.
-* Undoing is all or nothing. If any affected record was changed since, or a created record is now in use, nothing is
-  undone, the user is told, and the change can no longer be undone.
+* The shortcuts are ignored while a text field has the focus (the browser's own undo and redo apply) and while a modal
+  is open. On edit pages, undoing and redoing ask first, as they reload the form.
+* Undoing and redoing are all or nothing. If any affected record was changed since, or a created record is now in use,
+  nothing is changed, the user is told, and the change can no longer be undone or redone.
 
 | Can be undone | Cannot be undone (asks for confirmation, then leaves nothing to undo) |
 |---|---|
@@ -29,6 +31,10 @@ cascading deletes and merges need no code of their own.
 
 `UndoService.undo` runs in one transaction: lock the rows, check that each still equals `after`, and put `before` back.
 Record versions keep rising rather than going back, so a page showing the undone state cannot save over the restored one.
+
+Undoing then stores, in the same transaction, the rows the undo itself touched (`before` = as the change left them,
+`after` = as restored) with `undone` set, under a new ID. Redoing is undoing that record, with the same checks, and stores
+its inverse again with `undone` cleared. The user's next change replaces the record, which discards the redo.
 
 * Requests with the same `X-Change-Group` header are combined into one change.
 * Failing to record never fails the request; it leaves nothing to undo.

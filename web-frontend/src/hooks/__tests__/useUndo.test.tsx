@@ -11,17 +11,19 @@ let role = 'EDITOR';
 vi.mock('../useNotification', () => ({ useNotification: () => ({ showNotification }) }));
 vi.mock('../useAuth', () => ({ useAuth: () => ({ user: { role } }) }));
 vi.mock('../useConnectionStatus', () => ({ useConnectionStatus: () => ({ isOnline: true }) }));
-vi.mock('../../services/api/undo.service', () => ({ UndoService: { getLatest: vi.fn(), undo: vi.fn() } }));
+vi.mock('../../services/api/undo.service', () => ({ UndoService: { getLatest: vi.fn(), undo: vi.fn(), redo: vi.fn() } }));
 
 const getLatest = vi.mocked(UndoService.getLatest);
 const undoOnServer = vi.mocked(UndoService.undo);
-const change = (id: string) => ({ id, label: `Updated ${id}`, createdAt: '' });
+const redoOnServer = vi.mocked(UndoService.redo);
+const change = (id: string, action: 'undo' | 'redo' = 'undo') => ({ id, label: `Updated ${id}`, createdAt: '', action });
 
 function Page() {
-    const { undo, canUndo, label, pageKey, confirmation } = useUndo();
+    const { run, action, enabled, label, pageKey, confirmation } = useUndo();
     return (
         <>
-            <button onClick={undo} disabled={!canUndo}>{label ?? 'Nothing'}</button>
+            <button onClick={run} disabled={!enabled}>{label ?? 'Nothing'}</button>
+            <span data-testid="action">{action}</span>
             <input aria-label="Name" />
             <input aria-label="Select" type="checkbox" />
             <span data-testid="page">{pageKey}</span>
@@ -50,7 +52,8 @@ describe('useUndo', () => {
         vi.clearAllMocks();
         role = 'EDITOR';
         getLatest.mockResolvedValue(change('a'));
-        undoOnServer.mockResolvedValue({ label: 'Updated a', removedIds: [] });
+        undoOnServer.mockResolvedValue({ label: 'Updated a', removedIds: [], next: change('a2', 'redo') });
+        redoOnServer.mockResolvedValue({ label: 'Updated a', removedIds: [], next: change('a3') });
     });
 
     it('is disabled when there is nothing to undo', async () => {
@@ -63,28 +66,41 @@ describe('useUndo', () => {
         expect(undoOnServer).not.toHaveBeenCalled();
     });
 
-    it('undoes the most recent change, then has nothing to undo', async () => {
+    it('undoes the most recent change, then offers to redo it, then to undo it again', async () => {
         renderPage();
         const button = await screen.findByRole('button', { name: 'Updated a' });
-        getLatest.mockResolvedValue(null);
+        expect(screen.getByTestId('action')).toHaveTextContent('undo');
+        getLatest.mockResolvedValue(change('a2', 'redo'));
         fireEvent.click(button);
         await waitFor(() => expect(showNotification).toHaveBeenCalledWith('success', 'Updated a', 'Undone'));
         expect(undoOnServer).toHaveBeenCalledExactlyOnceWith('a');
-        expect(screen.getByRole('button', { name: 'Nothing' })).toBeDisabled();
+        expect(screen.getByTestId('action')).toHaveTextContent('redo');
+
+        getLatest.mockResolvedValue(change('a3'));
+        fireEvent.click(await screen.findByRole('button', { name: 'Updated a2' }));
+        await waitFor(() => expect(showNotification).toHaveBeenCalledWith('success', 'Updated a', 'Redone'));
+        expect(redoOnServer).toHaveBeenCalledExactlyOnceWith('a2');
+        expect(screen.getByTestId('action')).toHaveTextContent('undo');
+        expect(undoOnServer).toHaveBeenCalledTimes(1);
     });
 
     it.each([
-        ['Command-Z', { key: 'z', metaKey: true }, 1],
-        ['Control-Z', { key: 'z', ctrlKey: true }, 1],
-        ['Control-Z with Caps Lock', { key: 'Z', ctrlKey: true }, 1],
-        ['Command-Shift-Z', { key: 'z', metaKey: true, shiftKey: true }, 0],
-        ['Z', { key: 'z' }, 0],
-    ])('responds to the keyboard: %s', async (_name, init, calls) => {
+        ['Command-Z', { key: 'z', metaKey: true }, 'undo', 1, 0],
+        ['Control-Z', { key: 'z', ctrlKey: true }, 'undo', 1, 0],
+        ['Control-Z with Caps Lock', { key: 'Z', ctrlKey: true }, 'undo', 1, 0],
+        ['Command-Shift-Z with nothing to redo', { key: 'z', metaKey: true, shiftKey: true }, 'undo', 0, 0],
+        ['Command-Shift-Z', { key: 'z', metaKey: true, shiftKey: true }, 'redo', 0, 1],
+        ['Control-Shift-Z', { key: 'Z', ctrlKey: true, shiftKey: true }, 'redo', 0, 1],
+        ['Command-Z with only a redo', { key: 'z', metaKey: true }, 'redo', 0, 0],
+        ['Z', { key: 'z' }, 'undo', 0, 0],
+    ] as const)('responds to the keyboard: %s', async (_name, init, action, undos, redos) => {
+        getLatest.mockResolvedValue(change('a', action));
         renderPage();
         await screen.findByRole('button', { name: 'Updated a' });
         press(screen.getByLabelText('Select'), init); // focused after selecting rows; not a text field
         await act(async () => {});
-        await waitFor(() => expect(undoOnServer).toHaveBeenCalledTimes(calls));
+        await waitFor(() => expect(undoOnServer).toHaveBeenCalledTimes(undos));
+        expect(redoOnServer).toHaveBeenCalledTimes(redos);
     });
 
     it('leaves the shortcut to text fields', async () => {
@@ -121,7 +137,7 @@ describe('useUndo', () => {
     });
 
     it('leaves the page of a record whose creation was undone', async () => {
-        undoOnServer.mockResolvedValue({ label: 'Created a', removedIds: ['new-id'] });
+        undoOnServer.mockResolvedValue({ label: 'Created a', removedIds: ['new-id'], next: change('a2', 'redo') });
         renderPage('/venues/new-id');
         await screen.findByRole('button', { name: 'Updated a' });
         press(window);

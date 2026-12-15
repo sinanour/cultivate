@@ -5,11 +5,10 @@ import { findUndoRoute } from '../../middleware/undo-recorder.middleware';
 import { createScopeFixture, day, destroyScopeFixture, ScopeFixture } from '../helpers/scope-fixture.helper';
 
 // These tests make more requests than one user may in a minute
-jest.mock('express-rate-limit', () => ({
-    ...jest.requireActual('express-rate-limit'),
-    __esModule: true,
-    default: () => (_req: unknown, _res: unknown, next: () => void) => next(),
-}));
+jest.mock('express-rate-limit', () => {
+    const unlimited = () => (_req: unknown, _res: unknown, next: () => void) => next();
+    return { ...jest.requireActual('express-rate-limit'), __esModule: true, default: unlimited, rateLimit: unlimited };
+});
 
 const prisma = new PrismaClient();
 
@@ -36,6 +35,7 @@ describe('Undo', () => {
     };
     const latest = async (token = f.adminToken) => (await call('get', '/undo', undefined, { token })).body.data;
     const undo = async (token = f.adminToken) => call('post', '/undo', { id: (await latest(token)).id }, { token });
+    const redo = async (token = f.adminToken) => call('post', '/undo/redo', { id: (await latest(token)).id }, { token });
 
     /** Everything about the given records, except versions, which keep rising. */
     const state = async (ids: { participants?: string[]; activities?: string[]; venues?: string[]; areas?: string[] }) => {
@@ -81,8 +81,47 @@ describe('Undo', () => {
 
         const undone = await undo();
         expect(undone.status).toBe(200);
-        expect(undone.body.data).toEqual({ label: `Updated venue “${before.name}”`, removedIds: [] });
+        expect(undone.body.data).toMatchObject({ label: `Updated venue “${before.name}”`, removedIds: [], next: { action: 'redo' } });
         expect(await prisma.venue.findUnique({ where: { id: f.venueA } })).toEqual({ ...before, version: before.version + 2 });
+        expect(await latest()).toMatchObject({ id: undone.body.data.next.id, label: `Updated venue “${before.name}”`, action: 'redo' });
+        expect((await call('post', '/undo', { id: undone.body.data.next.id })).body.code).toBe('UNDO_UNAVAILABLE');
+    });
+
+    it('redoes an undone change, and can undo it again', async () => {
+        const original = await prisma.venue.findUniqueOrThrow({ where: { id: f.venueA } });
+        await call('put', `/venues/${f.venueA}`, { address: 'Redone' });
+        expect((await latest()).action).toBe('undo');
+        await undo();
+        expect((await prisma.venue.findUniqueOrThrow({ where: { id: f.venueA } })).address).toBe(original.address);
+
+        const redone = await redo();
+        expect(redone.status).toBe(200);
+        expect(redone.body.data).toMatchObject({ label: `Updated venue “${original.name}”`, removedIds: [], next: { action: 'undo' } });
+        const after = await prisma.venue.findUniqueOrThrow({ where: { id: f.venueA } });
+        expect(after.address).toBe('Redone');
+        expect(after.version).toBe(original.version + 3);
+        expect((await call('post', '/undo/redo', { id: redone.body.data.next.id })).body.code).toBe('UNDO_UNAVAILABLE');
+
+        expect((await undo()).status).toBe(200);
+        expect((await prisma.venue.findUniqueOrThrow({ where: { id: f.venueA } })).address).toBe(original.address);
+    });
+
+    it('offers no redo after a new change', async () => {
+        await call('put', `/venues/${f.venueA}`, { address: 'Undone' });
+        await undo();
+        await call('put', `/venues/${f.venueA}`, { address: 'Newer' });
+        expect((await latest()).action).toBe('undo');
+        expect((await redo()).body.code).toBe('UNDO_UNAVAILABLE');
+    });
+
+    it('refuses to redo over a later change by someone else', async () => {
+        await call('put', `/venues/${f.venueA}`, { address: 'Mine' });
+        await undo();
+        await call('put', `/venues/${f.venueA}`, { address: 'Theirs' }, { token: f.editorToken });
+        const res = await redo();
+        expect(res.body.code).toBe('UNDO_CONFLICT');
+        expect(res.body.message).toMatch(/can no longer be redone/);
+        expect((await prisma.venue.findUniqueOrThrow({ where: { id: f.venueA } })).address).toBe('Theirs');
         expect(await latest()).toBeNull();
     });
 
@@ -167,6 +206,19 @@ describe('Undo', () => {
         expect((await latest()).label).toBe(`Created venue “New ${f.suffix}”`);
         expect((await undo()).body.data.removedIds).toEqual([created.body.data.id]);
         expect(await prisma.venue.count({ where: { id: created.body.data.id } })).toBe(0);
+
+        expect((await redo()).body.data.removedIds).toEqual([]);
+        expect((await prisma.venue.findUniqueOrThrow({ where: { id: created.body.data.id } })).name).toBe(`New ${f.suffix}`);
+        expect((await undo()).body.data.removedIds).toEqual([created.body.data.id]);
+    });
+
+    it('redoes a removal, and says which record is gone', async () => {
+        const created = (await call('post', '/roles', { name: `Removed ${f.suffix}` })).body.data;
+        await call('delete', `/roles/${created.id}`);
+        await undo();
+        expect(await prisma.role.count({ where: { id: created.id } })).toBe(1);
+        expect((await redo()).body.data.removedIds).toEqual([created.id]);
+        expect(await prisma.role.count({ where: { id: created.id } })).toBe(0);
     });
 
     it('refuses to undo the creation of a record that is in use, even when the database would cascade', async () => {
@@ -255,6 +307,11 @@ describe('Undo', () => {
             expect([path, res.status, res.body.details]).toEqual([path, 200, undefined]);
             expect(await state(all)).not.toEqual(before);
             expect((await latest()).label).toMatch(/^Merged into /);
+            const merged = await state(all);
+            expect([path, (await undo()).status]).toEqual([path, 200]);
+            expect(await state(all)).toEqual(before);
+            expect([path, (await redo()).status]).toEqual([path, 200]);
+            expect(await state(all)).toEqual(merged);
             expect([path, (await undo()).status]).toEqual([path, 200]);
             expect(await state(all)).toEqual(before);
         }
@@ -292,7 +349,7 @@ describe('Undo', () => {
     it('covers every API route that changes data', () => {
         const readOnly = [
             /^\/auth\//, // sessions, not data
-            /^\/undo\/$/,
+            /^\/undo\/(redo)?$/,
             /^\/analytics\//,
             /^\/geographic-areas\/batch-(ancestors|details)$/,
             /^\/imports\/(parse|preview)$/,

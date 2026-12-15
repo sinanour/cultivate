@@ -17,6 +17,16 @@ export interface RowChange {
 
 export type Snapshot = Map<string, { table: TableName; row: Row }>;
 
+export type UndoAction = 'undo' | 'redo';
+
+/** The change the user can undo, or redo once undone. */
+export interface UndoableChange {
+    id: string;
+    label: string;
+    createdAt: Date;
+    action: UndoAction;
+}
+
 /**
  * Tables holding records in their own right, parents before the tables that refer to them. They are updated in
  * place, as other records may refer to them, and have a `version` column.
@@ -111,11 +121,12 @@ const rowKey = (table: string, id: string) => `${table}:${id}`;
 const isRecordTable = (table: string) => (RECORD_TABLES as readonly string[]).includes(table);
 
 /**
- * One level of undo for each user's most recent change.
+ * One level of undo and redo for each user's most recent change.
  *
  * A change is recorded as the rows it touched, before and after (UndoRecorder takes the snapshots around each
  * request). Undoing puts the old rows back in one transaction, but only while every row is still as the change
- * left it, so it never overwrites what someone else has done since.
+ * left it, so it never overwrites what someone else has done since. Undoing records what the undo itself touched,
+ * so that redoing is undoing the undo, with the same checks. The user's next change replaces either.
  */
 export class UndoService {
     constructor(private prisma: PrismaClient) { }
@@ -163,7 +174,7 @@ export class UndoService {
         let isolated = changes.every((c) => !c.before || !c.after || !isRecordTable(c.table) || Number(c.after.version) - Number(c.before.version) <= 1);
 
         const previous = groupId ? await this.prisma.undoRecord.findUnique({ where: { userId } }) : null;
-        if (previous?.groupId && previous.groupId === groupId) {
+        if (previous?.groupId && previous.groupId === groupId && !previous.undone) {
             const merged = new Map((previous.changes as unknown as RowChange[]).map((c) => [rowKey(c.table, c.id), c]));
             for (const change of changes) {
                 const key = rowKey(change.table, change.id);
@@ -191,41 +202,68 @@ export class UndoService {
         await this.prisma.undoRecord.deleteMany({ where: { userId: { in: userIds } } });
     }
 
-    /** The change the user can undo now, if any. */
-    async latest(userId: string): Promise<{ id: string; label: string; createdAt: Date } | null> {
-        return this.prisma.undoRecord.findUnique({ where: { userId }, select: { id: true, label: true, createdAt: true } });
+    /** The change the user can undo, or redo, now, if any. */
+    async latest(userId: string): Promise<UndoableChange | null> {
+        const record = await this.prisma.undoRecord.findUnique({
+            where: { userId },
+            select: { id: true, label: true, createdAt: true, undone: true },
+        });
+        return record && toChange(record);
     }
 
     /**
-     * Undo a change. Returns the IDs of the records that no longer exist because the change had created them.
-     * All or nothing: when anything was changed since, nothing is undone and the change can no longer be undone.
+     * Undo the user's most recent change, or redo it once undone. Returns the IDs of the records that no longer
+     * exist because of it, and what the user can do next: redo what was undone, or undo what was redone.
+     * All or nothing: when anything was changed since, nothing is changed and the change can no longer be undone
+     * or redone.
      */
-    async undo(userId: string, id: string): Promise<{ label: string; removedIds: string[] }> {
+    async apply(userId: string, id: string, action: UndoAction): Promise<{ label: string; removedIds: string[]; next: UndoableChange }> {
+        const undoing = action === 'undo';
         try {
             return await this.prisma.$transaction(async (tx) => {
                 // Deleting first makes a second, simultaneous request wait and then find nothing. A failure rolls it back.
                 const [record] = await tx.$queryRaw<Array<{ label: string; changes: RowChange[] }>>`
-                    DELETE FROM "undo_records" WHERE "id" = ${id} AND "userId" = ${userId} RETURNING "label", "changes"`;
+                    DELETE FROM "undo_records" WHERE "id" = ${id} AND "userId" = ${userId} AND "undone" = ${!undoing}
+                    RETURNING "label", "changes"`;
                 if (!record) {
-                    throw new AppError('UNDO_UNAVAILABLE', 'This change can no longer be undone.', 409);
+                    throw new AppError('UNDO_UNAVAILABLE', `This change can no longer be ${undoing ? 'undone' : 'redone'}.`, 409);
                 }
                 await restore(tx, record.changes);
+
+                // Taking back what was just done puts the rows as they were before it back: redo undoes the undo
+                const now = await readRows(tx, record.changes);
+                const inverse: RowChange[] = record.changes.map((c) => ({
+                    table: c.table,
+                    id: c.id,
+                    before: c.after,
+                    after: now.get(rowKey(c.table, c.id)) ?? null,
+                }));
+                // A new ID, so a stale page cannot act on it by mistake
+                const next = await tx.undoRecord.create({
+                    data: { userId, label: record.label, changes: inverse as unknown as Prisma.InputJsonValue, undone: undoing },
+                    select: { id: true, label: true, createdAt: true, undone: true },
+                });
                 return {
                     label: record.label,
                     removedIds: record.changes.filter((c) => !c.before && isRecordTable(c.table)).map((c) => c.id),
+                    next: toChange(next),
                 };
             }, TRANSACTION_OPTIONS);
         } catch (error) {
-            const conflict = isConstraintViolation(error) ? changedSince() : error;
-            if (conflict instanceof AppError && conflict.code === 'UNDO_CONFLICT') {
+            if (isConstraintViolation(error) || (error instanceof AppError && error.code === 'UNDO_CONFLICT')) {
                 await this.prisma.undoRecord.deleteMany({ where: { id, userId } });
+                throw changedSince(action);
             }
-            throw conflict;
+            throw error;
         }
     }
 }
 
 // ------------------------------------------------------------------ helpers
+
+function toChange({ undone, ...record }: { id: string; label: string; createdAt: Date; undone: boolean }): UndoableChange {
+    return { ...record, action: undone ? 'redo' : 'undo' };
+}
 
 function diff(before: Snapshot, after: Snapshot): RowChange[] {
     const changes: RowChange[] = [];
@@ -247,6 +285,17 @@ function idsByTable(rows: Array<{ table: TableName; id: string }>): Map<TableNam
         else result.set(table, [id]);
     }
     return result;
+}
+
+/** The rows the changes touched as they are now. With `lock`, no one else can change them until the transaction ends. */
+async function readRows(tx: Prisma.TransactionClient, changes: RowChange[], lock = false): Promise<Map<string, Row>> {
+    const current = new Map<string, Row>();
+    for (const [table, ids] of idsByTable(changes)) {
+        const rows = await tx.$queryRaw<Array<{ row: Row }>>`
+            SELECT to_jsonb(t) AS "row" FROM ${identifier(table)} t WHERE t."id" = ANY(${ids}) ORDER BY t."id" ${lock ? Prisma.sql`FOR UPDATE` : Prisma.empty}`;
+        for (const { row } of rows) current.set(rowKey(table, row.id), row);
+    }
+    return current;
 }
 
 async function restore(tx: Prisma.TransactionClient, changes: RowChange[]): Promise<void> {
@@ -292,12 +341,7 @@ async function restore(tx: Prisma.TransactionClient, changes: RowChange[]): Prom
 
 /** Lock the changed rows and check that each is still as the change left it. Returns the current versions. */
 async function assertUnchanged(tx: Prisma.TransactionClient, changes: RowChange[]): Promise<Map<string, number>> {
-    const current = new Map<string, Row>();
-    for (const [table, ids] of idsByTable(changes)) {
-        const rows = await tx.$queryRaw<Array<{ row: Row }>>`
-            SELECT to_jsonb(t) AS "row" FROM ${identifier(table)} t WHERE t."id" = ANY(${ids}) ORDER BY t."id" FOR UPDATE`;
-        for (const { row } of rows) current.set(rowKey(table, row.id), row);
-    }
+    const current = await readRows(tx, changes, true);
     const versions = new Map<string, number>();
     for (const change of changes) {
         const key = rowKey(change.table, change.id);
@@ -331,10 +375,10 @@ async function updateRows(db: Db, table: TableName, rows: Row[]): Promise<void> 
         WHERE t."id" = r."id"`;
 }
 
-function changedSince(): AppError {
+function changedSince(action: UndoAction = 'undo'): AppError {
     return new AppError(
         'UNDO_CONFLICT',
-        'The records have been changed or used elsewhere since, so this change can no longer be undone. Nothing was changed.',
+        `The records have been changed or used elsewhere since, so this change can no longer be ${action === 'undo' ? 'undone' : 'redone'}. Nothing was changed.`,
         409
     );
 }

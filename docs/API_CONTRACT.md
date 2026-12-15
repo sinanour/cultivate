@@ -711,15 +711,18 @@ Each item of a paginated response also has `currentVenue`: the full venue, inclu
 
 Each user can undo their own most recent change (EDITOR, ADMINISTRATOR). See `.kiro/specs/undo/design.md`.
 
-**GET** `/api/v1/undo` → `{ "success": true, "data": { "id": "uuid", "label": "Removed 3 venues", "createdAt": "..." } }`,
-or `"data": null` when there is nothing to undo.
+**GET** `/api/v1/undo` →
+`{ "success": true, "data": { "id": "uuid", "label": "Removed 3 venues", "createdAt": "...", "action": "undo" } }`,
+or `"data": null` when there is nothing to undo or redo. `action` is `redo` once the change was undone.
 
-**POST** `/api/v1/undo` with `{ "id": "uuid" }` →
-`{ "success": true, "data": { "label": "Removed 3 venues", "removedIds": [] } }`. `removedIds` lists records that no
-longer exist because the undone change had created them.
+**POST** `/api/v1/undo` with `{ "id": "uuid" }` undoes the change; **POST** `/api/v1/undo/redo` with `{ "id": "uuid" }`
+redoes it once undone. Both →
+`{ "success": true, "data": { "label": "Removed 3 venues", "removedIds": [], "next": { "id": "uuid", "label": "...", "createdAt": "...", "action": "redo" } } }`.
+`removedIds` lists records that no longer exist because of it (such as a record whose creation was undone). `next` is
+what `GET` now returns: the redo after an undo, and the undo after a redo, under a new ID.
 
-**Errors:** 409 `UNDO_UNAVAILABLE` (not the caller's most recent change, or already undone), 409 `UNDO_CONFLICT`
-(something was changed since; nothing was undone).
+**Errors:** 409 `UNDO_UNAVAILABLE` (not the caller's most recent change, already undone or redone, or not undone yet
+when redoing), 409 `UNDO_CONFLICT` (something was changed since; nothing was changed).
 
 Requests that change data may send an `X-Change-Group` header (up to 64 characters). Consecutive requests with the same
 value are undone together.

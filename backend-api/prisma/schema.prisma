@@ -384,15 +384,17 @@ model AuditLog {
   @@map("audit_logs")
 }
 
-// What it takes to undo each user's most recent change (one level, so one row per user)
+// What it takes to undo each user's most recent change, or to redo it once undone (one level, so one row per user)
 model UndoRecord {
   id        String   @id @default(uuid())
   userId    String   @unique
   // Requests sent with the same change group (such as one form save) are undone together
   groupId   String?
   label     String
-  // The rows the change touched, before and after it: see UndoService
+  // The rows the change touched, before and after it: see UndoService. Once undone, the rows the undo touched.
   changes   Json
+  // Whether the change was undone, so that it can be redone
+  undone    Boolean  @default(false)
   createdAt DateTime @default(now())
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 

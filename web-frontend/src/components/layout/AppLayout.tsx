@@ -23,8 +23,9 @@ export function AppLayout() {
   const { user, logout } = useAuth();
   // Import and undo write records, so they are offered to editors and administrators only
   const canImport = user?.role === 'ADMINISTRATOR' || user?.role === 'EDITOR';
-  const { undo, canUndo, label: undoLabel, pageKey, confirmation: undoConfirmation } = useUndo();
-  const undoTitle = canUndo ? `Undo: ${undoLabel} (${undoShortcutLabel()})` : 'Nothing to undo';
+  const { run: runUndo, action: undoAction, enabled: undoEnabled, label: undoLabel, pageKey, confirmation: undoConfirmation } = useUndo();
+  const undoText = undoAction === 'redo' ? 'Redo' : 'Undo';
+  const undoTitle = undoEnabled ? `${undoText}: ${undoLabel} (${undoShortcutLabel(undoAction)})` : 'Nothing to undo';
   const { isOnline } = useConnectionStatus();
   const { selectedGeographicAreaId } = useGlobalGeographicFilter();
   const { isMobile, navigationOpen, setNavigationOpen } = useNavigationDrawer();
@@ -172,11 +173,11 @@ export function AppLayout() {
                   },
                   {
                     type: 'button' as const,
-                    text: 'Undo',
-                    ariaLabel: canUndo ? `Undo: ${undoLabel}` : 'Undo',
-                    iconSvg: <UndoIcon disabled={!canUndo} title={undoTitle} />,
+                    text: undoText,
+                    ariaLabel: undoEnabled ? `${undoText}: ${undoLabel}` : undoText,
+                    iconSvg: <UndoIcon disabled={!undoEnabled} title={undoTitle} redo={undoAction === 'redo'} />,
                     onClick: () => {
-                      if (canUndo) undo();
+                      if (undoEnabled) runUndo();
                     },
                   },
                 ]
@@ -264,9 +265,9 @@ export function AppLayout() {
       />
       <ConfirmationDialog
         visible={undoConfirmation.visible}
-        title="Undo"
-        message={`Undo the last saved change (${undoLabel})? This reloads the form, so anything you have entered but not saved is lost.`}
-        confirmLabel="Undo"
+        title={undoText}
+        message={`${undoText} the last saved change (${undoLabel})? This reloads the form, so anything you have entered but not saved is lost.`}
+        confirmLabel={undoText}
         cancelLabel="Cancel"
         onConfirm={undoConfirmation.onConfirm}
         onCancel={undoConfirmation.onCancel}
