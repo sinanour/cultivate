@@ -16,6 +16,7 @@ import { ResponsiveButton } from '../common/ResponsiveButton';
 import { useAuth } from '../../hooks/useAuth';
 import { ConfirmationDialog } from '../common/ConfirmationDialog';
 import { SingleRowActions } from '../bulk-edit/SingleRowActions';
+import { useRowContextMenu } from '../bulk-edit/useRowContextMenu';
 import { MergeInitiationModal } from '../merge/MergeInitiationModal';
 
 export function PopulationList() {
@@ -40,6 +41,12 @@ export function PopulationList() {
 
   // Looked up by ID, so that removed and merged records drop out of the selection.
   const selectedItems = populations.filter(({ id }) => selectedIds.includes(id));
+  const rowMenu = useRowContextMenu<Population>({
+    enabled: isAdmin,
+    selectedItems,
+    onSelect: (items) => setSelectedIds(items.map(({ id }) => id)),
+    getId: (item) => item.id,
+  });
 
   const deleteMutation = useMutation({
     mutationFn: PopulationService.deletePopulation,
@@ -89,104 +96,108 @@ export function PopulationList() {
 
   return (
     <SpaceBetween size="l">
-      <Table
-        resizableColumns
-        trackBy="id"
-        selectionType={isAdmin ? 'multi' : undefined}
-        selectedItems={selectedItems}
-        onSelectionChange={({ detail }) => setSelectedIds(detail.selectedItems.map(({ id }) => id))}
-        ariaLabels={{
-          resizerRoleDescription: 'resize button',
-          selectionGroupLabel: 'Population selection',
-          allItemsSelectionLabel: () => 'Select all populations',
-          itemSelectionLabel: (_data, item) => `Select ${item.name}`,
-        }}
-        wrapLines={false}
-        columnDefinitions={[
-          {
-            id: 'name',
-            header: 'Name',
-            width: 320,
-            cell: (item) => (
-              <Link
-                onFollow={(e) => {
-                  e.preventDefault();
-                  const encodedName = encodeURIComponent(item.name).replace(/%20/g, '+');
-                  navigate(`/participants?filter_population=${encodedName}`);
-                }}
-              >
-                {item.name}
-              </Link>
-            ),
-            sortingField: 'name',
-          },
-          {
-            id: 'actions',
-            header: 'Actions',
-            minWidth: 200,
-            cell: (item) => (
-              isAdmin ? (
-                <ButtonDropdown
-                  variant="normal"
-                  expandToViewport
-                  mainAction={{
-                    text: "Edit",
-                    onClick: () => handleEdit(item),
-                    iconName: "edit",
+      <div {...rowMenu.areaProps}>
+        <Table
+          onRowContextMenu={rowMenu.onRowContextMenu}
+          resizableColumns
+          trackBy="id"
+          selectionType={isAdmin ? 'multi' : undefined}
+          selectedItems={selectedItems}
+          onSelectionChange={({ detail }) => setSelectedIds(detail.selectedItems.map(({ id }) => id))}
+          ariaLabels={{
+            resizerRoleDescription: 'resize button',
+            selectionGroupLabel: 'Population selection',
+            allItemsSelectionLabel: () => 'Select all populations',
+            itemSelectionLabel: (_data, item) => `Select ${item.name}`,
+          }}
+          wrapLines={false}
+          columnDefinitions={[
+            {
+              id: 'name',
+              header: 'Name',
+              width: 320,
+              cell: (item) => (
+                <Link
+                  onFollow={(e) => {
+                    e.preventDefault();
+                    const encodedName = encodeURIComponent(item.name).replace(/%20/g, '+');
+                    navigate(`/participants?filter_population=${encodedName}`);
                   }}
-                  items={[
-                    { id: "merge", text: "Merge", iconName: "shrink" },
-                    { id: "remove", text: "Remove", iconName: "remove" }
-                  ]}
-                  onItemClick={({ detail }) => {
-                    if (detail.id === "merge") handleMerge([item]);
-                    if (detail.id === "remove") handleDelete(item);
-                  }}
-                  ariaLabel={`Edit ${item.name}`}
-                />
-              ) : null
-            ),
-          },
-        ]}
-        items={populations}
-        loading={isLoading}
-        loadingText="Loading populations"
-        sortingDisabled={false}
-        empty={
-          <Box textAlign="center" color="inherit">
-            <b>No populations</b>
-            <Box padding={{ bottom: 's' }} variant="p" color="inherit">
-              No populations to display.
-            </Box>
-          </Box>
-        }
-        header={
-          <Header
-            actions={
-              isAdmin && (
-                <SpaceBetween direction="horizontal" size="xs">
-                  <SingleRowActions
-                    selectedItems={selectedItems}
-                    noun={['population', 'populations']}
-                    onEdit={handleEdit}
-                    onMerge={handleMerge}
-                    onDelete={handleDelete}
+                >
+                  {item.name}
+                </Link>
+              ),
+              sortingField: 'name',
+            },
+            {
+              id: 'actions',
+              header: 'Actions',
+              minWidth: 200,
+              cell: (item) => (
+                isAdmin ? (
+                  <ButtonDropdown
+                    variant="normal"
+                    expandToViewport
+                    mainAction={{
+                      text: "Edit",
+                      onClick: () => handleEdit(item),
+                      iconName: "edit",
+                    }}
+                    items={[
+                      { id: "merge", text: "Merge", iconName: "shrink" },
+                      { id: "remove", text: "Remove", iconName: "remove" }
+                    ]}
+                    onItemClick={({ detail }) => {
+                      if (detail.id === "merge") handleMerge([item]);
+                      if (detail.id === "remove") handleDelete(item);
+                    }}
+                    ariaLabel={`Edit ${item.name}`}
                   />
-                  <ResponsiveButton 
-                    onClick={handleCreate}
-                    mobileIcon="add-plus"
-                    mobileAriaLabel="Create new population"
-                  >
-                    Create Population
-                  </ResponsiveButton>
-                </SpaceBetween>
-              )
-            }
-          >
-            Populations
-          </Header>
-        }
-      />
+                ) : null
+              ),
+            },
+          ]}
+          items={populations}
+          loading={isLoading}
+          loadingText="Loading populations"
+          sortingDisabled={false}
+          empty={
+            <Box textAlign="center" color="inherit">
+              <b>No populations</b>
+              <Box padding={{ bottom: 's' }} variant="p" color="inherit">
+                No populations to display.
+              </Box>
+            </Box>
+          }
+          header={
+            <Header
+              actions={
+                isAdmin && (
+                  <SpaceBetween direction="horizontal" size="xs">
+                    <SingleRowActions
+                      contextMenu={rowMenu.menu}
+                      selectedItems={selectedItems}
+                      noun={['population', 'populations']}
+                      onEdit={handleEdit}
+                      onMerge={handleMerge}
+                      onDelete={handleDelete}
+                    />
+                    <ResponsiveButton 
+                      onClick={handleCreate}
+                      mobileIcon="add-plus"
+                      mobileAriaLabel="Create new population"
+                    >
+                      Create Population
+                    </ResponsiveButton>
+                  </SpaceBetween>
+                )
+              }
+            >
+              Populations
+            </Header>
+          }
+        />
+      </div>
 
       {isFormVisible && (
         <PopulationForm

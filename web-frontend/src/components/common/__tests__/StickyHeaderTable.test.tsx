@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
+import createWrapper from '@cloudscape-design/components/test-utils/dom';
 import { StickyHeaderTable } from '../StickyHeaderTable';
 
 const TOOLS_HEIGHT = 140;
@@ -55,5 +56,54 @@ describe('StickyHeaderTable', () => {
             matches: true, media: query, addEventListener: vi.fn(), removeEventListener: vi.fn(),
         }) as unknown as MediaQueryList);
         expect(renderTop('relative')).toBe(57);
+    });
+});
+
+describe('StickyHeaderTable F2', () => {
+    interface Row { id: string; name: string }
+
+    const renderEditable = () => {
+        const { container } = render(
+            <StickyHeaderTable<Row>
+                items={[{ id: '1', name: 'Community Hall' }]}
+                submitEdit={vi.fn()}
+                columnDefinitions={[
+                    { id: 'id', header: 'ID', cell: (item) => item.id },
+                    {
+                        id: 'name',
+                        header: 'Name',
+                        cell: (item) => item.name,
+                        editConfig: { ariaLabel: 'Name', editingCell: (item) => <input defaultValue={item.name} /> },
+                    },
+                ]}
+            />,
+        );
+        return createWrapper(container).findTable()!;
+    };
+
+    it('starts editing the focused cell', () => {
+        const table = renderEditable();
+        const button = table.findEditCellButton(1, 2)!.getElement();
+        button.focus();
+        const notPrevented = fireEvent.keyDown(button, { key: 'F2' });
+        expect(notPrevented).toBe(false);
+        expect(table.findEditingCell()).not.toBeNull();
+    });
+
+    it('ignores F2 with modifiers, other keys and cells that are not editable', () => {
+        const table = renderEditable();
+        const button = table.findEditCellButton(1, 2)!.getElement();
+        fireEvent.keyDown(button, { key: 'F2', shiftKey: true });
+        fireEvent.keyDown(button, { key: 'F3' });
+        fireEvent.keyDown(table.findBodyCell(1, 1)!.getElement(), { key: 'F2' });
+        expect(table.findEditingCell()).toBeNull();
+    });
+
+    it('leaves an open editor alone', () => {
+        const table = renderEditable();
+        table.findEditCellButton(1, 2)!.click();
+        const input = table.findEditingCell()!.find('input')!.getElement();
+        expect(fireEvent.keyDown(input, { key: 'F2' })).toBe(true);
+        expect(table.findEditingCell()).not.toBeNull();
     });
 });

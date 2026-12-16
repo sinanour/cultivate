@@ -31,6 +31,7 @@ import { ButtonDropdown } from '@cloudscape-design/components';
 import { pluralize, useBulkEdit } from '../bulk-edit/useBulkEdit';
 import { CellLink } from '../bulk-edit/CellLink';
 import { BulkActions } from '../bulk-edit/BulkActions';
+import { useRowContextMenu } from '../bulk-edit/useRowContextMenu';
 import { BulkEditModal } from '../bulk-edit/BulkEditModal';
 import { MergeInitiationModal } from '../merge/MergeInitiationModal';
 import { venueBulkFields, VENUE_TYPE_OPTIONS } from '../bulk-edit/bulkEditFields';
@@ -140,6 +141,12 @@ export function VenueList() {
     entity: 'venues',
     queryKey: 'venues',
     resetOn: [currentPageIndex, filterParams, sort],
+  });
+  const rowMenu = useRowContextMenu<Venue>({
+    enabled: canEdit(),
+    selectedItems: bulk.selectedItems,
+    onSelect: bulk.setSelectedItems,
+    getId: (item) => item.id,
   });
   const submitEdit = bulk.submitEdit({
     name: (value) => ({ name: textValue(value) }),
@@ -260,226 +267,230 @@ export function VenueList() {
         </Alert>
       )}
       
-      <StickyHeaderTable
-        resizableColumns
-        wrapLines={false}
-        trackBy="id"
-        selectionType={canEdit() ? 'multi' : undefined}
-        selectedItems={bulk.selectedItems}
-        onSelectionChange={({ detail }) => bulk.setSelectedItems(detail.selectedItems)}
-        submitEdit={canEdit() ? submitEdit : undefined}
-        ariaLabels={{
-          resizerRoleDescription: 'resize button',
-          selectionGroupLabel: 'Venue selection',
-          allItemsSelectionLabel: () => 'Select all venues on this page',
-          itemSelectionLabel: (_data, item) => `Select ${item.name}`,
-        }}
-        filter={
-          <FilterGroupingPanel
-            filterProperties={filterProperties}
-            groupingMode="none"
-            includeDateRange={false}
-            initialFilterTokens={propertyFilterQuery}
-            onUpdate={handleFilterUpdate}
-            onInitialResolutionComplete={handleInitialResolutionComplete}
-            isLoading={isLoading}
-          />
-        }
-        columnDefinitions={[
-          {
-            id: 'name',
-            header: 'Name',
-            width: 220,
-            cell: (item) => (
-              <CellLink><Link href={`/venues/${item.id}`}>
-                <VenueDisplay
-                  venue={item}
-                  currentUserRole={user?.role || 'READ_ONLY'}
-                />
-              </Link></CellLink>
-            ),
-            sortingField: 'name',
-            editConfig: canEdit() ? textEdit<Venue>('Name', (v) => v.name, { required: true, maxLength: 200 }) : undefined,
-          },
-          {
-            id: 'address',
-            header: 'Address',
-            width: 260,
-            cell: (item) => item.address,
-            sortingField: 'address',
-            editConfig: canEdit() ? textEdit<Venue>('Address', (v) => v.address, { required: true, maxLength: 500 }) : undefined,
-          },
-          {
-            id: 'geocoded',
-            header: <VenueLocationHeader canEdit={canEdit()} />,
-            sortingField: 'location',
-            width: 150, // room for the pencil and sorting icons in the header
-            cell: (item) => (
-              <VenueLocationCell
-                venue={item}
-                label={venueLabel(item)}
-                canEdit={canEdit()}
-                onSave={(coordinates) => updateCoordinates(item, coordinates)}
-                onBackgroundError={(err) =>
-                  setLocationError(`Could not save the location of "${venueLabel(item)}": ${err instanceof Error ? err.message : 'unknown error'}`)
-                }
-              />
-            ),
-          },
-          {
-            id: 'geographicArea',
-            header: 'Geographic Area',
-            sortingField: 'geographicArea',
-            width: 240,
-            minWidth: 240, // room for the area picker
-            cell: (item) => 
-              item.geographicArea ? (
-                <CellLink><Link href={`/geographic-areas/${item.geographicArea.id}`}>
-                  {item.geographicArea.name}
+      <div {...rowMenu.areaProps}>
+        <StickyHeaderTable
+          onRowContextMenu={rowMenu.onRowContextMenu}
+          resizableColumns
+          wrapLines={false}
+          trackBy="id"
+          selectionType={canEdit() ? 'multi' : undefined}
+          selectedItems={bulk.selectedItems}
+          onSelectionChange={({ detail }) => bulk.setSelectedItems(detail.selectedItems)}
+          submitEdit={canEdit() ? submitEdit : undefined}
+          ariaLabels={{
+            resizerRoleDescription: 'resize button',
+            selectionGroupLabel: 'Venue selection',
+            allItemsSelectionLabel: () => 'Select all venues on this page',
+            itemSelectionLabel: (_data, item) => `Select ${item.name}`,
+          }}
+          filter={
+            <FilterGroupingPanel
+              filterProperties={filterProperties}
+              groupingMode="none"
+              includeDateRange={false}
+              initialFilterTokens={propertyFilterQuery}
+              onUpdate={handleFilterUpdate}
+              onInitialResolutionComplete={handleInitialResolutionComplete}
+              isLoading={isLoading}
+            />
+          }
+          columnDefinitions={[
+            {
+              id: 'name',
+              header: 'Name',
+              width: 220,
+              cell: (item) => (
+                <CellLink><Link href={`/venues/${item.id}`}>
+                  <VenueDisplay
+                    venue={item}
+                    currentUserRole={user?.role || 'READ_ONLY'}
+                  />
                 </Link></CellLink>
-              ) : '-',
-            editConfig: canEdit()
-              ? customEdit<Venue>('Geographic area', (v) => v.geographicAreaId, (value, setValue, venue) => (
-                  <AreaPicker value={value} onChange={setValue} initialLabel={venue.geographicArea?.name} inTableCell />
-                ), { required: true })
-              : undefined,
-          },
-          {
-            id: 'venueType',
-            header: 'Venue Type',
-            sortingField: 'venueType',
-            width: 180,
-            minWidth: 180,
-            cell: (item) => <VenueTypeBadge venueType={item.venueType} />,
-            editConfig: canEdit()
-              ? selectEdit<Venue>('Venue type', [...VENUE_TYPE_OPTIONS, { value: '', label: 'Not set' }], (v) => v.venueType)
-              : undefined,
-          },
-          {
-            id: 'actions',
-            header: 'Actions',
-            minWidth: 200,
-            cell: (item) => {
-              if (!canEdit()) return null;
-
-              const displayName = user?.role === 'PII_RESTRICTED' ? item.address : item.name;
-
-              // If not allowed to delete, show simple Edit button
-              if (!canDelete()) {
-                return (
-                  <Button
-                    variant="normal"
-                    iconName="edit"
-                    onClick={() => handleEdit(item)}
-                    ariaLabel={`Edit ${displayName}`}
-                  >
-                    Edit
-                  </Button>
-                );
-              }
-
-              // Otherwise show ButtonDropdown with Edit + Remove
-              return (
-                <ButtonDropdown
-                  variant="normal"
-                  expandToViewport
-                  mainAction={{
-                    text: "Edit",
-                    onClick: () => handleEdit(item),
-                    iconName: "edit"
-                  }}
-                  items={[{ id: "remove", text: "Remove", iconName: "remove", ariaLabel: `Remove ${displayName}` }]}
-                  onItemClick={({ }) => handleDelete(item)}
-                  ariaLabel={`Edit ${displayName}`}
-                />);
+              ),
+              sortingField: 'name',
+              editConfig: canEdit() ? textEdit<Venue>('Name', (v) => v.name, { required: true, maxLength: 200 }) : undefined,
             },
-          },
-        ]}
-          items={venues}
-        loading={isLoading}
-        loadingText="Loading venues"
-        {...sortingProps}
-        empty={
-          <Box textAlign="center" color="inherit">
-            <b>No venues</b>
-            <Box padding={{ bottom: 's' }} variant="p" color="inherit">
-              No venues match your filters.
-            </Box>
-            {canCreate() && (
-              <ResponsiveButton 
-                onClick={handleCreate}
-                mobileIcon="add-plus"
-                mobileAriaLabel="Create new venue"
-              >
-                Create venue
-              </ResponsiveButton>
-            )}
-          </Box>
-        }
-        header={
-          <Header
-            actions={
-              <SpaceBetween direction="horizontal" size="xs">
-                {canEdit() && (
-                  <React.Fragment key="edit-actions">
-                    <BulkActions
-                      count={bulk.selectedItems.length}
-                      noun={['venue', 'venues']}
-                      onEdit={() => handleEdit(bulk.selectedItems[0])}
-                      onMerge={() => setMergeItems(bulk.selectedItems)}
-                      onSetValues={() => setBulkEditOpen(true)}
-                      onDelete={() => bulk.remove(bulk.selectedItems)}
-                      deleteWarning="Venues that are still someone's home or an activity's venue cannot be removed, and then nothing is removed."
-                    />
-                    <ResponsiveButton
-                      iconName="upload"
-                      onClick={() => navigate('/import?type=venues')}
-                      mobileAriaLabel="Import venues"
+            {
+              id: 'address',
+              header: 'Address',
+              width: 260,
+              cell: (item) => item.address,
+              sortingField: 'address',
+              editConfig: canEdit() ? textEdit<Venue>('Address', (v) => v.address, { required: true, maxLength: 500 }) : undefined,
+            },
+            {
+              id: 'geocoded',
+              header: <VenueLocationHeader canEdit={canEdit()} />,
+              sortingField: 'location',
+              width: 150, // room for the pencil and sorting icons in the header
+              cell: (item) => (
+                <VenueLocationCell
+                  venue={item}
+                  label={venueLabel(item)}
+                  canEdit={canEdit()}
+                  onSave={(coordinates) => updateCoordinates(item, coordinates)}
+                  onBackgroundError={(err) =>
+                    setLocationError(`Could not save the location of "${venueLabel(item)}": ${err instanceof Error ? err.message : 'unknown error'}`)
+                  }
+                />
+              ),
+            },
+            {
+              id: 'geographicArea',
+              header: 'Geographic Area',
+              sortingField: 'geographicArea',
+              width: 240,
+              minWidth: 240, // room for the area picker
+              cell: (item) => 
+                item.geographicArea ? (
+                  <CellLink><Link href={`/geographic-areas/${item.geographicArea.id}`}>
+                    {item.geographicArea.name}
+                  </Link></CellLink>
+                ) : '-',
+              editConfig: canEdit()
+                ? customEdit<Venue>('Geographic area', (v) => v.geographicAreaId, (value, setValue, venue) => (
+                    <AreaPicker value={value} onChange={setValue} initialLabel={venue.geographicArea?.name} inTableCell />
+                  ), { required: true })
+                : undefined,
+            },
+            {
+              id: 'venueType',
+              header: 'Venue Type',
+              sortingField: 'venueType',
+              width: 180,
+              minWidth: 180,
+              cell: (item) => <VenueTypeBadge venueType={item.venueType} />,
+              editConfig: canEdit()
+                ? selectEdit<Venue>('Venue type', [...VENUE_TYPE_OPTIONS, { value: '', label: 'Not set' }], (v) => v.venueType)
+                : undefined,
+            },
+            {
+              id: 'actions',
+              header: 'Actions',
+              minWidth: 200,
+              cell: (item) => {
+                if (!canEdit()) return null;
+
+                const displayName = user?.role === 'PII_RESTRICTED' ? item.address : item.name;
+
+                // If not allowed to delete, show simple Edit button
+                if (!canDelete()) {
+                  return (
+                    <Button
+                      variant="normal"
+                      iconName="edit"
+                      onClick={() => handleEdit(item)}
+                      ariaLabel={`Edit ${displayName}`}
                     >
-                      Import
-                    </ResponsiveButton>
-                    <ResponsiveButton
-                      iconName="download"
-                      onClick={handleExport}
-                      loading={isExporting}
-                      disabled={isExporting}
-                      mobileAriaLabel="Export venues to CSV"
-                    >
-                      Export CSV
-                    </ResponsiveButton>
-                  </React.Fragment>
-                )}
-                {canCreate() && (
-                  <ResponsiveButton 
-                    variant="primary" 
-                    onClick={handleCreate}
-                    mobileIcon="add-plus"
-                    mobileAriaLabel="Create new venue"
-                  >
-                    Create venue
-                  </ResponsiveButton>
-                )}
-              </SpaceBetween>
-            }
-          >
-            <Box display="inline" fontSize="heading-l" fontWeight="bold">
-              Venues {totalCount > 0 && `(${totalCount.toLocaleString()})`}
+                      Edit
+                    </Button>
+                  );
+                }
+
+                // Otherwise show ButtonDropdown with Edit + Remove
+                return (
+                  <ButtonDropdown
+                    variant="normal"
+                    expandToViewport
+                    mainAction={{
+                      text: "Edit",
+                      onClick: () => handleEdit(item),
+                      iconName: "edit"
+                    }}
+                    items={[{ id: "remove", text: "Remove", iconName: "remove", ariaLabel: `Remove ${displayName}` }]}
+                    onItemClick={({ }) => handleDelete(item)}
+                    ariaLabel={`Edit ${displayName}`}
+                  />);
+              },
+            },
+          ]}
+            items={venues}
+          loading={isLoading}
+          loadingText="Loading venues"
+          {...sortingProps}
+          empty={
+            <Box textAlign="center" color="inherit">
+              <b>No venues</b>
+              <Box padding={{ bottom: 's' }} variant="p" color="inherit">
+                No venues match your filters.
+              </Box>
+              {canCreate() && (
+                <ResponsiveButton 
+                  onClick={handleCreate}
+                  mobileIcon="add-plus"
+                  mobileAriaLabel="Create new venue"
+                >
+                  Create venue
+                </ResponsiveButton>
+              )}
             </Box>
-          </Header>
-        }
-        pagination={
-          <Pagination
-            currentPageIndex={currentPageIndex}
-            pagesCount={totalPages}
-            onChange={({ detail }) => setCurrentPageIndex(detail.currentPageIndex)}
-            ariaLabels={{
-              nextPageLabel: "Next page",
-              previousPageLabel: "Previous page",
-              pageLabel: (pageNumber) => `Page ${pageNumber}`,
-            }}
-          />
-        }
-      />
+          }
+          header={
+            <Header
+              actions={
+                <SpaceBetween direction="horizontal" size="xs">
+                  {canEdit() && (
+                    <React.Fragment key="edit-actions">
+                      <BulkActions
+                        count={bulk.selectedItems.length}
+                        contextMenu={rowMenu.menu}
+                        noun={['venue', 'venues']}
+                        onEdit={() => handleEdit(bulk.selectedItems[0])}
+                        onMerge={() => setMergeItems(bulk.selectedItems)}
+                        onSetValues={() => setBulkEditOpen(true)}
+                        onDelete={() => bulk.remove(bulk.selectedItems)}
+                        deleteWarning="Venues that are still someone's home or an activity's venue cannot be removed, and then nothing is removed."
+                      />
+                      <ResponsiveButton
+                        iconName="upload"
+                        onClick={() => navigate('/import?type=venues')}
+                        mobileAriaLabel="Import venues"
+                      >
+                        Import
+                      </ResponsiveButton>
+                      <ResponsiveButton
+                        iconName="download"
+                        onClick={handleExport}
+                        loading={isExporting}
+                        disabled={isExporting}
+                        mobileAriaLabel="Export venues to CSV"
+                      >
+                        Export CSV
+                      </ResponsiveButton>
+                    </React.Fragment>
+                  )}
+                  {canCreate() && (
+                    <ResponsiveButton 
+                      variant="primary" 
+                      onClick={handleCreate}
+                      mobileIcon="add-plus"
+                      mobileAriaLabel="Create new venue"
+                    >
+                      Create venue
+                    </ResponsiveButton>
+                  )}
+                </SpaceBetween>
+              }
+            >
+              <Box display="inline" fontSize="heading-l" fontWeight="bold">
+                Venues {totalCount > 0 && `(${totalCount.toLocaleString()})`}
+              </Box>
+            </Header>
+          }
+          pagination={
+            <Pagination
+              currentPageIndex={currentPageIndex}
+              pagesCount={totalPages}
+              onChange={({ detail }) => setCurrentPageIndex(detail.currentPageIndex)}
+              ariaLabels={{
+                nextPageLabel: "Next page",
+                previousPageLabel: "Previous page",
+                pageLabel: (pageNumber) => `Page ${pageNumber}`,
+              }}
+            />
+          }
+        />
+      </div>
       {mergeSource && (
         <MergeInitiationModal
           entityType="venue"

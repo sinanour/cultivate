@@ -1,0 +1,25 @@
+/*
+ * The hidden button a context menu opens from. Scaled to nothing, so that its box, which the menu is placed against,
+ * is the point where the menu was asked for: the menu opens below and to the right of it, like the browser's own.
+ */
+.cultivate-context-menu-anchor {
+    position: absolute;
+    transform: scale(0);
+    transform-origin: 0 0;
+    pointer-events: none;
+}
+
+/* Pressing and holding a row opens its menu, not the browser's text selection or link preview */
+@media (hover: none) {
+    .cultivate-row-context-menu-area tbody tr {
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
+    }
+
+    /* Safari would otherwise not let the inline editors' fields be typed in */
+    .cultivate-row-context-menu-area tbody tr :is(input, textarea) {
+        -webkit-user-select: text;
+        user-select: text;
+    }
+}

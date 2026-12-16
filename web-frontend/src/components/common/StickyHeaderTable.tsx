@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, useLayoutEffect, useRef, useState } from 'react';
 import Table, { type TableProps } from '@cloudscape-design/components/table';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import './StickyHeaderTable.css';
@@ -15,6 +15,19 @@ function getPageBarsBottom(bars: HTMLElement[]): number {
 }
 
 /**
+ * F2 starts editing the inline-editable cell that holds the focus, as in a spreadsheet. CloudScape starts editing
+ * when the cell is clicked (for a cell that cannot be edited, the click shows why), so F2 clicks it.
+ */
+function editFocusedCell(event: KeyboardEvent<HTMLElement>) {
+  if (event.key !== 'F2' || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  // CloudScape marks every editable cell, the ones whose editing is disabled included, with this attribute
+  const cell = (event.target as HTMLElement).closest<HTMLElement>('td[data-inline-editing-active]');
+  if (!cell || !event.currentTarget.contains(cell) || cell.dataset.inlineEditingActive === 'true') return;
+  event.preventDefault();
+  cell.click();
+}
+
+/**
  * CloudScape Table whose column headers stay visible below the page's top bars while the page scrolls. The table's title,
  * actions, filter and pagination scroll away.
  *
@@ -23,7 +36,7 @@ function getPageBarsBottom(bars: HTMLElement[]): number {
  * internal markup), the whole table header stays visible.
  *
  * The arrow keys move between cells, which makes the table a single tab stop. Interactive cell content has to be a
- * CloudScape component to be reachable this way.
+ * CloudScape component to be reachable this way. F2 edits the focused cell (see editFocusedCell).
  */
 export function StickyHeaderTable<T>(props: Omit<TableProps<T>, 'stickyHeader' | 'stickyHeaderVerticalOffset'>) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -49,7 +62,7 @@ export function StickyHeaderTable<T>(props: Omit<TableProps<T>, 'stickyHeader' |
   }, [isCloudscapeMobile]);
 
   return (
-    <div ref={rootRef} className="cultivate-sticky-header-table">
+    <div ref={rootRef} className="cultivate-sticky-header-table" onKeyDown={editFocusedCell}>
       <Table enableKeyboardNavigation {...props} stickyHeader stickyHeaderVerticalOffset={offset} />
     </div>
   );

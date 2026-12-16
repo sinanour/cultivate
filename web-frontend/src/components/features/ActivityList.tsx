@@ -53,6 +53,7 @@ import {
 } from "../../utils/column-filters";
 import { CellLink } from "../bulk-edit/CellLink";
 import { BulkActions } from "../bulk-edit/BulkActions";
+import { useRowContextMenu } from "../bulk-edit/useRowContextMenu";
 import { BulkEditModal } from "../bulk-edit/BulkEditModal";
 import { MergeInitiationModal } from "../merge/MergeInitiationModal";
 import { activityBulkFields, ACTIVITY_STATUS_OPTIONS } from "../bulk-edit/bulkEditFields";
@@ -426,6 +427,12 @@ export function ActivityList() {
     queryKey: "activities",
     resetOn: [currentPageIndex, filterParams, sort],
   });
+  const rowMenu = useRowContextMenu<Activity>({
+    enabled: canEdit(),
+    selectedItems: bulk.selectedItems,
+    onSelect: bulk.setSelectedItems,
+    getId: (item) => item.id,
+  });
   const submitEdit = bulk.submitEdit({
     venueName: (value) => (value ? { currentVenueId: String(value) } : undefined),
     name: (value) => ({ name: textValue(value) }),
@@ -560,255 +567,259 @@ export function ActivityList() {
           </Alert>
         )}
 
-        <StickyHeaderTable
-          resizableColumns
-          wrapLines={false}
-          key="activity-table"
-          selectionType={canEdit() ? "multi" : undefined}
-          selectedItems={bulk.selectedItems}
-          onSelectionChange={({ detail }) => bulk.setSelectedItems(detail.selectedItems)}
-          submitEdit={canEdit() ? currentVenue.withVenueEdits(submitEdit) : undefined}
-          ariaLabels={{
-            resizerRoleDescription: "resize button",
-            selectionGroupLabel: "Activity selection",
-            allItemsSelectionLabel: () => "Select all activities on this page",
-            itemSelectionLabel: (_data, item) => `Select ${item.name}`,
-          }}
-          columnDefinitions={[
-            {
-              id: "name",
-              header: "Name",
-              width: 260,
-              cell: (item) => (
-                <CellLink><Link href={`/activities/${item.id}`}>{item.name}</Link></CellLink>
-              ),
-              sortingField: "name",
-              editConfig: canEdit()
-                ? textEdit<Activity>("Name", (a) => a.name, { required: true, maxLength: 200 })
-                : undefined,
-            },
-            {
-              id: "type",
-              header: "Type",
-              sortingField: "type",
-              width: 220,
-              minWidth: 180,
-              cell: (item) => item.activityType?.name || "-",
-              editConfig: canEdit()
-                ? customEdit<Activity>("Type", (a) => a.activityTypeId, (value, setValue) => (
-                    <ActivityTypePicker value={value} onChange={setValue} autoFocus />
-                  ), { required: true })
-                : undefined,
-            },
-            {
-              id: "startDate",
-              header: "Start date",
-              sortingField: "startDate",
-              width: 150,
-              cell: (item) => formatDate(item.startDate),
-              editConfig: canEdit()
-                ? dateEdit<Activity>("Start date", (a) => a.startDate, {
-                    required: true,
-                    validate: (v, a) => (a.endDate && v > toDay(a.endDate) ? "Must be on or before the end date" : undefined),
-                  })
-                : undefined,
-            },
-            {
-              id: "endDate",
-              header: "End date",
-              sortingField: "endDate",
-              width: 150,
-              cell: (item) => (item.endDate ? formatDate(item.endDate) : "Ongoing"),
-              editConfig: canEdit()
-                ? dateEdit<Activity>("End date", (a) => a.endDate, {
-                    validate: (v, a) => (v < toDay(a.startDate) ? "Must be on or after the start date" : undefined),
-                  })
-                : undefined,
-            },
-            {
-              id: "status",
-              header: "Status",
-              sortingField: "status",
-              width: 240, // room for the status and "Ongoing" badges side by side, plus the edit pencil
-              minWidth: 180,
-              cell: (item) => {
-                const statusColors: Record<
-                  string,
-                  "green" | "grey" | "blue" | "red"
-                > = {
-                  PLANNED: "blue",
-                  ACTIVE: "green",
-                  COMPLETED: "grey",
-                  CANCELLED: "red",
-                };
-                // Always pass an array of children with unique keys to SpaceBetween
-                const children = [
-                  <Badge
-                    key={`status-badge-${item.id}`}
-                    color={statusColors[item.status] || "grey"}
-                  >
-                    {item.status}
-                  </Badge>,
-                ];
-                if (item.isOngoing) {
-                  children.push(
-                    <Badge key={`ongoing-badge-${item.id}`} color="blue">
-                      Ongoing
-                    </Badge>,
-                  );
-                }
-                return (
-                  <SpaceBetween direction="horizontal" size="xs">
-                    {children}
-                  </SpaceBetween>
-                );
+        <div {...rowMenu.areaProps}>
+          <StickyHeaderTable
+            onRowContextMenu={rowMenu.onRowContextMenu}
+            resizableColumns
+            wrapLines={false}
+            key="activity-table"
+            selectionType={canEdit() ? "multi" : undefined}
+            selectedItems={bulk.selectedItems}
+            onSelectionChange={({ detail }) => bulk.setSelectedItems(detail.selectedItems)}
+            submitEdit={canEdit() ? currentVenue.withVenueEdits(submitEdit) : undefined}
+            ariaLabels={{
+              resizerRoleDescription: "resize button",
+              selectionGroupLabel: "Activity selection",
+              allItemsSelectionLabel: () => "Select all activities on this page",
+              itemSelectionLabel: (_data, item) => `Select ${item.name}`,
+            }}
+            columnDefinitions={[
+              {
+                id: "name",
+                header: "Name",
+                width: 260,
+                cell: (item) => (
+                  <CellLink><Link href={`/activities/${item.id}`}>{item.name}</Link></CellLink>
+                ),
+                sortingField: "name",
+                editConfig: canEdit()
+                  ? textEdit<Activity>("Name", (a) => a.name, { required: true, maxLength: 200 })
+                  : undefined,
               },
-              editConfig: canEdit()
-                ? selectEdit<Activity>("Status", ACTIVITY_STATUS_OPTIONS, (a) => a.status)
-                : undefined,
-            },
-            {
-              id: "updatedAt",
-              header: "Last Updated",
-              sortingField: "updatedAt",
-              width: 150,
-              cell: (item) => formatDate(item.updatedAt),
-            },
-            ...currentVenue.columns,
-            {
-              id: "actions",
-              header: "Actions",
-              minWidth: 200,
-              cell: (item) =>
-                canEdit() ? (
-                  <ButtonDropdown
-                    variant="normal"
-                    expandToViewport
-                    mainAction={{
-                      text: "Edit",
-                      onClick: () => handleEdit(item),
-                      iconName: "edit",
-                    }}
-                    items={[
-                      { id: "remove", text: "Remove", iconName: "remove" },
-                    ]}
-                    onItemClick={() => handleDelete(item)}
-                    ariaLabel={`Edit ${item.name}`}
-                  />
-                ) : null,
-            },
-          ]}
-          items={activities}
-          trackBy={(item) => item.id}
-          loading={isLoading}
-          loadingText="Loading activities"
-          {...sortingProps}
-          empty={
-            <Box textAlign="center" color="inherit">
-              <b>No activities</b>
-              <Box padding={{ bottom: "s" }} variant="p" color="inherit">
-                {hasActiveFilters
-                  ? "No activities match your filters."
-                  : "No activities to display."}
-              </Box>
-              {canCreate() && !hasActiveFilters && (
-                <ResponsiveButton
-                  onClick={handleCreate}
-                  mobileIcon="add-plus"
-                  mobileAriaLabel="Create new activity"
-                >
-                  Create activity
-                </ResponsiveButton>
-              )}
-            </Box>
-          }
-          filter={
-            <FilterGroupingPanel
-              filterProperties={filterProperties}
-              groupingMode="none"
-              includeDateRange={true}
-              initialDateRange={dateRange}
-              initialFilterTokens={propertyFilterQuery}
-              onUpdate={handleFilterUpdate}
-              onInitialResolutionComplete={handleInitialResolutionComplete}
-              isLoading={isLoading}
-            />
-          }
-          header={
-            <Header
-              actions={
-                <SpaceBetween direction="horizontal" size="xs">
-                  {canEdit() && (
-                    <React.Fragment key="edit-actions">
-                      <BulkActions
-                        count={bulk.selectedItems.length}
-                        noun={["activity", "activities"]}
-                        onEdit={() => handleEdit(bulk.selectedItems[0])}
-                        onMerge={() => setMergeItems(bulk.selectedItems)}
-                        onSetValues={() => setBulkEditOpen(true)}
-                        onDelete={() => bulk.remove(bulk.selectedItems)}
-                        deleteWarning="Their venue history and participation records are removed with them."
-                      />
-                      <ResponsiveButton
-                        key="import-btn"
-                        iconName="upload"
-                        onClick={() => navigate("/import?type=activities")}
-                        mobileAriaLabel="Import activities"
-                      >
-                        Import
-                      </ResponsiveButton>
-                      <ButtonDropdown
-                        key="export-csv-btn"
-                        loading={isExporting}
-                        disabled={isExporting}
-                        expandToViewport
-                        mainAction={{
-                          text: "Export CSV",
-                          iconName: "download",
-                          onClick: handleExport,
-                          ariaLabel: "Export activities to CSV",
-                        }}
-                        items={[{ id: "participation", text: "Export participation CSV", iconName: "download" }]}
-                        onItemClick={handleExportParticipation}
-                        ariaLabel="More export options"
-                      />
-                    </React.Fragment>
-                  )}
-                  {canCreate() && (
-                    <ResponsiveButton
-                      key="create-activity-btn"
-                      variant="primary"
-                      onClick={handleCreate}
-                      mobileIcon="add-plus"
-                      mobileAriaLabel="Create new activity"
+              {
+                id: "type",
+                header: "Type",
+                sortingField: "type",
+                width: 220,
+                minWidth: 180,
+                cell: (item) => item.activityType?.name || "-",
+                editConfig: canEdit()
+                  ? customEdit<Activity>("Type", (a) => a.activityTypeId, (value, setValue) => (
+                      <ActivityTypePicker value={value} onChange={setValue} autoFocus />
+                    ), { required: true })
+                  : undefined,
+              },
+              {
+                id: "startDate",
+                header: "Start date",
+                sortingField: "startDate",
+                width: 150,
+                cell: (item) => formatDate(item.startDate),
+                editConfig: canEdit()
+                  ? dateEdit<Activity>("Start date", (a) => a.startDate, {
+                      required: true,
+                      validate: (v, a) => (a.endDate && v > toDay(a.endDate) ? "Must be on or before the end date" : undefined),
+                    })
+                  : undefined,
+              },
+              {
+                id: "endDate",
+                header: "End date",
+                sortingField: "endDate",
+                width: 150,
+                cell: (item) => (item.endDate ? formatDate(item.endDate) : "Ongoing"),
+                editConfig: canEdit()
+                  ? dateEdit<Activity>("End date", (a) => a.endDate, {
+                      validate: (v, a) => (v < toDay(a.startDate) ? "Must be on or after the start date" : undefined),
+                    })
+                  : undefined,
+              },
+              {
+                id: "status",
+                header: "Status",
+                sortingField: "status",
+                width: 240, // room for the status and "Ongoing" badges side by side, plus the edit pencil
+                minWidth: 180,
+                cell: (item) => {
+                  const statusColors: Record<
+                    string,
+                    "green" | "grey" | "blue" | "red"
+                  > = {
+                    PLANNED: "blue",
+                    ACTIVE: "green",
+                    COMPLETED: "grey",
+                    CANCELLED: "red",
+                  };
+                  // Always pass an array of children with unique keys to SpaceBetween
+                  const children = [
+                    <Badge
+                      key={`status-badge-${item.id}`}
+                      color={statusColors[item.status] || "grey"}
                     >
-                      Create activity
-                    </ResponsiveButton>
-                  )}
-                </SpaceBetween>
-              }
-            >
-              <Box display="inline" fontSize="heading-l" fontWeight="bold">
-                Activities{" "}
-                {totalCount > 0 && `(${totalCount.toLocaleString()})`}
+                      {item.status}
+                    </Badge>,
+                  ];
+                  if (item.isOngoing) {
+                    children.push(
+                      <Badge key={`ongoing-badge-${item.id}`} color="blue">
+                        Ongoing
+                      </Badge>,
+                    );
+                  }
+                  return (
+                    <SpaceBetween direction="horizontal" size="xs">
+                      {children}
+                    </SpaceBetween>
+                  );
+                },
+                editConfig: canEdit()
+                  ? selectEdit<Activity>("Status", ACTIVITY_STATUS_OPTIONS, (a) => a.status)
+                  : undefined,
+              },
+              {
+                id: "updatedAt",
+                header: "Last Updated",
+                sortingField: "updatedAt",
+                width: 150,
+                cell: (item) => formatDate(item.updatedAt),
+              },
+              ...currentVenue.columns,
+              {
+                id: "actions",
+                header: "Actions",
+                minWidth: 200,
+                cell: (item) =>
+                  canEdit() ? (
+                    <ButtonDropdown
+                      variant="normal"
+                      expandToViewport
+                      mainAction={{
+                        text: "Edit",
+                        onClick: () => handleEdit(item),
+                        iconName: "edit",
+                      }}
+                      items={[
+                        { id: "remove", text: "Remove", iconName: "remove" },
+                      ]}
+                      onItemClick={() => handleDelete(item)}
+                      ariaLabel={`Edit ${item.name}`}
+                    />
+                  ) : null,
+              },
+            ]}
+            items={activities}
+            trackBy={(item) => item.id}
+            loading={isLoading}
+            loadingText="Loading activities"
+            {...sortingProps}
+            empty={
+              <Box textAlign="center" color="inherit">
+                <b>No activities</b>
+                <Box padding={{ bottom: "s" }} variant="p" color="inherit">
+                  {hasActiveFilters
+                    ? "No activities match your filters."
+                    : "No activities to display."}
+                </Box>
+                {canCreate() && !hasActiveFilters && (
+                  <ResponsiveButton
+                    onClick={handleCreate}
+                    mobileIcon="add-plus"
+                    mobileAriaLabel="Create new activity"
+                  >
+                    Create activity
+                  </ResponsiveButton>
+                )}
               </Box>
-            </Header>
-          }
-          pagination={
-            <Pagination
-              currentPageIndex={currentPageIndex}
-              pagesCount={totalPages}
-              onChange={({ detail }) =>
-                setCurrentPageIndex(detail.currentPageIndex)
-              }
-              ariaLabels={{
-                nextPageLabel: "Next page",
-                previousPageLabel: "Previous page",
-                pageLabel: (pageNumber) => `Page ${pageNumber}`,
-              }}
-            />
-          }
-        />
+            }
+            filter={
+              <FilterGroupingPanel
+                filterProperties={filterProperties}
+                groupingMode="none"
+                includeDateRange={true}
+                initialDateRange={dateRange}
+                initialFilterTokens={propertyFilterQuery}
+                onUpdate={handleFilterUpdate}
+                onInitialResolutionComplete={handleInitialResolutionComplete}
+                isLoading={isLoading}
+              />
+            }
+            header={
+              <Header
+                actions={
+                  <SpaceBetween direction="horizontal" size="xs">
+                    {canEdit() && (
+                      <React.Fragment key="edit-actions">
+                        <BulkActions
+                          count={bulk.selectedItems.length}
+                          contextMenu={rowMenu.menu}
+                          noun={["activity", "activities"]}
+                          onEdit={() => handleEdit(bulk.selectedItems[0])}
+                          onMerge={() => setMergeItems(bulk.selectedItems)}
+                          onSetValues={() => setBulkEditOpen(true)}
+                          onDelete={() => bulk.remove(bulk.selectedItems)}
+                          deleteWarning="Their venue history and participation records are removed with them."
+                        />
+                        <ResponsiveButton
+                          key="import-btn"
+                          iconName="upload"
+                          onClick={() => navigate("/import?type=activities")}
+                          mobileAriaLabel="Import activities"
+                        >
+                          Import
+                        </ResponsiveButton>
+                        <ButtonDropdown
+                          key="export-csv-btn"
+                          loading={isExporting}
+                          disabled={isExporting}
+                          expandToViewport
+                          mainAction={{
+                            text: "Export CSV",
+                            iconName: "download",
+                            onClick: handleExport,
+                            ariaLabel: "Export activities to CSV",
+                          }}
+                          items={[{ id: "participation", text: "Export participation CSV", iconName: "download" }]}
+                          onItemClick={handleExportParticipation}
+                          ariaLabel="More export options"
+                        />
+                      </React.Fragment>
+                    )}
+                    {canCreate() && (
+                      <ResponsiveButton
+                        key="create-activity-btn"
+                        variant="primary"
+                        onClick={handleCreate}
+                        mobileIcon="add-plus"
+                        mobileAriaLabel="Create new activity"
+                      >
+                        Create activity
+                      </ResponsiveButton>
+                    )}
+                  </SpaceBetween>
+                }
+              >
+                <Box display="inline" fontSize="heading-l" fontWeight="bold">
+                  Activities{" "}
+                  {totalCount > 0 && `(${totalCount.toLocaleString()})`}
+                </Box>
+              </Header>
+            }
+            pagination={
+              <Pagination
+                currentPageIndex={currentPageIndex}
+                pagesCount={totalPages}
+                onChange={({ detail }) =>
+                  setCurrentPageIndex(detail.currentPageIndex)
+                }
+                ariaLabels={{
+                  nextPageLabel: "Next page",
+                  previousPageLabel: "Previous page",
+                  pageLabel: (pageNumber) => `Page ${pageNumber}`,
+                }}
+              />
+            }
+          />
+        </div>
         {mergeSource && (
           <MergeInitiationModal
             entityType="activity"

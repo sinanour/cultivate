@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import ButtonDropdown from '@cloudscape-design/components/button-dropdown';
+import ButtonDropdown, { type ButtonDropdownProps } from '@cloudscape-design/components/button-dropdown';
 import { ConfirmationDialog } from '../common/ConfirmationDialog';
 import { useNotification } from '../../hooks/useNotification';
 import { errorMessage, pluralize } from './useBulkEdit';
+import { ContextMenuDropdown, type RowContextMenuState } from './RowContextMenu';
 
 interface BulkActionsProps {
     count: number;
@@ -16,13 +17,16 @@ interface BulkActionsProps {
     onDelete: () => Promise<unknown>;
     /** What else removing the records removes, or why it may be refused. */
     deleteWarning: string;
+    /** The rows' context menu, which offers the same items, from `useRowContextMenu`. */
+    contextMenu?: RowContextMenuState;
 }
 
 /**
  * "Actions" menu for the selected rows of a list table. Edit opens the record's edit page, like each row's
  * Edit button; Merge opens the dialog for merging the record with another, or two selected records with each other; "Set values" changes the same fields on every selected record; Remove deletes them.
+ * The rows' context menu offers the same items, in the same places.
  */
-export function BulkActions({ count, noun, onEdit, onMerge, onSetValues, onDelete, deleteWarning }: BulkActionsProps) {
+export function BulkActions({ count, noun, onEdit, onMerge, onSetValues, onDelete, deleteWarning, contextMenu }: BulkActionsProps) {
     const { showNotification } = useNotification();
     const [confirming, setConfirming] = useState(false);
     const [deleting, setDeleting] = useState(false);
@@ -41,6 +45,31 @@ export function BulkActions({ count, noun, onEdit, onMerge, onSetValues, onDelet
         }
     };
 
+    const items: ButtonDropdownProps.Items = [
+        {
+            id: 'edit',
+            text: 'Edit',
+            iconName: 'edit',
+            disabled: count !== 1,
+            disabledReason: `Select one ${noun[0]} to open its edit page`,
+        },
+        {
+            id: 'merge',
+            text: 'Merge',
+            iconName: 'shrink',
+            disabled: count !== 1 && count !== 2,
+            disabledReason: `Select one or two ${noun[1]} to merge`,
+        },
+        { id: 'set', text: `Set values on ${subject}…`, iconName: 'settings' },
+        { id: 'delete', text: `Remove ${subject}…`, iconName: 'remove' },
+    ];
+    const onItemClick: ButtonDropdownProps['onItemClick'] = ({ detail }) => {
+        if (detail.id === 'edit') onEdit();
+        else if (detail.id === 'merge') onMerge();
+        else if (detail.id === 'set') onSetValues();
+        else setConfirming(true);
+    };
+
     return (
         <>
             <ButtonDropdown
@@ -48,33 +77,14 @@ export function BulkActions({ count, noun, onEdit, onMerge, onSetValues, onDelet
                 loading={deleting}
                 expandToViewport
                 ariaLabel={count === 0 ? 'Select rows to edit them together' : `Actions for ${subject}`}
-                items={[
-                    {
-                        id: 'edit',
-                        text: 'Edit',
-                        iconName: 'edit',
-                        disabled: count !== 1,
-                        disabledReason: `Select one ${noun[0]} to open its edit page`,
-                    },
-                    {
-                        id: 'merge',
-                        text: 'Merge',
-                        iconName: 'shrink',
-                        disabled: count !== 1 && count !== 2,
-                        disabledReason: `Select one or two ${noun[1]} to merge`,
-                    },
-                    { id: 'set', text: `Set values on ${subject}…`, iconName: 'settings' },
-                    { id: 'delete', text: `Remove ${subject}…`, iconName: 'remove' },
-                ]}
-                onItemClick={({ detail }) => {
-                    if (detail.id === 'edit') onEdit();
-                    else if (detail.id === 'merge') onMerge();
-                    else if (detail.id === 'set') onSetValues();
-                    else setConfirming(true);
-                }}
+                items={items}
+                onItemClick={onItemClick}
             >
                 {count === 0 ? 'Actions' : `Actions (${count.toLocaleString()})`}
             </ButtonDropdown>
+            {contextMenu && (
+                <ContextMenuDropdown menu={contextMenu} items={items} onItemClick={onItemClick} ariaLabel={`Actions for ${subject}`} />
+            )}
             <ConfirmationDialog
                 visible={confirming}
                 title={`Remove ${subject}`}

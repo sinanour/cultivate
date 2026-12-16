@@ -44,6 +44,7 @@ import {
 } from "../../utils/column-filters";
 import { CellLink } from "../bulk-edit/CellLink";
 import { BulkActions } from "../bulk-edit/BulkActions";
+import { useRowContextMenu } from "../bulk-edit/useRowContextMenu";
 import { BulkEditModal } from "../bulk-edit/BulkEditModal";
 import { MergeInitiationModal } from "../merge/MergeInitiationModal";
 import { PopulationPicker } from "../bulk-edit/pickers";
@@ -312,6 +313,12 @@ export function ParticipantList() {
     queryKey: "participants",
     resetOn: [currentPageIndex, filterParams, sort],
   });
+  const rowMenu = useRowContextMenu<Participant>({
+    enabled: canEdit(),
+    selectedItems: bulk.selectedItems,
+    onSelect: bulk.setSelectedItems,
+    getId: (item) => item.id,
+  });
   const submitEdit = bulk.submitEdit({
     venueName: (value) => (value ? { currentHomeVenueId: String(value) } : undefined),
     name: (value) => ({ name: textValue(value) }),
@@ -439,262 +446,266 @@ export function ParticipantList() {
           </Alert>
         )}
 
-        <StickyHeaderTable
-          resizableColumns
-          wrapLines={false}
-          trackBy="id"
-          selectionType={canEdit() ? "multi" : undefined}
-          selectedItems={bulk.selectedItems}
-          onSelectionChange={({ detail }) =>
-            bulk.setSelectedItems(detail.selectedItems)
-          }
-          submitEdit={canEdit() ? currentVenue.withVenueEdits(submitEdit) : undefined}
-          ariaLabels={{
-            resizerRoleDescription: "resize button",
-            selectionGroupLabel: "Participant selection",
-            allItemsSelectionLabel: () =>
-              "Select all participants on this page",
-            itemSelectionLabel: (_data, item) => `Select ${item.name}`,
-          }}
-          columnDefinitions={[
-            {
-              id: "name",
-              header: "Name",
-              width: 280,
-              cell: (item) => (
-                <CellLink>
-                  <Link href={`/participants/${item.id}`}>
-                    <ParticipantDisplay
-                      participant={item}
-                      currentUserRole={user?.role || "READ_ONLY"}
-                    />
-                  </Link>
-                </CellLink>
-              ),
-              sortingField: "name",
-              editConfig: canEdit()
-                ? textEdit<Participant>("Name", (p) => p.name, {
-                    required: true,
-                    maxLength: 200,
-                  })
-                : undefined,
-            },
-            {
-              id: "ageCohort",
-              header: "Age Cohort",
-              width: 160,
-              cell: (item) => item.ageCohort || "Unknown",
-              sortingField: "ageCohort",
-              editConfig: canEdit()
-                ? dateEdit<Participant>(
-                    "Date of birth or death",
-                    (p) => p.dateOfDeath || p.dateOfBirth,
-                    {
-                      constraintText: (p) =>
-                        p.dateOfDeath ? "Date of Death" : "Date of Birth",
-                      validate: (v, p) =>
-                        p.dateOfDeath
-                          ? dateOfDeathError(v, toDay(p.dateOfBirth))
-                          : dateOfBirthError(v),
-                    },
-                  )
-                : undefined,
-            },
-            {
-              id: "populations",
-              header: "Populations",
-              sortingField: "populations",
-              width: 240,
-              minWidth: 240, // room for the population picker
-              cell: (item) =>
-                renderPopulationBadges(item.populations, false) ?? "-",
-              editConfig: canEdit()
-                ? multiEdit<Participant>(
-                    "Populations",
-                    (p) => (p.populations ?? []).map(({ id }) => id),
-                    (value, setValue, participant) => (
-                      <PopulationPicker
-                        value={value}
-                        onChange={setValue}
-                        initialPopulations={participant.populations}
-                        inTableCell
+        <div {...rowMenu.areaProps}>
+          <StickyHeaderTable
+            onRowContextMenu={rowMenu.onRowContextMenu}
+            resizableColumns
+            wrapLines={false}
+            trackBy="id"
+            selectionType={canEdit() ? "multi" : undefined}
+            selectedItems={bulk.selectedItems}
+            onSelectionChange={({ detail }) =>
+              bulk.setSelectedItems(detail.selectedItems)
+            }
+            submitEdit={canEdit() ? currentVenue.withVenueEdits(submitEdit) : undefined}
+            ariaLabels={{
+              resizerRoleDescription: "resize button",
+              selectionGroupLabel: "Participant selection",
+              allItemsSelectionLabel: () =>
+                "Select all participants on this page",
+              itemSelectionLabel: (_data, item) => `Select ${item.name}`,
+            }}
+            columnDefinitions={[
+              {
+                id: "name",
+                header: "Name",
+                width: 280,
+                cell: (item) => (
+                  <CellLink>
+                    <Link href={`/participants/${item.id}`}>
+                      <ParticipantDisplay
+                        participant={item}
+                        currentUserRole={user?.role || "READ_ONLY"}
                       />
-                    ),
-                  )
-                : undefined,
-            },
-            {
-              id: "email",
-              header: "Email",
-              width: 240,
-              cell: (item) =>
-                item.email ? (
-                  <CellLink>
-                    <Link href={`mailto:${item.email}`} external>
-                      {item.email}
                     </Link>
                   </CellLink>
-                ) : (
-                  "-"
                 ),
-              sortingField: "email",
-              editConfig: canEdit()
-                ? textEdit<Participant>("Email", (p) => p.email, {
-                    validate: (v) =>
-                      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
-                        ? undefined
-                        : "Enter a valid email address",
-                  })
-                : undefined,
-            },
-            {
-              id: "phone",
-              header: "Phone",
-              sortingField: "phone",
-              width: 180,
-              cell: (item) =>
-                item.phone ? (
-                  <CellLink>
-                    <Link href={`tel:${item.phone}`} external>
-                      {item.phone}
-                    </Link>
-                  </CellLink>
-                ) : (
-                  "-"
-                ),
-              editConfig: canEdit()
-                ? textEdit<Participant>("Phone", (p) => p.phone, {
-                    maxLength: 20,
-                  })
-                : undefined,
-            },
-            ...currentVenue.columns,
-            {
-              id: "actions",
-              header: "Actions",
-              minWidth: 200,
-              cell: (item) => {
-                const displayName =
-                  user?.role === "PII_RESTRICTED" ? item.id : item.name;
-                return canEdit() ? (
-                  <ButtonDropdown
-                    variant="normal"
-                    expandToViewport
-                    mainAction={{
-                      text: "Edit",
-                      onClick: () => handleEdit(item),
-                      iconName: "edit",
-                    }}
-                    items={[
-                      { id: "remove", text: "Remove", iconName: "remove" },
-                    ]}
-                    onItemClick={() => handleDelete(item)}
-                    ariaLabel={`Edit ${displayName}`}
-                  />
-                ) : null;
+                sortingField: "name",
+                editConfig: canEdit()
+                  ? textEdit<Participant>("Name", (p) => p.name, {
+                      required: true,
+                      maxLength: 200,
+                    })
+                  : undefined,
               },
-            },
-          ]}
-          items={participants}
-          loading={isLoading}
-          loadingText="Loading participants"
-          {...sortingProps}
-          empty={
-            <Box textAlign="center" color="inherit">
-              <b>No participants</b>
-              <Box padding={{ bottom: "s" }} variant="p" color="inherit">
-                {hasActiveFilters
-                  ? "No participants match your filters."
-                  : "No participants to display."}
+              {
+                id: "ageCohort",
+                header: "Age Cohort",
+                width: 160,
+                cell: (item) => item.ageCohort || "Unknown",
+                sortingField: "ageCohort",
+                editConfig: canEdit()
+                  ? dateEdit<Participant>(
+                      "Date of birth or death",
+                      (p) => p.dateOfDeath || p.dateOfBirth,
+                      {
+                        constraintText: (p) =>
+                          p.dateOfDeath ? "Date of Death" : "Date of Birth",
+                        validate: (v, p) =>
+                          p.dateOfDeath
+                            ? dateOfDeathError(v, toDay(p.dateOfBirth))
+                            : dateOfBirthError(v),
+                      },
+                    )
+                  : undefined,
+              },
+              {
+                id: "populations",
+                header: "Populations",
+                sortingField: "populations",
+                width: 240,
+                minWidth: 240, // room for the population picker
+                cell: (item) =>
+                  renderPopulationBadges(item.populations, false) ?? "-",
+                editConfig: canEdit()
+                  ? multiEdit<Participant>(
+                      "Populations",
+                      (p) => (p.populations ?? []).map(({ id }) => id),
+                      (value, setValue, participant) => (
+                        <PopulationPicker
+                          value={value}
+                          onChange={setValue}
+                          initialPopulations={participant.populations}
+                          inTableCell
+                        />
+                      ),
+                    )
+                  : undefined,
+              },
+              {
+                id: "email",
+                header: "Email",
+                width: 240,
+                cell: (item) =>
+                  item.email ? (
+                    <CellLink>
+                      <Link href={`mailto:${item.email}`} external>
+                        {item.email}
+                      </Link>
+                    </CellLink>
+                  ) : (
+                    "-"
+                  ),
+                sortingField: "email",
+                editConfig: canEdit()
+                  ? textEdit<Participant>("Email", (p) => p.email, {
+                      validate: (v) =>
+                        /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
+                          ? undefined
+                          : "Enter a valid email address",
+                    })
+                  : undefined,
+              },
+              {
+                id: "phone",
+                header: "Phone",
+                sortingField: "phone",
+                width: 180,
+                cell: (item) =>
+                  item.phone ? (
+                    <CellLink>
+                      <Link href={`tel:${item.phone}`} external>
+                        {item.phone}
+                      </Link>
+                    </CellLink>
+                  ) : (
+                    "-"
+                  ),
+                editConfig: canEdit()
+                  ? textEdit<Participant>("Phone", (p) => p.phone, {
+                      maxLength: 20,
+                    })
+                  : undefined,
+              },
+              ...currentVenue.columns,
+              {
+                id: "actions",
+                header: "Actions",
+                minWidth: 200,
+                cell: (item) => {
+                  const displayName =
+                    user?.role === "PII_RESTRICTED" ? item.id : item.name;
+                  return canEdit() ? (
+                    <ButtonDropdown
+                      variant="normal"
+                      expandToViewport
+                      mainAction={{
+                        text: "Edit",
+                        onClick: () => handleEdit(item),
+                        iconName: "edit",
+                      }}
+                      items={[
+                        { id: "remove", text: "Remove", iconName: "remove" },
+                      ]}
+                      onItemClick={() => handleDelete(item)}
+                      ariaLabel={`Edit ${displayName}`}
+                    />
+                  ) : null;
+                },
+              },
+            ]}
+            items={participants}
+            loading={isLoading}
+            loadingText="Loading participants"
+            {...sortingProps}
+            empty={
+              <Box textAlign="center" color="inherit">
+                <b>No participants</b>
+                <Box padding={{ bottom: "s" }} variant="p" color="inherit">
+                  {hasActiveFilters
+                    ? "No participants match your filters."
+                    : "No participants to display."}
+                </Box>
+                {canCreate() && !hasActiveFilters && (
+                  <ResponsiveButton
+                    onClick={handleCreate}
+                    mobileIcon="add-plus"
+                    mobileAriaLabel="Create new participant"
+                  >
+                    Create participant
+                  </ResponsiveButton>
+                )}
               </Box>
-              {canCreate() && !hasActiveFilters && (
-                <ResponsiveButton
-                  onClick={handleCreate}
-                  mobileIcon="add-plus"
-                  mobileAriaLabel="Create new participant"
-                >
-                  Create participant
-                </ResponsiveButton>
-              )}
-            </Box>
-          }
-          filter={
-            <FilterGroupingPanel
-              filterProperties={filterProperties}
-              groupingMode="none"
-              includeDateRange={true}
-              initialDateRange={dateRange}
-              initialFilterTokens={propertyFilterQuery}
-              onUpdate={handleFilterUpdate}
-              onInitialResolutionComplete={handleInitialResolutionComplete}
-              isLoading={isLoading}
-            />
-          }
-          header={
-            <Header
-              actions={
-                <SpaceBetween direction="horizontal" size="xs">
-                  {canEdit() && (
-                    <React.Fragment key="edit-actions">
-                      <BulkActions
-                        count={bulk.selectedItems.length}
-                        noun={["participant", "participants"]}
-                        onEdit={() => handleEdit(bulk.selectedItems[0])}
-                        onMerge={() => setMergeItems(bulk.selectedItems)}
-                        onSetValues={() => setBulkEditOpen(true)}
-                        onDelete={() => bulk.remove(bulk.selectedItems)}
-                        deleteWarning="Their address history, population memberships and activity participation are removed with them."
-                      />
+            }
+            filter={
+              <FilterGroupingPanel
+                filterProperties={filterProperties}
+                groupingMode="none"
+                includeDateRange={true}
+                initialDateRange={dateRange}
+                initialFilterTokens={propertyFilterQuery}
+                onUpdate={handleFilterUpdate}
+                onInitialResolutionComplete={handleInitialResolutionComplete}
+                isLoading={isLoading}
+              />
+            }
+            header={
+              <Header
+                actions={
+                  <SpaceBetween direction="horizontal" size="xs">
+                    {canEdit() && (
+                      <React.Fragment key="edit-actions">
+                        <BulkActions
+                          count={bulk.selectedItems.length}
+                          contextMenu={rowMenu.menu}
+                          noun={["participant", "participants"]}
+                          onEdit={() => handleEdit(bulk.selectedItems[0])}
+                          onMerge={() => setMergeItems(bulk.selectedItems)}
+                          onSetValues={() => setBulkEditOpen(true)}
+                          onDelete={() => bulk.remove(bulk.selectedItems)}
+                          deleteWarning="Their address history, population memberships and activity participation are removed with them."
+                        />
+                        <ResponsiveButton
+                          iconName="upload"
+                          onClick={() => navigate("/import?type=participants")}
+                          mobileAriaLabel="Import participants"
+                        >
+                          Import
+                        </ResponsiveButton>
+                        <ResponsiveButton
+                          iconName="download"
+                          onClick={handleExport}
+                          loading={isExporting}
+                          disabled={isExporting}
+                          mobileAriaLabel="Export participants to CSV"
+                        >
+                          Export CSV
+                        </ResponsiveButton>
+                      </React.Fragment>
+                    )}
+                    {canCreate() && (
                       <ResponsiveButton
-                        iconName="upload"
-                        onClick={() => navigate("/import?type=participants")}
-                        mobileAriaLabel="Import participants"
+                        variant="primary"
+                        onClick={handleCreate}
+                        mobileIcon="add-plus"
+                        mobileAriaLabel="Create new participant"
                       >
-                        Import
+                        Create participant
                       </ResponsiveButton>
-                      <ResponsiveButton
-                        iconName="download"
-                        onClick={handleExport}
-                        loading={isExporting}
-                        disabled={isExporting}
-                        mobileAriaLabel="Export participants to CSV"
-                      >
-                        Export CSV
-                      </ResponsiveButton>
-                    </React.Fragment>
-                  )}
-                  {canCreate() && (
-                    <ResponsiveButton
-                      variant="primary"
-                      onClick={handleCreate}
-                      mobileIcon="add-plus"
-                      mobileAriaLabel="Create new participant"
-                    >
-                      Create participant
-                    </ResponsiveButton>
-                  )}
-                </SpaceBetween>
-              }
-            >
-              Participants{" "}
-              {totalCount > 0 && `(${totalCount.toLocaleString()})`}
-            </Header>
-          }
-          pagination={
-            <Pagination
-              currentPageIndex={currentPageIndex}
-              pagesCount={totalPages}
-              onChange={({ detail }) =>
-                setCurrentPageIndex(detail.currentPageIndex)
-              }
-              ariaLabels={{
-                nextPageLabel: "Next page",
-                previousPageLabel: "Previous page",
-                pageLabel: (pageNumber) => `Page ${pageNumber}`,
-              }}
-            />
-          }
-        />
+                    )}
+                  </SpaceBetween>
+                }
+              >
+                Participants{" "}
+                {totalCount > 0 && `(${totalCount.toLocaleString()})`}
+              </Header>
+            }
+            pagination={
+              <Pagination
+                currentPageIndex={currentPageIndex}
+                pagesCount={totalPages}
+                onChange={({ detail }) =>
+                  setCurrentPageIndex(detail.currentPageIndex)
+                }
+                ariaLabels={{
+                  nextPageLabel: "Next page",
+                  previousPageLabel: "Previous page",
+                  pageLabel: (pageNumber) => `Page ${pageNumber}`,
+                }}
+              />
+            }
+          />
+        </div>
         {mergeSource && (
           <MergeInitiationModal
             entityType="participant"
