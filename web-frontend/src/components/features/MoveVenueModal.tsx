@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import Modal from '@cloudscape-design/components/modal';
 import Box from '@cloudscape-design/components/box';
@@ -12,6 +12,7 @@ import StatusIndicator from '@cloudscape-design/components/status-indicator';
 import Table from '@cloudscape-design/components/table';
 import Header from '@cloudscape-design/components/header';
 import Select, { type SelectProps } from '@cloudscape-design/components/select';
+import * as awsui from '@cloudscape-design/design-tokens';
 import { AsyncEntitySelect } from '../common/AsyncEntitySelect';
 import { EntitySelectorWithActions } from '../common/EntitySelectorWithActions';
 import {
@@ -62,6 +63,26 @@ function actionOptions(activity: VenueActivityOccupant, date: string): SelectPro
         },
         { value: 'cancel', label: 'Cancel', description: notStarted ? 'Never takes place' : `Ends on ${date}` },
     ];
+}
+
+/** How tall each list is, so a venue with many occupants does not stretch the dialog; the list scrolls instead. */
+const LIST_HEIGHT = 320;
+
+/** A fixed-height, bordered box the table scrolls in, keeping its title and column headers in view. */
+function ListBox({ children }: { children: ReactNode }) {
+    return (
+        <div
+            style={{
+                height: LIST_HEIGHT,
+                overflowY: 'auto',
+                border: `${awsui.borderWidthField} solid ${awsui.colorBorderInputDefault}`,
+                borderRadius: awsui.borderRadiusContainer,
+                paddingInline: awsui.spaceScaledS,
+            }}
+        >
+            {children}
+        </div>
+    );
 }
 
 const since = (o: VenueOccupant) => (o.since ? `Since ${o.since}` : 'From the beginning');
@@ -288,77 +309,85 @@ export function MoveVenueModal({ venue, visible, onDismiss, onMoved }: MoveVenue
                 )}
 
                 {activities.length > 0 && (
-                    <Table<VenueActivityOccupant>
-                        variant="embedded"
-                        items={activities}
-                        trackBy="id"
-                        header={
-                            <Header
-                                variant="h3"
-                                counter={`(${movingActivities.length} of ${activities.length} carrying over)`}
-                                description="Choose what happens to each activity on the date of the move."
-                            >
-                                Activities
-                            </Header>
-                        }
-                        columnDefinitions={[
-                            { id: 'name', header: 'Activity', cell: (a) => a.name },
-                            { id: 'since', header: 'Held here', cell: since },
-                            {
-                                id: 'action',
-                                header: 'On the move date',
-                                minWidth: 240,
-                                cell: (a) => {
-                                    const options = actionOptions(a, previewDate);
-                                    return (
-                                        <Select
-                                            selectedOption={options.find((o) => o.value === actionOf(a)) ?? options[0]}
-                                            options={options}
-                                            onChange={({ detail }) =>
-                                                setActions((current) => ({ ...current, [a.id]: detail.selectedOption.value as VenueActivityAction }))
-                                            }
-                                            expandToViewport
-                                            disabled={saving}
-                                            ariaLabel={`What happens to ${a.name}`}
-                                        />
-                                    );
+                    <ListBox>
+                        <Table<VenueActivityOccupant>
+                            variant="embedded"
+                            stickyHeader
+                            resizableColumns
+                            items={activities}
+                            trackBy="id"
+                            header={
+                                <Header
+                                    variant="h3"
+                                    counter={`(${movingActivities.length} of ${activities.length} carrying over)`}
+                                    description="Choose what happens to each activity on the date of the move."
+                                >
+                                    Activities
+                                </Header>
+                            }
+                            columnDefinitions={[
+                                { id: 'name', header: 'Activity', cell: (a) => a.name, width: 320, minWidth: 160 },
+                                { id: 'since', header: 'Held here', cell: since, width: 180, minWidth: 120 },
+                                {
+                                    id: 'action',
+                                    header: 'On the move date',
+                                    minWidth: 240,
+                                    cell: (a) => {
+                                        const options = actionOptions(a, previewDate);
+                                        return (
+                                            <Select
+                                                selectedOption={options.find((o) => o.value === actionOf(a)) ?? options[0]}
+                                                options={options}
+                                                onChange={({ detail }) =>
+                                                    setActions((current) => ({ ...current, [a.id]: detail.selectedOption.value as VenueActivityAction }))
+                                                }
+                                                expandToViewport
+                                                disabled={saving}
+                                                ariaLabel={`What happens to ${a.name}`}
+                                            />
+                                        );
+                                    },
                                 },
-                            },
-                        ]}
-                    />
+                            ]}
+                        />
+                    </ListBox>
                 )}
 
                 {participants.length > 0 && (
-                    <Table<VenueOccupant>
-                        variant="embedded"
-                        items={participants}
-                        trackBy="id"
-                        selectionType="multi"
-                        selectedItems={movingParticipants}
-                        isItemDisabled={() => saving}
-                        onSelectionChange={({ detail }) => {
-                            const chosen = new Set(detail.selectedItems.map((p) => p.id));
-                            setLeftBehind(new Set(participants.filter((p) => !chosen.has(p.id)).map((p) => p.id)));
-                        }}
-                        ariaLabels={{
-                            selectionGroupLabel: 'Participants who move',
-                            allItemsSelectionLabel: () => 'Move all participants',
-                            itemSelectionLabel: (_selection, p) => `Move ${p.name}`,
-                        }}
-                        header={
-                            <Header
-                                variant="h3"
-                                counter={`(${movingParticipants.length} of ${participants.length} moving)`}
-                                description="Clear the participants who are not moving with the others; they keep living here."
-                            >
-                                Participants
-                            </Header>
-                        }
-                        columnDefinitions={[
-                            { id: 'name', header: 'Participant', cell: (p) => p.name },
-                            { id: 'since', header: 'Lives here', cell: since },
-                        ]}
-                    />
+                    <ListBox>
+                        <Table<VenueOccupant>
+                            variant="embedded"
+                            stickyHeader
+                            resizableColumns
+                            items={participants}
+                            trackBy="id"
+                            selectionType="multi"
+                            selectedItems={movingParticipants}
+                            isItemDisabled={() => saving}
+                            onSelectionChange={({ detail }) => {
+                                const chosen = new Set(detail.selectedItems.map((p) => p.id));
+                                setLeftBehind(new Set(participants.filter((p) => !chosen.has(p.id)).map((p) => p.id)));
+                            }}
+                            ariaLabels={{
+                                selectionGroupLabel: 'Participants who move',
+                                allItemsSelectionLabel: () => 'Move all participants',
+                                itemSelectionLabel: (_selection, p) => `Move ${p.name}`,
+                            }}
+                            header={
+                                <Header
+                                    variant="h3"
+                                    counter={`(${movingParticipants.length} of ${participants.length} moving)`}
+                                    description="Clear the participants who are not moving with the others; they keep living here."
+                                >
+                                    Participants
+                                </Header>
+                            }
+                            columnDefinitions={[
+                                { id: 'name', header: 'Participant', cell: (p) => p.name, width: 360, minWidth: 160 },
+                                { id: 'since', header: 'Lives here', cell: since, minWidth: 120 },
+                            ]}
+                        />
+                    </ListBox>
                 )}
 
                 {plan && staying > 0 && (
