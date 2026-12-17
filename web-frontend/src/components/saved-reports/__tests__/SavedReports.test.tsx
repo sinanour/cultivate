@@ -144,14 +144,6 @@ describe('Saved reports on a dashboard', () => {
     });
   });
 
-  it('stops using the report when all filters are cleared', async () => {
-    show(report());
-    await choose();
-    await userEvent.click(button('Clear All')!);
-    await waitFor(() => expect(button('Save')).toBeNull());
-    expect(window.location.search).not.toContain('report=');
-  });
-
   it('only offers to save as new for a report that can be viewed', async () => {
     show(report({ access: 'VIEW', owner: { id: 'other', name: 'Other' }, shares: undefined }));
     await choose();

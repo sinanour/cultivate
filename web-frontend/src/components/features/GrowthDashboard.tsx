@@ -496,14 +496,13 @@ export function GrowthDashboard({ runReportTrigger = 0, onLoadingChange }: Growt
             initialDateRange={dateRange}
             initialFilterTokens={propertyFilterQuery}
             initialGrouping={viewMode}
-            onUpdate={handleFilterUpdate}
+            onApply={handleFilterUpdate}
             onRegisterTrigger={(trigger) => { triggerFilterUpdate.current = trigger; }}
             onRegisterControls={(controls) => { filterControls.current = controls; }}
-            onStateChange={setPanelState}
-            onClearAll={savedReports.close}
+            onChange={setPanelState}
             extendUrl={(params, state) => savedReports.extendUrl(params, { period: periodRef.current, ...state })}
+            applyMode="manual"
             isLoading={isLoading}
-            hideUpdateButton={true}
             suppressVenueOptions={user?.role === 'PII_RESTRICTED'}
           />
         </SpaceBetween>

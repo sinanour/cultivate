@@ -381,8 +381,8 @@ export function GeographicAreaList() {
     }
   };
 
-  // Handle filter updates from FilterGroupingPanel
-  const handleFilterUpdate = useCallback(
+  // The filters apply as soon as they change in the FilterGroupingPanel
+  const handleFilterChange = useCallback(
     async (state: FilterGroupingState) => {
       setFilterState(state);
 
@@ -569,7 +569,7 @@ export function GeographicAreaList() {
     setIsBatchCancelled(false);
     // Re-trigger the filter update to continue loading
     if (filterState) {
-      handleFilterUpdate(filterState);
+      handleFilterChange(filterState);
     }
   };
 
@@ -749,7 +749,7 @@ export function GeographicAreaList() {
                 filterProperties={filterProperties}
                 groupingMode="none"
                 includeDateRange={false}
-                onUpdate={handleFilterUpdate}
+                onChange={handleFilterChange}
                 isLoading={isLoading}
               />
             }

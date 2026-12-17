@@ -236,8 +236,6 @@ export function useSavedReports({ reportType, current, resolveId, rememberId, ru
             close();
             syncUrl();
         },
-        /** For when the URL is about to be written anyway. */
-        close,
         discardChanges: () => saved && run(saved.state),
         save,
         saveAsNew,

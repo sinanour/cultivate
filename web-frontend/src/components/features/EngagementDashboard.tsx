@@ -975,14 +975,13 @@ export function EngagementDashboard({ runReportTrigger = 0, onLoadingChange }: E
             initialDateRange={dateRange}
             initialFilterTokens={propertyFilterQuery}
             initialGrouping={groupByDimensions}
-            onUpdate={handleFilterUpdate}
+            onApply={handleFilterUpdate}
             onRegisterTrigger={(trigger) => { triggerFilterUpdate.current = trigger; }}
             onRegisterControls={(controls) => { filterControls.current = controls; }}
-            onStateChange={setPanelState}
-            onClearAll={savedReports.close}
+            onChange={setPanelState}
             extendUrl={savedReports.extendUrl}
+            applyMode="manual"
             isLoading={isLoading}
-            hideUpdateButton={true}
             suppressVenueOptions={user?.role === 'PII_RESTRICTED'}
           />
         </SpaceBetween>

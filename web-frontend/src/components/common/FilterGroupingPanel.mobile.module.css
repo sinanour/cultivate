@@ -14,14 +14,6 @@
   min-width: 0;
 }
 
-.desktopLayout .actionButtons,
-.mobileLayout .actionButtons {
-  flex-shrink: 0;
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-
 /* Mobile-specific adjustments */
 @media (max-width: 767px) {
   

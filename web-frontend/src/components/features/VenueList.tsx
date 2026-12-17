@@ -80,8 +80,8 @@ export function VenueList() {
   // Every column but the location can be filtered by
   const filterProperties = useColumnFilterProperties('venues', VENUE_FILTER_COLUMNS, selectedGeographicAreaId);
 
-  // Handler for FilterGroupingPanel updates (called when "Update" button clicked)
-  const handleFilterUpdate = (state: FilterGroupingState) => {
+  // The filters apply as soon as they change in the FilterGroupingPanel
+  const handleFilterChange = (state: FilterGroupingState) => {
     setPropertyFilterQuery(state.filterTokens);
     setCurrentPageIndex(1); // Reset to page 1 when filters change
   };
@@ -291,7 +291,7 @@ export function VenueList() {
               groupingMode="none"
               includeDateRange={false}
               initialFilterTokens={propertyFilterQuery}
-              onUpdate={handleFilterUpdate}
+              onChange={handleFilterChange}
               onInitialResolutionComplete={handleInitialResolutionComplete}
               isLoading={isLoading}
             />

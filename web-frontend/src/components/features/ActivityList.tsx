@@ -273,8 +273,8 @@ export function ActivityList() {
     populateCache();
   }, []); // Only run once on mount
 
-  // Handler for FilterGroupingPanel updates (called when "Update" button clicked)
-  const handleFilterUpdate = (state: FilterGroupingState) => {
+  // The filters apply as soon as they change in the FilterGroupingPanel
+  const handleFilterChange = (state: FilterGroupingState) => {
     setDateRange(state.dateRange);
     setPropertyFilterQuery(state.filterTokens);
     setCurrentPageIndex(1); // Reset to page 1 when filters change
@@ -730,7 +730,7 @@ export function ActivityList() {
                 includeDateRange={true}
                 initialDateRange={dateRange}
                 initialFilterTokens={propertyFilterQuery}
-                onUpdate={handleFilterUpdate}
+                onChange={handleFilterChange}
                 onInitialResolutionComplete={handleInitialResolutionComplete}
                 isLoading={isLoading}
               />

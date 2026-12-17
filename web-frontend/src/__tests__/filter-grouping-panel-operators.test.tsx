@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { act, render, waitFor } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import {
     FilterGroupingPanel,
@@ -23,11 +22,11 @@ describe('FilterGroupingPanel - operators in the URL', () => {
             loadItems: vi.fn().mockResolvedValue([]),
         },
     ];
-    let onUpdate: ReturnType<typeof vi.fn>;
+    let onChange: ReturnType<typeof vi.fn>;
     let onResolved: ReturnType<typeof vi.fn>;
 
     beforeEach(() => {
-        onUpdate = vi.fn();
+        onChange = vi.fn();
         onResolved = vi.fn();
     });
 
@@ -37,7 +36,7 @@ describe('FilterGroupingPanel - operators in the URL', () => {
                 <FilterGroupingPanel
                     filterProperties={properties}
                     includeDateRange={false}
-                    onUpdate={onUpdate}
+                    onChange={onChange}
                     onInitialResolutionComplete={onResolved}
                 />
             </BrowserRouter>
@@ -48,7 +47,7 @@ describe('FilterGroupingPanel - operators in the URL', () => {
         renderPanel();
         await waitFor(() => expect(onResolved).toHaveBeenCalled());
 
-        const state = onUpdate.mock.calls[0][0] as FilterGroupingState;
+        const state = onChange.mock.calls[0][0] as FilterGroupingState;
         expect(state.filterTokens.tokens).toEqual([
             { propertyKey: 'email', operator: '=', value: 'a@x.org' },
             { propertyKey: 'email', operator: '!:', value: 'gmail' },
@@ -61,7 +60,7 @@ describe('FilterGroupingPanel - operators in the URL', () => {
         renderPanel();
         await waitFor(() => expect(onResolved).toHaveBeenCalled());
 
-        const state = onUpdate.mock.calls[0][0] as FilterGroupingState;
+        const state = onChange.mock.calls[0][0] as FilterGroupingState;
         expect(state.filterTokens.tokens).toEqual([
             { operator: ':', value: 'ann' },
             { operator: '!:', value: 'smith' },
@@ -76,7 +75,7 @@ describe('FilterGroupingPanel - operators in the URL', () => {
                 <FilterGroupingPanel
                     filterProperties={properties}
                     includeDateRange={false}
-                    onUpdate={onUpdate}
+                    onChange={onChange}
                     onRegisterControls={(registered) => (controls = registered)}
                 />
             </BrowserRouter>
@@ -110,59 +109,5 @@ describe('FilterGroupingPanel - operators in the URL', () => {
             filter_search: 'ann',
             'filter_search.notContains': 'smith',
         });
-    });
-
-    it('applies the filters when Enter is pressed in the filter input', async () => {
-        window.history.pushState({}, '', '?');
-        renderPanel();
-        await waitFor(() => expect(onResolved).toHaveBeenCalled());
-
-        const user = userEvent.setup();
-        const input = screen.getByRole('combobox', { name: /filter data/i });
-        // Cloudscape reads the key code, which user-event leaves out
-        const pressEnter = () => fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
-        await user.click(input);
-        await user.keyboard('ann');
-        // Once the suggestions have loaded, the typed text is the option Enter chooses
-        await screen.findByText(/use: "ann"/i);
-        pressEnter();
-
-        await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(1));
-        const state = onUpdate.mock.calls[0][0] as FilterGroupingState;
-        expect(state.filterTokens.tokens).toEqual([expect.objectContaining({ operator: ':', value: 'ann' })]);
-        expect(new URL(window.location.href).searchParams.get('filter_search')).toBe('ann');
-
-        // Nothing changed since: Enter applies nothing more
-        pressEnter();
-        await new Promise((resolve) => setTimeout(resolve, 50));
-        expect(onUpdate).toHaveBeenCalledTimes(1);
-    });
-
-    it('applies the filters at once when they are cleared', async () => {
-        window.history.pushState({}, '', '?filter_email.contains=ann&filter_email=b%40x.org');
-        renderPanel();
-        await waitFor(() => expect(onResolved).toHaveBeenCalled());
-        onUpdate.mockClear();
-
-        await userEvent.setup().click(screen.getByRole('button', { name: /clear filters/i }));
-
-        await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(1));
-        const state = onUpdate.mock.calls[0][0] as FilterGroupingState;
-        expect(state.filterTokens.tokens).toEqual([]);
-        expect(new URL(window.location.href).search).toBe('');
-        // Nothing is left to apply
-        expect(screen.getByRole('button', { name: /^update$/i })).toBeDisabled();
-    });
-
-    it('does not apply the filters when one of several is removed', async () => {
-        window.history.pushState({}, '', '?filter_email.contains=ann&filter_email=b%40x.org');
-        renderPanel();
-        await waitFor(() => expect(onResolved).toHaveBeenCalled());
-        onUpdate.mockClear();
-
-        await userEvent.setup().click(screen.getAllByRole('button', { name: /remove token/i })[0]);
-
-        expect(onUpdate).not.toHaveBeenCalled();
-        expect(screen.getByRole('button', { name: /^update$/i })).toBeEnabled();
     });
 });

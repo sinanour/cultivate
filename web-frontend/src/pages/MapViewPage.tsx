@@ -275,8 +275,8 @@ export default function MapViewPage() {
     { value: 'venues', label: 'Venues' },
   ];
 
-  // Handler for FilterGroupingPanel updates
-  const handleFilterUpdate = (state: FilterGroupingState) => {
+  // The filters apply as soon as they change in the FilterGroupingPanel
+  const handleFilterChange = (state: FilterGroupingState) => {
     setPropertyFilterQuery(state.filterTokens);
     setDateRange(state.dateRange);
     if (typeof state.grouping === 'string') {
@@ -477,7 +477,7 @@ export default function MapViewPage() {
               initialDateRange={dateRange}
               initialFilterTokens={propertyFilterQuery}
               initialGrouping={mapMode}
-              onUpdate={handleFilterUpdate}
+              onChange={handleFilterChange}
               onInitialResolutionComplete={handleInitialResolutionComplete}
               isLoading={false}
             />
