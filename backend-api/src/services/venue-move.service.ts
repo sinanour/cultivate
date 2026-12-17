@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { ActivityStatus, PrismaClient } from '@prisma/client';
 import { AppError, ValidationError } from '../types/errors.types';
 import {
     currentActivityVenues,
@@ -15,23 +15,46 @@ export interface VenueOccupant {
     since: string | null;
 }
 
+/** An activity at the venue, with what decides whether it can be completed on the date of the move. */
+export interface VenueActivityOccupant extends VenueOccupant {
+    status: ActivityStatus;
+    startDate: string;
+    endDate: string | null;
+}
+
 /** What moving everyone out of a venue on a given date would do. */
 export interface VenueMovePlan {
     effectiveFrom: string;
-    /** Those that move: the venue is their current one, and they are still there on the date. */
-    activities: VenueOccupant[];
+    /** Those that may move: the venue is their current one, and they are still there on the date. */
+    activities: VenueActivityOccupant[];
     participants: VenueOccupant[];
     /** Those that stay: activities that ended or were cancelled before the date, participants who died before it. */
-    staying: { activities: VenueOccupant[]; participants: VenueOccupant[] };
+    staying: { activities: VenueActivityOccupant[]; participants: VenueOccupant[] };
     /**
-     * The earliest date the move may take effect: the day after the latest date any of those moving came to the
-     * venue, as a move dated earlier would not change where they are now. Null when anything goes.
+     * The earliest date the move may take effect if everyone moves: the day after the latest date any of them came
+     * to the venue, as a move dated earlier would not change where they are now. Null when anything goes.
      */
     earliestEffectiveFrom: string | null;
 }
 
-export interface VenueMoveResult extends VenueMovePlan {
+/** What to do with an activity held at the venue: carry it over to the new venue, or end it on the date of the move. */
+export type VenueActivityAction = 'move' | 'complete' | 'cancel';
+
+export interface VenueMoveRequest {
     destinationVenueId: string;
+    effectiveFrom: string;
+    /** What to do with each activity; an activity left out stays as it is. Omitted: every activity moves. */
+    activities?: Array<{ id: string; action: VenueActivityAction }>;
+    /** The participants who move; the others stay. Omitted: everyone moves. */
+    participantIds?: string[];
+}
+
+export interface VenueMoveResult {
+    destinationVenueId: string;
+    effectiveFrom: string;
+    moved: { activities: VenueOccupant[]; participants: VenueOccupant[] };
+    completed: VenueOccupant[];
+    cancelled: VenueOccupant[];
 }
 
 const TRANSACTION_OPTIONS = { maxWait: 10_000, timeout: 60_000 };
@@ -56,12 +79,8 @@ export class VenueMoveService {
         return plan(this.prisma, sourceVenueId, toDay(effectiveFrom));
     }
 
-    async move(
-        sourceVenueId: string,
-        destinationVenueId: string,
-        effectiveFrom: string,
-        scope: GeographicScope
-    ): Promise<VenueMoveResult> {
+    async move(sourceVenueId: string, request: VenueMoveRequest, scope: GeographicScope): Promise<VenueMoveResult> {
+        const { destinationVenueId, effectiveFrom } = request;
         if (sourceVenueId === destinationVenueId) {
             throw new ValidationError('Choose a venue other than the current one to move to');
         }
@@ -70,22 +89,50 @@ export class VenueMoveService {
             await assertVenueInScope(tx, sourceVenueId, scope);
             await assertVenueInScope(tx, destinationVenueId, scope, 'destination');
 
-            const result = await plan(tx, sourceVenueId, date);
-            if (result.earliestEffectiveFrom && date < toDay(result.earliestEffectiveFrom)) {
-                const late = [...result.activities, ...result.participants].filter((o) => o.since && toDay(o.since) >= date);
+            const current = await plan(tx, sourceVenueId, date);
+            const actions = request.activities ?? current.activities.map((a) => ({ id: a.id, action: 'move' as const }));
+            const participantIds = request.participantIds ?? current.participants.map((p) => p.id);
+            const activities = pick(current.activities, actions.map((a) => a.id), 'activity');
+            const participants = pick(current.participants, participantIds, 'participant');
+            const actionOf = new Map(actions.map((a) => [a.id, a.action]));
+            const of = (action: VenueActivityAction) => activities.filter((a) => actionOf.get(a.id) === action);
+
+            const moving = [...of('move'), ...participants];
+            const late = moving.filter((o) => o.since && toDay(o.since) >= date);
+            if (late.length > 0) {
+                const earliest = isoDay(new Date(Math.max(...late.map((o) => toDay(o.since!).getTime())) + DAY_MS));
                 throw new ValidationError(
-                    `The move must take effect on or after ${result.earliestEffectiveFrom}, as ${describe(late.map((o) => o.name))} only came to this venue on or after ${effectiveFrom.slice(0, 10)}. Nothing was moved.`,
-                    { earliestEffectiveFrom: result.earliestEffectiveFrom, ids: late.map((o) => o.id) }
+                    `The move must take effect on or after ${earliest}, as ${describe(late.map((o) => o.name))} only came to this venue on or after ${isoDay(date)}. Nothing was moved.`,
+                    { earliestEffectiveFrom: earliest, ids: late.map((o) => o.id) }
+                );
+            }
+            const notStarted = of('complete').filter((a) => toDay(a.startDate) > date);
+            if (notStarted.length > 0) {
+                throw new ValidationError(
+                    `${describe(notStarted.map((a) => a.name))} only ${notStarted.length === 1 ? 'starts' : 'start'} after ${isoDay(date)}, so ${notStarted.length === 1 ? 'it' : 'they'} cannot be completed then. Cancel ${notStarted.length === 1 ? 'it' : 'them'} instead. Nothing was changed.`,
+                    { ids: notStarted.map((a) => a.id) }
                 );
             }
 
-            for (const activity of result.activities) {
-                await setVenueFrom(tx, 'activity', activity.id, destinationVenueId, date);
+            for (const activity of of('move')) await setVenueFrom(tx, 'activity', activity.id, destinationVenueId, date);
+            for (const participant of participants) await setVenueFrom(tx, 'participant', participant.id, destinationVenueId, date);
+            for (const activity of of('complete')) {
+                await tx.activity.update({ where: { id: activity.id }, data: { status: 'COMPLETED', endDate: date, version: { increment: 1 } } });
             }
-            for (const participant of result.participants) {
-                await setVenueFrom(tx, 'participant', participant.id, destinationVenueId, date);
+            for (const activity of of('cancel')) {
+                // One that has not started yet keeps its dates: it never took place.
+                const endDate = toDay(activity.startDate) <= date ? date : undefined;
+                await tx.activity.update({ where: { id: activity.id }, data: { status: 'CANCELLED', endDate, version: { increment: 1 } } });
             }
-            return { ...result, destinationVenueId };
+
+            const brief = ({ id, name, since }: VenueOccupant): VenueOccupant => ({ id, name, since });
+            return {
+                destinationVenueId,
+                effectiveFrom: isoDay(date),
+                moved: { activities: of('move').map(brief), participants: participants.map(brief) },
+                completed: of('complete').map(brief),
+                cancelled: of('cancel').map(brief),
+            };
         }, TRANSACTION_OPTIONS);
     }
 }
@@ -109,7 +156,7 @@ async function plan(db: Db, venueId: string, date: Date): Promise<VenueMovePlan>
     const [activities, participants] = await Promise.all([
         db.activity.findMany({
             where: { id: { in: [...activitiesHere.keys()] } },
-            select: { id: true, name: true, status: true, endDate: true },
+            select: { id: true, name: true, status: true, startDate: true, endDate: true },
             orderBy: { name: 'asc' },
         }),
         db.participant.findMany({
@@ -127,24 +174,38 @@ async function plan(db: Db, venueId: string, date: Date): Promise<VenueMovePlan>
         earliestEffectiveFrom: null,
     };
     let latestSince: Date | null = null;
-    const sort = (moving: boolean, list: 'activities' | 'participants', record: { id: string; name: string }, since: Date | null) => {
-        const occupant = { id: record.id, name: record.name, since: since && isoDay(since) };
-        if (!moving) {
-            result.staying[list].push(occupant);
-            return;
-        }
-        result[list].push(occupant);
+    const note = (since: Date | null) => {
         if (since && (!latestSince || since > latestSince)) latestSince = since;
     };
 
     for (const activity of activities) {
+        const since = activitiesHere.get(activity.id) ?? null;
+        const occupant: VenueActivityOccupant = {
+            id: activity.id,
+            name: activity.name,
+            since: since && isoDay(since),
+            status: activity.status,
+            startDate: isoDay(activity.startDate),
+            endDate: activity.endDate && isoDay(activity.endDate),
+        };
         // An activity without an end date has ended if it was completed; when, we cannot tell.
         const ended = activity.endDate ? activity.endDate < date : activity.status === 'COMPLETED';
-        sort(!ended && activity.status !== 'CANCELLED', 'activities', activity, activitiesHere.get(activity.id) ?? null);
+        if (ended || activity.status === 'CANCELLED') {
+            result.staying.activities.push(occupant);
+        } else {
+            result.activities.push(occupant);
+            note(since);
+        }
     }
     for (const participant of participants) {
-        const died = participant.dateOfDeath !== null && participant.dateOfDeath < date;
-        sort(!died, 'participants', participant, participantsHere.get(participant.id) ?? null);
+        const since = participantsHere.get(participant.id) ?? null;
+        const occupant: VenueOccupant = { id: participant.id, name: participant.name, since: since && isoDay(since) };
+        if (participant.dateOfDeath !== null && participant.dateOfDeath < date) {
+            result.staying.participants.push(occupant);
+        } else {
+            result.participants.push(occupant);
+            note(since);
+        }
     }
     if (latestSince) result.earliestEffectiveFrom = isoDay(new Date((latestSince as Date).getTime() + DAY_MS));
     return result;
@@ -165,8 +226,26 @@ async function assertVenueInScope(db: Db, venueId: string, scope: GeographicScop
     }
 }
 
+/**
+ * The requested records among those at the venue. Any other means the page is out of date (someone moved, or an
+ * activity ended, since it loaded), so nothing is changed rather than acting on what the user did not see.
+ */
+function pick<T extends VenueOccupant>(here: T[], ids: string[], entity: 'activity' | 'participant'): T[] {
+    const byId = new Map(here.map((o) => [o.id, o]));
+    const missing = [...new Set(ids)].filter((id) => !byId.has(id));
+    if (missing.length > 0) {
+        throw new AppError(
+            'CONFLICT',
+            `${missing.length === 1 ? `One ${entity} is` : `${missing.length} ${entity === 'activity' ? 'activities are' : 'participants are'}`} no longer at this venue, so nothing was changed. Close this dialog and try again.`,
+            409,
+            { ids: missing }
+        );
+    }
+    return [...new Set(ids)].map((id) => byId.get(id)!);
+}
+
 function describe(names: string[]): string {
     if (names.length === 1) return `“${names[0]}”`;
     const shown = names.slice(0, 3).map((n) => `“${n}”`).join(', ');
-    return `${names.length} of those moving (${shown}${names.length > 3 ? ', …' : ''})`;
+    return `${names.length} of them (${shown}${names.length > 3 ? ', …' : ''})`;
 }

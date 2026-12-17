@@ -23,15 +23,42 @@ export interface VenueOccupant {
     since: string | null;
 }
 
+/** An activity at a venue, with its dates (YYYY-MM-DD) and status. */
+export interface VenueActivityOccupant extends VenueOccupant {
+    status: 'PLANNED' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
+    startDate: string;
+    endDate: string | null;
+}
+
 /** What moving everyone out of a venue on a date does. */
 export interface VenueMovePlan {
     effectiveFrom: string;
-    activities: VenueOccupant[];
+    activities: VenueActivityOccupant[];
     participants: VenueOccupant[];
     /** Activities that ended or were cancelled, and participants who died, before the date. */
-    staying: { activities: VenueOccupant[]; participants: VenueOccupant[] };
-    /** The earliest date the move may take effect, if any limit applies. */
+    staying: { activities: VenueActivityOccupant[]; participants: VenueOccupant[] };
+    /** The earliest date the move may take effect if everyone moves, if any limit applies. */
     earliestEffectiveFrom: string | null;
+}
+
+/** What to do with an activity held at a venue that everyone moves out of. */
+export type VenueActivityAction = 'move' | 'complete' | 'cancel';
+
+export interface VenueMoveRequest {
+    destinationVenueId: string;
+    effectiveFrom: string;
+    /** What to do with each activity; one left out stays as it is. */
+    activities: Array<{ id: string; action: VenueActivityAction }>;
+    /** The participants who move; the others stay. */
+    participantIds: string[];
+}
+
+export interface VenueMoveResult {
+    destinationVenueId: string;
+    effectiveFrom: string;
+    moved: { activities: VenueOccupant[]; participants: VenueOccupant[] };
+    completed: VenueOccupant[];
+    cancelled: VenueOccupant[];
 }
 
 export interface PaginatedResponse<T> {
@@ -119,9 +146,12 @@ export class VenueService {
         return ApiClient.get<VenueMovePlan>(`/venues/${id}/move-preview?effectiveFrom=${encodeURIComponent(effectiveFrom)}`);
     }
 
-    /** Move the activities held at the venue, and the participants living there, to another venue from `effectiveFrom`. */
-    static async moveOccupants(id: string, destinationVenueId: string, effectiveFrom: string): Promise<VenueMovePlan> {
-        return ApiClient.post<VenueMovePlan>(`/venues/${id}/move`, { destinationVenueId, effectiveFrom });
+    /**
+     * Move the participants living at the venue, and the activities held there, to another venue from the date;
+     * or complete or cancel those activities on that date.
+     */
+    static async moveOccupants(id: string, request: VenueMoveRequest): Promise<VenueMoveResult> {
+        return ApiClient.post<VenueMoveResult>(`/venues/${id}/move`, request);
     }
 
     static async exportVenues(geographicAreaId?: string | null): Promise<void> {

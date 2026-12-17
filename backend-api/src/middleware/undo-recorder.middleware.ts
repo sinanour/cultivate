@@ -17,6 +17,8 @@ interface UndoableRoute {
     ids?: (params: Params, body: any) => unknown;
     /** Also restore the rows that refer to the records (merges move them). */
     withReferring?: boolean;
+    /** Records of other kinds that the request may change too, such as activities a venue move completes. */
+    related?: (params: Params, body: any) => Array<[UndoEntity, unknown]>;
 }
 
 /** A request that cannot be undone. It leaves the user nothing to undo, as it is their most recent change now. */
@@ -71,7 +73,20 @@ const ROUTES: Array<[method: string, path: string, route: Route]> = [
     ]),
 
     // Both venues, with the history rows that refer to them: the move adds rows at the destination
-    ['POST', '/venues/:id/move', { entity: 'venue', label: 'Moved everyone out of %', ids: (p, body) => [p.id, body?.destinationVenueId], withReferring: true }],
+    // and may complete or cancel activities
+    [
+        'POST',
+        '/venues/:id/move',
+        {
+            entity: 'venue',
+            label: 'Moved everyone out of %',
+            ids: (p, body) => [p.id, body?.destinationVenueId],
+            withReferring: true,
+            related: (_p, body) => [
+                ['activity', Array.isArray(body?.activities) ? body.activities.filter((a: any) => a?.action !== 'move').map((a: any) => a?.id) : []],
+            ],
+        },
+    ],
 
     ['POST', '/participants/:id/address-history', { entity: 'participant', label: 'Added a home address for %', ids: byId }],
     ['PUT', '/participants/:id/address-history/:historyId', { entity: 'participant', label: 'Changed a home address of %', ids: byId }],
@@ -149,11 +164,25 @@ export class UndoRecorderMiddleware {
 
             if (req.user.role !== UserRole.ADMINISTRATOR && req.user.role !== UserRole.EDITOR) return next();
             const ids = route.ids ? route.ids(params, req.body) : [];
-            if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string')) return next(); // the route will reject it
+            const related = route.related ? route.related(params, req.body) : [];
+            const isIdList = (list: unknown): list is string[] => Array.isArray(list) && list.every((id) => typeof id === 'string');
+            if (!isIdList(ids) || !related.every(([, list]) => isIdList(list))) return next(); // the route will reject it
+
+            /** The changed records, and the related ones, in one snapshot. */
+            const snapshot = async (changedIds: string[], also?: Snapshot): Promise<Snapshot> => {
+                const rows: Snapshot = changedIds.length > 0
+                    ? await this.undoService.snapshot(route.entity, changedIds, { withReferring: route.withReferring, also })
+                    : new Map();
+                for (const [entity, list] of related as Array<[UndoEntity, string[]]>) {
+                    if (list.length === 0) continue;
+                    for (const [key, row] of await this.undoService.snapshot(entity, list)) rows.set(key, row);
+                }
+                return rows;
+            };
 
             let before: Snapshot | undefined;
             try {
-                before = ids.length > 0 ? await this.undoService.snapshot(route.entity, ids, { withReferring: route.withReferring }) : new Map();
+                before = await snapshot(ids);
             } catch (error) {
                 console.error('Failed to prepare undo:', error);
             }
@@ -163,7 +192,7 @@ export class UndoRecorderMiddleware {
             this.beforeResponse(res, userId, async (body) => {
                 if (!before) return this.undoService.clear([userId]);
                 const changedIds: string[] = route.ids ? ids : [createdId(body)];
-                const after = await this.undoService.snapshot(route.entity, changedIds, { withReferring: route.withReferring, also: before });
+                const after = await snapshot(changedIds, before);
                 await this.undoService.record(userId, describe(route, changedIds, before, after), before, after, groupId);
             });
             next();

@@ -23,14 +23,21 @@ export const VenueMoveSchema = z
     .object({
         destinationVenueId: z.string().guid('Invalid venue ID'),
         effectiveFrom: calendarDate,
+        /** What to do with each activity held at the venue; one left out stays as it is. Omitted: all move. */
+        activities: z
+            .array(z.object({ id: z.string().guid('Invalid activity ID'), action: z.enum(['move', 'complete', 'cancel']) }).strict())
+            .max(5000)
+            .optional(),
+        /** The participants living at the venue who move. Omitted: all of them. */
+        participantIds: z.array(z.string().guid('Invalid participant ID')).max(5000).optional(),
     })
     .strict();
 
 /**
  * GET  /venues/:id/move-preview?effectiveFrom= — who would move to another venue on that date
- * POST /venues/:id/move                       — move them: { destinationVenueId, effectiveFrom }
+ * POST /venues/:id/move                       — move them: { destinationVenueId, effectiveFrom, activities?, participantIds? }
  *
- * Moves the activities held at the venue and the participants living there now. Editors only, and both venues
+ * Moves the activities held at the venue, or completes or cancels them, and moves the participants living there now. Editors only, and both venues
  * must be in the user's geographic areas.
  */
 export class VenueMoveRoutes {
@@ -60,7 +67,7 @@ export class VenueMoveRoutes {
             ValidationMiddleware.validateBody(VenueMoveSchema),
             this.handle(async (req, scope) => {
                 const { destinationVenueId, effectiveFrom } = req.body;
-                const result = await this.venueMoveService.move(req.params.id, destinationVenueId, effectiveFrom, scope);
+                const result = await this.venueMoveService.move(req.params.id, req.body, scope);
                 this.auditLogRepository
                     .create({
                         userId: req.user?.userId,
@@ -70,8 +77,10 @@ export class VenueMoveRoutes {
                         details: {
                             destinationVenueId,
                             effectiveFrom,
-                            activityIds: result.activities.map((a) => a.id),
-                            participantIds: result.participants.map((p) => p.id),
+                            movedActivityIds: result.moved.activities.map((a) => a.id),
+                            movedParticipantIds: result.moved.participants.map((p) => p.id),
+                            completedActivityIds: result.completed.map((a) => a.id),
+                            cancelledActivityIds: result.cancelled.map((a) => a.id),
                         },
                     })
                     .catch((error) => console.error('Failed to create audit log:', error));

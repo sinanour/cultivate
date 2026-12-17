@@ -32,7 +32,7 @@ describe('Moving everyone at a venue to another venue', () => {
      *   pStays (since the beginning), pRecent (since 2025-06-01): both live there now
      *   pLeft: lived there, moved to the old house of the fixture since
      *   pDied: lived there, died 2025-03-01
-     *   aOngoing, aPlanned: held there now; aEnded ended 2025-03-01; aCancelled was cancelled
+     *   aOngoing, aPlanned: held there now; aLater: starts there 2026-01-01; aEnded ended 2025-03-01; aCancelled was cancelled
      */
     async function household(label: string) {
         const venue = (name: string) =>
@@ -61,10 +61,14 @@ describe('Moving everyone at a venue to another venue', () => {
         };
         const aOngoing = await activity('Ongoing');
         const aPlanned = await activity('Planned', { status: 'PLANNED', endDate: day('2026-12-31') });
+        const aLater = await prisma.activity.create({
+            data: { name: `${label} Later ${f.suffix}`, activityTypeId: f.activityTypeId, startDate: day('2026-01-01'), status: 'PLANNED' },
+        });
+        await prisma.activityVenueHistory.create({ data: { activityId: aLater.id, venueId: house.id, effectiveFrom: null } });
         const aEnded = await activity('Ended', { status: 'COMPLETED', endDate: day('2025-03-01') });
         const aCancelled = await activity('Cancelled', { status: 'CANCELLED' });
 
-        return { house: house.id, newHouse: newHouse.id, pStays, pRecent, pLeft, pDied, aOngoing, aPlanned, aEnded, aCancelled };
+        return { house: house.id, newHouse: newHouse.id, pStays, pRecent, pLeft, pDied, aOngoing, aPlanned, aLater: aLater.id, aEnded, aCancelled };
     }
 
     const preview = (venueId: string, effectiveFrom: string, token = f.editorToken) =>
@@ -84,7 +88,8 @@ describe('Moving everyone at a venue to another venue', () => {
         const plan = res.body.data;
         expect(plan.effectiveFrom).toBe('2025-09-01');
         expect(ids(plan.participants)).toEqual([h.pStays, h.pRecent].sort());
-        expect(ids(plan.activities)).toEqual([h.aOngoing, h.aPlanned].sort());
+        expect(ids(plan.activities)).toEqual([h.aOngoing, h.aPlanned, h.aLater].sort());
+        expect(plan.activities.find((a: { id: string }) => a.id === h.aLater)).toMatchObject({ status: 'PLANNED', startDate: '2026-01-01', endDate: null });
         expect(ids(plan.staying.participants)).toEqual([h.pDied]);
         expect(ids(plan.staying.activities)).toEqual([h.aEnded, h.aCancelled].sort());
         expect(plan.participants.find((p: { id: string }) => p.id === h.pRecent).since).toBe('2025-06-01');
@@ -96,8 +101,8 @@ describe('Moving everyone at a venue to another venue', () => {
         const h = await household('Move');
         const res = await move(h.house, { destinationVenueId: h.newHouse, effectiveFrom: '2025-09-01' });
         expect(res.status).toBe(200);
-        expect(ids(res.body.data.participants)).toEqual([h.pStays, h.pRecent].sort());
-        expect(ids(res.body.data.activities)).toEqual([h.aOngoing, h.aPlanned].sort());
+        expect(ids(res.body.data.moved.participants)).toEqual([h.pStays, h.pRecent].sort());
+        expect(ids(res.body.data.moved.activities)).toEqual([h.aOngoing, h.aPlanned, h.aLater].sort());
 
         expect(await addresses(h.pStays)).toEqual([
             { venueId: h.house, effectiveFrom: null },
@@ -130,8 +135,8 @@ describe('Moving everyone at a venue to another venue', () => {
         await move(h.house, { destinationVenueId: h.newHouse, effectiveFrom: '2025-09-01' });
         const again = await move(h.house, { destinationVenueId: h.newHouse, effectiveFrom: '2025-10-01' });
         expect(again.status).toBe(200);
-        expect(again.body.data.participants).toEqual([]);
-        expect(again.body.data.activities).toEqual([]);
+        expect(again.body.data.moved.participants).toEqual([]);
+        expect(again.body.data.moved.activities).toEqual([]);
     });
 
     it('refuses a date on or before someone moved in, and moves nobody', async () => {
@@ -171,8 +176,8 @@ describe('Moving everyone at a venue to another venue', () => {
         // An administrator may move across areas
         const admin = await move(f.venueB, { destinationVenueId: h.newHouse, effectiveFrom: '2025-09-01' }, f.adminToken);
         expect(admin.status).toBe(200);
-        expect(ids(admin.body.data.participants)).toEqual([f.pB]);
-        expect(ids(admin.body.data.activities)).toEqual([f.actB]);
+        expect(ids(admin.body.data.moved.participants)).toEqual([f.pB]);
+        expect(ids(admin.body.data.moved.activities)).toEqual([f.actB]);
         await prisma.participantAddressHistory.deleteMany({ where: { participantId: f.pB, venueId: h.newHouse } });
         await prisma.activityVenueHistory.deleteMany({ where: { activityId: f.actB, venueId: h.newHouse } });
 
@@ -198,6 +203,108 @@ describe('Moving everyone at a venue to another venue', () => {
         const redone = await request(app).post('/api/v1/undo/redo').set(auth).send({ id: next.id });
         expect(redone.status).toBe(200);
         expect(await prisma.participantAddressHistory.count({ where: { venueId: h.newHouse } })).toBe(2);
-        expect(await prisma.activityVenueHistory.count({ where: { venueId: h.newHouse } })).toBe(2);
+        expect(await prisma.activityVenueHistory.count({ where: { venueId: h.newHouse } })).toBe(3);
+    });
+
+    it('completes or cancels the activities chosen, and moves only the participants chosen', async () => {
+        const h = await household('Choose');
+        const res = await move(h.house, {
+            destinationVenueId: h.newHouse,
+            effectiveFrom: '2025-09-01',
+            activities: [
+                { id: h.aOngoing, action: 'complete' },
+                { id: h.aPlanned, action: 'cancel' },
+                { id: h.aLater, action: 'move' },
+            ],
+            participantIds: [h.pRecent],
+        });
+        expect(res.status).toBe(200);
+        const data = res.body.data;
+        expect(ids(data.moved.activities)).toEqual([h.aLater]);
+        expect(ids(data.moved.participants)).toEqual([h.pRecent]);
+        expect(ids(data.completed)).toEqual([h.aOngoing]);
+        expect(ids(data.cancelled)).toEqual([h.aPlanned]);
+
+        const completed = await prisma.activity.findUniqueOrThrow({ where: { id: h.aOngoing } });
+        expect(completed).toMatchObject({ status: 'COMPLETED', endDate: day('2025-09-01'), version: 2 });
+        const cancelled = await prisma.activity.findUniqueOrThrow({ where: { id: h.aPlanned } });
+        expect(cancelled).toMatchObject({ status: 'CANCELLED', endDate: day('2025-09-01') });
+        // Ended activities stay where they were held
+        expect(await venues(h.aOngoing)).toHaveLength(1);
+        expect(await venues(h.aPlanned)).toHaveLength(1);
+        expect((await venues(h.aLater)).map((v) => v.venueId)).toEqual([h.house, h.newHouse]);
+        // pStays was left out, so still lives at the house
+        expect(await addresses(h.pStays)).toEqual([{ venueId: h.house, effectiveFrom: null }]);
+        expect((await addresses(h.pRecent)).at(-1)).toEqual({ venueId: h.newHouse, effectiveFrom: day('2025-09-01') });
+    });
+
+    it('cancels an activity that has not started without giving it an end date, and refuses to complete it', async () => {
+        const h = await household('NotStarted');
+        const refused = await move(h.house, {
+            destinationVenueId: h.newHouse,
+            effectiveFrom: '2025-09-01',
+            activities: [{ id: h.aLater, action: 'complete' }],
+            participantIds: [],
+        });
+        expect(refused.status).toBe(400);
+        expect(refused.body.details.ids).toEqual([h.aLater]);
+        expect(refused.body.message).toContain('Cancel it instead');
+
+        const res = await move(h.house, {
+            destinationVenueId: h.newHouse,
+            effectiveFrom: '2025-09-01',
+            activities: [{ id: h.aLater, action: 'cancel' }],
+            participantIds: [],
+        });
+        expect(res.status).toBe(200);
+        expect(await prisma.activity.findUniqueOrThrow({ where: { id: h.aLater } })).toMatchObject({ status: 'CANCELLED', endDate: null });
+        // Nothing else moved
+        expect(await prisma.participantAddressHistory.count({ where: { venueId: h.newHouse } })).toBe(0);
+        expect(await prisma.activityVenueHistory.count({ where: { venueId: h.newHouse } })).toBe(0);
+    });
+
+    it('checks the date only against those who move', async () => {
+        const h = await household('DateOfMovers');
+        // pRecent came on 2025-06-01; leaving them behind allows an earlier date
+        const res = await move(h.house, {
+            destinationVenueId: h.newHouse,
+            effectiveFrom: '2025-05-01',
+            participantIds: [h.pStays],
+        });
+        expect(res.status).toBe(200);
+        expect(ids(res.body.data.moved.participants)).toEqual([h.pStays]);
+    });
+
+    it('changes nothing when a chosen record is no longer at the venue', async () => {
+        const h = await household('Stale');
+        const res = await move(h.house, {
+            destinationVenueId: h.newHouse,
+            effectiveFrom: '2025-09-01',
+            activities: [{ id: h.aOngoing, action: 'complete' }, { id: h.aEnded, action: 'move' }],
+            participantIds: [h.pStays, h.pLeft],
+        });
+        expect(res.status).toBe(409);
+        expect(res.body.code).toBe('CONFLICT');
+        expect(await prisma.activity.findUniqueOrThrow({ where: { id: h.aOngoing } })).toMatchObject({ status: 'ACTIVE', endDate: null });
+        expect(await prisma.participantAddressHistory.count({ where: { venueId: h.newHouse } })).toBe(0);
+        expect((await move(h.house, { destinationVenueId: h.newHouse, effectiveFrom: '2025-09-01', activities: [{ id: h.aOngoing, action: 'pause' }] })).status).toBe(400);
+    });
+
+    it('undoes completing and cancelling activities along with the move', async () => {
+        const h = await household('UndoChoices');
+        const res = await move(h.house, {
+            destinationVenueId: h.newHouse,
+            effectiveFrom: '2025-09-01',
+            activities: [{ id: h.aOngoing, action: 'complete' }, { id: h.aPlanned, action: 'cancel' }, { id: h.aLater, action: 'move' }],
+        });
+        expect(res.status).toBe(200);
+        const auth = { Authorization: `Bearer ${f.editorToken}` };
+        const latest = (await request(app).get('/api/v1/undo').set(auth)).body.data;
+        expect((await request(app).post('/api/v1/undo').set(auth).send({ id: latest.id })).status).toBe(200);
+
+        expect(await prisma.activity.findUniqueOrThrow({ where: { id: h.aOngoing } })).toMatchObject({ status: 'ACTIVE', endDate: null });
+        expect(await prisma.activity.findUniqueOrThrow({ where: { id: h.aPlanned } })).toMatchObject({ status: 'PLANNED', endDate: day('2026-12-31') });
+        expect(await prisma.activityVenueHistory.count({ where: { venueId: h.newHouse } })).toBe(0);
+        expect(await prisma.participantAddressHistory.count({ where: { venueId: h.newHouse } })).toBe(0);
     });
 });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import Modal from '@cloudscape-design/components/modal';
 import Box from '@cloudscape-design/components/box';
 import SpaceBetween from '@cloudscape-design/components/space-between';
@@ -9,9 +9,18 @@ import DatePicker from '@cloudscape-design/components/date-picker';
 import Alert from '@cloudscape-design/components/alert';
 import ExpandableSection from '@cloudscape-design/components/expandable-section';
 import StatusIndicator from '@cloudscape-design/components/status-indicator';
+import Table from '@cloudscape-design/components/table';
+import Header from '@cloudscape-design/components/header';
+import Select, { type SelectProps } from '@cloudscape-design/components/select';
 import { AsyncEntitySelect } from '../common/AsyncEntitySelect';
 import { EntitySelectorWithActions } from '../common/EntitySelectorWithActions';
-import { VenueService, type VenueOccupant } from '../../services/api/venue.service';
+import {
+    VenueService,
+    type VenueActivityAction,
+    type VenueActivityOccupant,
+    type VenueMoveResult,
+    type VenueOccupant,
+} from '../../services/api/venue.service';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useNotification } from '../../hooks/useNotification';
 import { errorMessage, pluralize } from '../bulk-edit/useBulkEdit';
@@ -34,14 +43,34 @@ function today(): string {
     return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
+/** The day after a YYYY-MM-DD date. */
+function nextDay(date: string): string {
+    const d = new Date(`${date}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + 1);
+    return d.toISOString().slice(0, 10);
+}
+
+function actionOptions(activity: VenueActivityOccupant, date: string): SelectProps.Option[] {
+    const notStarted = activity.startDate > date;
+    return [
+        { value: 'move', label: 'Carry over to the new venue', description: 'Stays ongoing' },
+        {
+            value: 'complete',
+            label: 'Mark completed',
+            description: notStarted ? `Only starts on ${activity.startDate}` : `Ends on ${date}`,
+            disabled: notStarted,
+        },
+        { value: 'cancel', label: 'Cancel', description: notStarted ? 'Never takes place' : `Ends on ${date}` },
+    ];
+}
+
+const since = (o: VenueOccupant) => (o.since ? `Since ${o.since}` : 'From the beginning');
+
 function OccupantList({ occupants }: { occupants: VenueOccupant[] }) {
     return (
         <ul style={{ margin: 0, paddingInlineStart: 20 }}>
             {occupants.map((o) => (
-                <li key={o.id}>
-                    {o.name}
-                    {o.since && <Box variant="small" display="inline" color="text-body-secondary">{` · here since ${o.since}`}</Box>}
-                </li>
+                <li key={o.id}>{o.name}</li>
             ))}
         </ul>
     );
@@ -56,9 +85,21 @@ function describeOccupants(activities: number, participants: number): string {
     return parts.join(' and ');
 }
 
+/** "Moved 1 activity and 2 participants to “Home” from 2025-09-01. Completed 1 activity. Cancelled 1 activity." */
+function describeResult(result: VenueMoveResult, destinationName: string | null): string {
+    const moved = describeOccupants(result.moved.activities.length, result.moved.participants.length);
+    const sentences = [
+        moved && `Moved ${moved} to ${destinationName ? `“${destinationName}”` : 'the new venue'} from ${result.effectiveFrom}.`,
+        result.completed.length > 0 && `Completed ${pluralize(result.completed.length, 'activity', 'activities')}.`,
+        result.cancelled.length > 0 && `Cancelled ${pluralize(result.cancelled.length, 'activity', 'activities')}.`,
+    ].filter(Boolean);
+    return sentences.length > 0 ? sentences.join(' ') : 'Nothing was changed.';
+}
+
 /**
- * Moves everything at a venue to another venue from a date, as when a family moves house: each activity held
- * there and each participant living there gets a history record at the new venue. Shows who moves before saving.
+ * Moves everything at a venue to another venue from a date, as when a family moves house. Each activity held there
+ * carries over to the new venue, or is completed or cancelled on the date; each participant living there moves,
+ * unless left out. Shows who is affected before saving.
  */
 export function MoveVenueModal({ venue, visible, onDismiss, onMoved }: MoveVenueModalProps) {
     const queryClient = useQueryClient();
@@ -66,6 +107,15 @@ export function MoveVenueModal({ venue, visible, onDismiss, onMoved }: MoveVenue
     const { showNotification } = useNotification();
     const [destinationId, setDestinationId] = useState('');
     const [effectiveFrom, setEffectiveFrom] = useState(today);
+    /**
+     * The last complete date entered, which the preview and choices follow. While the user is still typing a date,
+     * everything stays as it was, so the dialog does not change size; only the Move button waits.
+     */
+    const [previewDate, setPreviewDate] = useState(today);
+    /** Activities whose choice is not the default, carrying over. Kept by ID, so they survive changing the date. */
+    const [actions, setActions] = useState<Record<string, VenueActivityAction>>({});
+    /** Participants left behind; everyone else moves. */
+    const [leftBehind, setLeftBehind] = useState<ReadonlySet<string>>(new Set());
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState('');
     const [refreshingVenues, setRefreshingVenues] = useState(false);
@@ -74,30 +124,55 @@ export function MoveVenueModal({ venue, visible, onDismiss, onMoved }: MoveVenue
         if (!visible) return;
         setDestinationId('');
         setEffectiveFrom(today());
+        setPreviewDate(today());
+        setActions({});
+        setLeftBehind(new Set());
         setSaveError('');
     }, [visible, venue.id]);
 
-    const validDate = DATE.test(effectiveFrom);
+    const validDate = DATE.test(effectiveFrom) && !Number.isNaN(Date.parse(effectiveFrom));
+    const changeDate = (value: string) => {
+        setEffectiveFrom(value);
+        if (DATE.test(value) && !Number.isNaN(Date.parse(value))) setPreviewDate(value);
+    };
     const preview = useQuery({
-        queryKey: ['venueMovePreview', venue.id, effectiveFrom],
-        queryFn: () => VenueService.getMovePreview(venue.id, effectiveFrom),
-        enabled: visible && validDate,
+        queryKey: ['venueMovePreview', venue.id, previewDate],
+        queryFn: () => VenueService.getMovePreview(venue.id, previewDate),
+        enabled: visible,
         staleTime: 0,
+        // Keep showing who is at the venue while the preview for a new date loads
+        placeholderData: keepPreviousData,
     });
     const plan = preview.data;
-    const moving = plan ? plan.activities.length + plan.participants.length : 0;
+    /** Whether the preview shown is for the date entered, so the choices made on it can be saved. */
+    const planIsCurrent = !!plan && validDate && plan.effectiveFrom === effectiveFrom && !preview.isPlaceholderData;
+
+    // An activity that has not started by the date cannot be completed then, so it falls back to carrying over
+    const actionOf = (a: VenueActivityOccupant): VenueActivityAction => {
+        const chosen = actions[a.id] ?? 'move';
+        return chosen === 'complete' && a.startDate > previewDate ? 'move' : chosen;
+    };
+    const activities = plan?.activities ?? [];
+    const participants = plan?.participants ?? [];
+    const movingParticipants = participants.filter((p) => !leftBehind.has(p.id));
+    const movingActivities = activities.filter((a) => actionOf(a) === 'move');
     const staying = plan ? plan.staying.activities.length + plan.staying.participants.length : 0;
-    const tooEarly = !!plan?.earliestEffectiveFrom && effectiveFrom < plan.earliestEffectiveFrom;
+
+    // Only those who move must have come here before the date: a move dated earlier would not be their current venue
+    const latestSince = [...movingActivities, ...movingParticipants].reduce<string | null>(
+        (latest, o) => (o.since && (!latest || o.since > latest) ? o.since : latest),
+        null
+    );
+    const earliest = latestSince && nextDay(latestSince);
+    const tooEarly = !!earliest && effectiveFrom === previewDate && previewDate < earliest;
+    const nothingToDo = !!plan && activities.length === 0 && movingParticipants.length === 0;
 
     const destinationError = destinationId === venue.id ? 'Choose a venue other than the one they are moving out of.' : undefined;
-    const dateError = !effectiveFrom
-        ? 'Choose the date of the move.'
-        : !validDate
-            ? 'Enter the date as YYYY-MM-DD.'
-            : tooEarly
-                ? `Choose ${plan!.earliestEffectiveFrom} or later: someone moved in here on or after the chosen date.`
-                : undefined;
-    const canMove = !!destinationId && !destinationError && !dateError && !!plan && !preview.isFetching && moving > 0;
+    // An incomplete date only holds the Move button back: it is most likely still being typed
+    const dateError = tooEarly
+        ? `Choose ${earliest} or later: someone moving moved in here on or after the chosen date. Or leave them out.`
+        : undefined;
+    const canMove = !!destinationId && !destinationError && !dateError && planIsCurrent && !preview.isFetching && !nothingToDo;
 
     const refreshVenues = async () => {
         setRefreshingVenues(true);
@@ -113,15 +188,16 @@ export function MoveVenueModal({ venue, visible, onDismiss, onMoved }: MoveVenue
         setSaving(true);
         setSaveError('');
         try {
-            const result = await VenueService.moveOccupants(venue.id, destinationId, effectiveFrom);
+            const result = await VenueService.moveOccupants(venue.id, {
+                destinationVenueId: destinationId,
+                effectiveFrom,
+                activities: activities.map((a) => ({ id: a.id, action: actionOf(a) })),
+                participantIds: movingParticipants.map((p) => p.id),
+            });
             const destination = await queryClient
                 .fetchQuery({ queryKey: ['venue', destinationId], queryFn: () => VenueService.getVenue(destinationId) })
                 .catch(() => null);
-            const what = describeOccupants(result.activities.length, result.participants.length) || 'Nothing';
-            showNotification(
-                'success',
-                `Moved ${what} to ${destination ? `“${destination.name}”` : 'the new venue'} from ${result.effectiveFrom}.`
-            );
+            showNotification('success', describeResult(result, destination?.name ?? null));
             // Venues, activities and participants all show where things are now
             void queryClient.invalidateQueries();
             onMoved?.(destinationId);
@@ -137,6 +213,7 @@ export function MoveVenueModal({ venue, visible, onDismiss, onMoved }: MoveVenue
         <Modal
             visible={visible}
             onDismiss={onDismiss}
+            size="large"
             header="Move to new venue"
             footer={
                 <Box float="right">
@@ -153,9 +230,9 @@ export function MoveVenueModal({ venue, visible, onDismiss, onMoved }: MoveVenue
         >
             <SpaceBetween size="l">
                 <Box variant="p">
-                    Move the activities held at “{venue.name}” and the participants who live there to another venue.
-                    Each gets a venue or home address record at the new venue from the date of the move; their earlier
-                    history is kept.
+                    Move the participants who live at “{venue.name}” and the activities held there to another venue.
+                    Each gets a home address or venue record at the new venue from the date of the move; their earlier
+                    history is kept. Activities that will not carry over can be completed or cancelled instead.
                 </Box>
 
                 {saveError && (
@@ -194,7 +271,7 @@ export function MoveVenueModal({ venue, visible, onDismiss, onMoved }: MoveVenue
                 >
                     <DatePicker
                         value={effectiveFrom}
-                        onChange={({ detail }) => setEffectiveFrom(detail.value)}
+                        onChange={({ detail }) => changeDate(detail.value)}
                         placeholder="YYYY/MM/DD"
                         ariaLabel="Effective start date"
                         invalid={!!dateError}
@@ -202,32 +279,92 @@ export function MoveVenueModal({ venue, visible, onDismiss, onMoved }: MoveVenue
                     />
                 </FormField>
 
-                {validDate && preview.isLoading && <StatusIndicator type="loading">Finding who is at this venue…</StatusIndicator>}
+                {preview.isLoading && <StatusIndicator type="loading">Finding who is at this venue…</StatusIndicator>}
                 {preview.isError && <Alert type="error">{errorMessage(preview.error)}</Alert>}
-                {plan && moving === 0 && (
+                {plan && activities.length === 0 && participants.length === 0 && (
                     <Alert type="info">
                         No activity is held at this venue and no one lives here on {plan.effectiveFrom}, so there is nothing to move.
                     </Alert>
                 )}
-                {plan && moving > 0 && (
-                    <SpaceBetween size="xs">
-                        <Box variant="strong">Moving: {describeOccupants(plan.activities.length, plan.participants.length)}</Box>
-                        {plan.activities.length > 0 && (
-                            <ExpandableSection headerText={`Activities (${plan.activities.length.toLocaleString()})`}>
-                                <OccupantList occupants={plan.activities} />
-                            </ExpandableSection>
-                        )}
-                        {plan.participants.length > 0 && (
-                            <ExpandableSection headerText={`Participants (${plan.participants.length.toLocaleString()})`}>
-                                <OccupantList occupants={plan.participants} />
-                            </ExpandableSection>
-                        )}
-                    </SpaceBetween>
+
+                {activities.length > 0 && (
+                    <Table<VenueActivityOccupant>
+                        variant="embedded"
+                        items={activities}
+                        trackBy="id"
+                        header={
+                            <Header
+                                variant="h3"
+                                counter={`(${movingActivities.length} of ${activities.length} carrying over)`}
+                                description="Choose what happens to each activity on the date of the move."
+                            >
+                                Activities
+                            </Header>
+                        }
+                        columnDefinitions={[
+                            { id: 'name', header: 'Activity', cell: (a) => a.name },
+                            { id: 'since', header: 'Held here', cell: since },
+                            {
+                                id: 'action',
+                                header: 'On the move date',
+                                minWidth: 240,
+                                cell: (a) => {
+                                    const options = actionOptions(a, previewDate);
+                                    return (
+                                        <Select
+                                            selectedOption={options.find((o) => o.value === actionOf(a)) ?? options[0]}
+                                            options={options}
+                                            onChange={({ detail }) =>
+                                                setActions((current) => ({ ...current, [a.id]: detail.selectedOption.value as VenueActivityAction }))
+                                            }
+                                            expandToViewport
+                                            disabled={saving}
+                                            ariaLabel={`What happens to ${a.name}`}
+                                        />
+                                    );
+                                },
+                            },
+                        ]}
+                    />
                 )}
+
+                {participants.length > 0 && (
+                    <Table<VenueOccupant>
+                        variant="embedded"
+                        items={participants}
+                        trackBy="id"
+                        selectionType="multi"
+                        selectedItems={movingParticipants}
+                        isItemDisabled={() => saving}
+                        onSelectionChange={({ detail }) => {
+                            const chosen = new Set(detail.selectedItems.map((p) => p.id));
+                            setLeftBehind(new Set(participants.filter((p) => !chosen.has(p.id)).map((p) => p.id)));
+                        }}
+                        ariaLabels={{
+                            selectionGroupLabel: 'Participants who move',
+                            allItemsSelectionLabel: () => 'Move all participants',
+                            itemSelectionLabel: (_selection, p) => `Move ${p.name}`,
+                        }}
+                        header={
+                            <Header
+                                variant="h3"
+                                counter={`(${movingParticipants.length} of ${participants.length} moving)`}
+                                description="Clear the participants who are not moving with the others; they keep living here."
+                            >
+                                Participants
+                            </Header>
+                        }
+                        columnDefinitions={[
+                            { id: 'name', header: 'Participant', cell: (p) => p.name },
+                            { id: 'since', header: 'Lives here', cell: since },
+                        ]}
+                    />
+                )}
+
                 {plan && staying > 0 && (
                     <ExpandableSection
-                        headerText={`Staying: ${describeOccupants(plan.staying.activities.length, plan.staying.participants.length)}`}
-                        headerDescription="Activities that ended or were cancelled, and participants who died, before the move stay here."
+                        headerText={`Not affected: ${describeOccupants(plan.staying.activities.length, plan.staying.participants.length)}`}
+                        headerDescription="Activities that ended or were cancelled, and participants who died, before the move date stay as they are."
                     >
                         <OccupantList occupants={[...plan.staying.activities, ...plan.staying.participants]} />
                     </ExpandableSection>
