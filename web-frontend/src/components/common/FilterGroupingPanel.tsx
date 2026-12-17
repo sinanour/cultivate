@@ -2,7 +2,6 @@ import React, { useState, useMemo, useEffect, useLayoutEffect, useRef } from 're
 import { useSearchParams } from 'react-router-dom';
 import {
   SpaceBetween,
-  DateRangePicker,
   PropertyFilter,
   Multiselect,
   SegmentedControl,
@@ -10,7 +9,6 @@ import {
 } from '@cloudscape-design/components';
 import type {
   PropertyFilterProps,
-  DateRangePickerProps,
   MultiselectProps,
   SegmentedControlProps,
 } from '@cloudscape-design/components';
@@ -18,16 +16,14 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { joinParamValues, splitParamValues } from '../../utils/url-params.utils';
 import { OPERATOR_NAMES } from '../../utils/column-filters';
 import { BREAKPOINTS } from '../../utils/responsive';
+import { readDateRangeParams, writeDateRangeParams, type DateRange } from '../../utils/date-range.utils';
+import { DateRangeFilter } from './DateRangeFilter';
+import { fromPickerValue, toPickerValue } from './date-range-picker.utils';
 import styles from './FilterGroupingPanel.mobile.module.css';
 
 export interface FilterGroupingState {
-  dateRange: { 
-    startDate?: string; 
-    endDate?: string;
-    type?: 'absolute' | 'relative';
-    amount?: number;
-    unit?: 'day' | 'week' | 'month' | 'year';
-  } | null;
+  /** Null means today, the current snapshot of the community: see utils/date-range.utils.ts. */
+  dateRange: DateRange | null;
   filterTokens: PropertyFilterProps.Query;
   grouping: string[] | string | null; // Array for additive, string for exclusive, null for none
 }
@@ -69,13 +65,9 @@ export interface FilterGroupingPanelProps {
   groupingMode?: 'additive' | 'exclusive' | 'none';
   groupingDimensions?: GroupingDimension[];
   includeDateRange?: boolean;
-  initialDateRange?: { 
-    startDate?: string; 
-    endDate?: string;
-    type?: 'absolute' | 'relative';
-    amount?: number;
-    unit?: 'day' | 'week' | 'month' | 'year';
-  } | null;
+  /** Offer "All time" in the date range picker; false where the page cannot show everything regardless of date. */
+  allowAllTime?: boolean;
+  initialDateRange?: DateRange | null;
   initialFilterTokens?: PropertyFilterProps.Query;
   initialGrouping?: string[] | string | null;
   /** Called with what the panel shows whenever it changes: when it first shows, on each change, and on apply. */
@@ -118,22 +110,12 @@ function freeTextParamName(prefix: string, operator: string): string {
   return tokenParamName(prefix, FREE_TEXT_PARAM, operator === ':' ? '=' : operator);
 }
 
-/** The date range of the state for a value of the date range picker, keeping whether it is absolute or relative. */
-function toStateDateRange(value: DateRangePickerProps.Value | null): FilterGroupingState['dateRange'] {
-  if (value?.type === 'absolute') {
-    return { type: 'absolute', startDate: value.startDate, endDate: value.endDate };
-  }
-  if (value?.type === 'relative' && value.amount && value.unit) {
-    return { type: 'relative', amount: value.amount, unit: value.unit as 'day' | 'week' | 'month' | 'year' };
-  }
-  return null;
-}
-
 export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
   filterProperties,
   groupingMode = 'none',
   groupingDimensions = [],
   includeDateRange = true,
+  allowAllTime = true,
   initialDateRange = null,
   initialFilterTokens = { tokens: [], operation: 'and' },
   initialGrouping = null,
@@ -162,37 +144,15 @@ export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
   // Debounce timer ref
   const debounceTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  /** A date range as the picker can show it: an absolute range needs both dates, and all time must be offered. */
+  const pickableDateRange = (range: DateRange | null | undefined): DateRange | null => {
+    const pickable = fromPickerValue(toPickerValue(range));
+    return pickable?.type === 'allTime' && !allowAllTime ? null : pickable;
+  };
+
   // Initialize state from URL parameters on mount
   const initializeFromURL = useMemo(() => {
-    const urlDateRange = (() => {
-      const startDate = searchParams.get(`${urlParamPrefix}startDate`);
-      const endDate = searchParams.get(`${urlParamPrefix}endDate`);
-      const relativePeriod = searchParams.get(`${urlParamPrefix}relativePeriod`);
-      
-      if (relativePeriod) {
-        // Parse relative period format: -90d, -6m, -1y
-        const match = relativePeriod.match(/^-(\d+)([dwmy])$/);
-        if (match) {
-          const amount = parseInt(match[1], 10);
-          const unitMap: Record<string, 'day' | 'week' | 'month' | 'year'> = {
-            d: 'day',
-            w: 'week',
-            m: 'month',
-            y: 'year',
-          };
-          const unit = unitMap[match[2]];
-          if (unit) {
-            return { type: 'relative' as const, amount, unit };
-          }
-        }
-      }
-      
-      if (startDate && endDate) {
-        return { type: 'absolute' as const, startDate, endDate };
-      }
-      
-      return null;
-    })();
+    const urlDateRange = readDateRangeParams(searchParams, urlParamPrefix);
 
     const urlFilterTokens: PropertyFilterProps.Token[] = [];
     FREE_TEXT_OPERATORS.forEach((operator) => {
@@ -223,35 +183,14 @@ export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
     })();
 
     return {
-      dateRange: urlDateRange || initialDateRange,
+      dateRange: pickableDateRange(urlDateRange ?? initialDateRange),
       filterTokens: urlFilterTokens.length > 0 ? { tokens: urlFilterTokens, operation: 'and' as const } : initialFilterTokens,
       grouping: urlGrouping !== null ? urlGrouping : initialGrouping,
     };
   }, []); // Only run once on mount
 
   // Internal state for pending changes
-  const [dateRange, setDateRange] = useState<DateRangePickerProps.Value | null>(() => {
-    const init = initializeFromURL.dateRange;
-    if (!init) return null;
-    
-    if (init.type === 'relative' && init.amount && init.unit) {
-      return {
-        type: 'relative',
-        amount: init.amount,
-        unit: init.unit,
-      };
-    }
-    
-    if (init.startDate && init.endDate) {
-      return {
-        type: 'absolute',
-        startDate: init.startDate,
-        endDate: init.endDate,
-      };
-    }
-    
-    return null;
-  });
+  const [dateRange, setDateRange] = useState(() => toPickerValue(initializeFromURL.dateRange));
   
   const [filterQuery, setFilterQuery] = useState<PropertyFilterProps.Query>(
     initializeFromURL.filterTokens
@@ -322,7 +261,7 @@ export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
 
   // What the panel shows now, whether or not it has been applied
   const currentState = useMemo(
-    (): FilterGroupingState => ({ dateRange: toStateDateRange(dateRange), filterTokens: filterQuery, grouping }),
+    (): FilterGroupingState => ({ dateRange: fromPickerValue(dateRange), filterTokens: filterQuery, grouping }),
     [dateRange, filterQuery, grouping],
   );
 
@@ -414,21 +353,7 @@ export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
       keysToRemove.forEach((key) => newParams.delete(key));
 
       // Add date range parameters
-      if (state.dateRange) {
-        if (state.dateRange.type === 'absolute' && state.dateRange.startDate && state.dateRange.endDate) {
-          newParams.set(`${urlParamPrefix}startDate`, state.dateRange.startDate);
-          newParams.set(`${urlParamPrefix}endDate`, state.dateRange.endDate);
-        } else if (state.dateRange.type === 'relative' && state.dateRange.amount && state.dateRange.unit) {
-          const unitMap: Record<string, string> = {
-            day: 'd',
-            week: 'w',
-            month: 'm',
-            year: 'y',
-          };
-          const unit = unitMap[state.dateRange.unit];
-          newParams.set(`${urlParamPrefix}relativePeriod`, `-${state.dateRange.amount}${unit}`);
-        }
-      }
+      writeDateRangeParams(newParams, state.dateRange, urlParamPrefix);
 
       // Add filter token parameters (consolidate by property key and operator)
       const tokensByParam = new Map<string, Set<string>>();
@@ -483,9 +408,9 @@ export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
     if (applyMode === 'immediate') apply({ ...currentState, ...changes });
   };
 
-  const handleDateRangeChange = (value: DateRangePickerProps.Value | null) => {
-    setDateRange(value);
-    handleChange({ dateRange: toStateDateRange(value) });
+  const handleDateRangeChange = (range: DateRange | null) => {
+    setDateRange(toPickerValue(range));
+    handleChange({ dateRange: range });
   };
 
   const handleFilterQueryChange = (query: PropertyFilterProps.Query) => {
@@ -499,17 +424,11 @@ export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
   };
 
   const applyState = (state: FilterGroupingState) => {
-    const range = state.dateRange;
-    if (range?.type === 'relative' && range.amount && range.unit) {
-      setDateRange({ type: 'relative', amount: range.amount, unit: range.unit });
-    } else if (range?.startDate && range.endDate) {
-      setDateRange({ type: 'absolute', startDate: range.startDate, endDate: range.endDate });
-    } else {
-      setDateRange(null);
-    }
+    const dateRange = pickableDateRange(state.dateRange);
+    setDateRange(toPickerValue(dateRange));
     setFilterQuery(state.filterTokens);
     setGrouping(state.grouping);
-    apply(state);
+    apply({ ...state, dateRange });
   };
 
   // Register trigger function with parent (for Run Report pattern)
@@ -550,63 +469,11 @@ export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
         
         {/* First Row: DateRangePicker (if included) */}
         {includeDateRange && (
-          <DateRangePicker
-            value={dateRange}
-            onChange={({ detail }) => handleDateRangeChange(detail.value)}
-            placeholder="Filter by date range"
-            dateOnly={true}
+          <DateRangeFilter
+            value={fromPickerValue(dateRange)}
+            onChange={handleDateRangeChange}
             disabled={isLoading}
-            relativeOptions={[
-              { key: 'previous-30-days', amount: 30, unit: 'day', type: 'relative' },
-              { key: 'previous-90-days', amount: 90, unit: 'day', type: 'relative' },
-              { key: 'previous-6-months', amount: 6, unit: 'month', type: 'relative' },
-              { key: 'previous-1-year', amount: 1, unit: 'year', type: 'relative' },
-            ]}
-            isValidRange={(range) => {
-              if (range?.type === 'absolute') {
-                const start = new Date(range.startDate);
-                const end = new Date(range.endDate);
-                if (start > end) {
-                  return {
-                    valid: false,
-                    errorMessage: 'Start date must be before end date',
-                  };
-                }
-              }
-              return { valid: true };
-            }}
-            i18nStrings={{
-              todayAriaLabel: 'Today',
-              nextMonthAriaLabel: 'Next month',
-              previousMonthAriaLabel: 'Previous month',
-              customRelativeRangeDurationLabel: 'Duration',
-              customRelativeRangeDurationPlaceholder: 'Enter duration',
-              customRelativeRangeOptionLabel: 'Custom range',
-              customRelativeRangeOptionDescription: 'Set a custom range in the past',
-              customRelativeRangeUnitLabel: 'Unit of time',
-              formatRelativeRange: (range) => {
-                const unitMap: Record<string, string> = {
-                  day: 'days',
-                  week: 'weeks',
-                  month: 'months',
-                  year: 'years'
-                };
-                const unit = unitMap[range.unit] || range.unit;
-                return `Last ${range.amount} ${unit}`;
-              },
-              formatUnit: (unit, value) => (value === 1 ? unit : `${unit}s`),
-              dateTimeConstraintText: 'Range must be between 6 and 30 days.',
-              relativeModeTitle: 'Relative range',
-              absoluteModeTitle: 'Absolute range',
-              relativeRangeSelectionHeading: 'Choose a range',
-              startDateLabel: 'Start date',
-              endDateLabel: 'End date',
-              startTimeLabel: 'Start time',
-              endTimeLabel: 'End time',
-              clearButtonLabel: 'Clear',
-              cancelButtonLabel: 'Cancel',
-              applyButtonLabel: 'Apply',
-            }}
+            allowAllTime={allowAllTime}
           />
         )}
 

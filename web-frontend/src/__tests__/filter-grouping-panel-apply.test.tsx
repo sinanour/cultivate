@@ -8,6 +8,7 @@ import {
     type FilterGroupingState,
     type FilterPropertyWithLoader,
 } from '../components/common/FilterGroupingPanel';
+import { ALL_TIME } from '../utils/date-range.utils';
 
 vi.mock('../hooks/useMediaQuery', () => ({
     useMediaQuery: () => false,
@@ -156,6 +157,43 @@ describe('FilterGroupingPanel - applying changes', () => {
 
             expect(onApply).toHaveBeenCalledWith(lastChange());
             expect(params()).toEqual({ filter_search: 'ann' });
+        });
+    });
+
+    describe('date range', () => {
+        it('shows today without a date range, and writes none to the URL', async () => {
+            window.history.pushState({}, '', '?');
+            render(panel({ includeDateRange: true }));
+            expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ dateRange: null }));
+            expect(screen.getByText('Today (current snapshot)')).toBeTruthy();
+            await waitFor(() => expect(onResolved).toHaveBeenCalled());
+        });
+
+        it('applies all time when it is chosen, and keeps it in the URL', async () => {
+            await renderPanel('?', { includeDateRange: true });
+            const user = userEvent.setup();
+
+            await user.click(screen.getByRole('button', { name: /today \(current snapshot\)/i }));
+            await user.click(screen.getByRole('radio', { name: 'All time' }));
+            await user.click(screen.getByRole('button', { name: 'Apply' }));
+
+            await waitFor(() => expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ dateRange: ALL_TIME })));
+            expect(params()).toEqual({ filter_dateRange: 'all' });
+        });
+
+        it('restores all time from the URL', async () => {
+            window.history.pushState({}, '', '?filter_dateRange=all');
+            render(panel({ includeDateRange: true }));
+            expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ dateRange: ALL_TIME }));
+            expect(screen.getByText('All time')).toBeTruthy();
+            await waitFor(() => expect(onResolved).toHaveBeenCalled());
+        });
+
+        it('shows today where all time is not offered', async () => {
+            window.history.pushState({}, '', '?filter_dateRange=all');
+            render(panel({ includeDateRange: true, allowAllTime: false }));
+            expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ dateRange: null }));
+            await waitFor(() => expect(onResolved).toHaveBeenCalled());
         });
     });
 });

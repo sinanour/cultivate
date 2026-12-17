@@ -38,6 +38,7 @@ describe('MapViewPage date range', () => {
     ['the selected absolute range', '?startDate=2024-01-01&endDate=2024-12-31', '2024-01-01', '2024-12-31'],
     ['an open-ended range', '?startDate=2024-01-01', '2024-01-01', undefined],
     ['the selected relative range', '?relativePeriod=-30d', '2025-05-16', '2025-06-15'],
+    ['no dates for all time', '?dateRange=all', undefined, undefined],
   ])('uses %s', (_name, search, startDate, endDate) => {
     expect(datesFor(search)).toEqual({ startDate, endDate });
   });

@@ -64,6 +64,14 @@ describe('saved report utils', () => {
         expect(isSameReport(state([], { dateRange: { type: 'absolute', ...range } }), state([], { dateRange: range }))).toBe(true);
     });
 
+    it('saves all time apart from today', async () => {
+        const resolveId = vi.fn();
+        expect((await stateToFilter(state([], { dateRange: { type: 'allTime' } }), resolveId)).filter.dateRange).toEqual({ type: 'allTime' });
+        expect((await stateToFilter(state([]), resolveId)).filter.dateRange).toBeNull();
+        expect(reportToState(report({ dateRange: { type: 'allTime' } })).state.dateRange).toEqual({ type: 'allTime' });
+        expect(isSameReport(state([], { dateRange: { type: 'allTime' } }), state([]))).toBe(false);
+    });
+
     it('keeps commas within values in URL parameters', () => {
         const values = ['Hall, North Wing', 'Back\\slash', 'Plain'];
         expect(splitParamValues(joinParamValues(values))).toEqual(values);

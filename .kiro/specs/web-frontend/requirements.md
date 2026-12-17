@@ -416,7 +416,8 @@ The Web Frontend package provides a responsive React-based web application that 
 27. WHEN multiple filter tokens are added, THE Web_App SHALL apply all filters using AND logic across dimensions
 28. WHEN multiple values exist within a single token, THE Web_App SHALL apply OR logic within that dimension
 29. THE PropertyFilter SHALL allow users to clear all filters at once
-30. WHEN the PropertyFilter is empty and no date range is selected, THE Web_App SHALL display all activities without filtering
+30. WHEN the PropertyFilter is empty and no date range is selected, THE Web_App SHALL display the activities that are active today
+30a. WHEN the PropertyFilter is empty and "All time" is selected, THE Web_App SHALL display all activities without filtering
 31. THE PropertyFilter SHALL provide clear labels for each property (Activity Category, Activity Type, Status, Population)
 32. THE PropertyFilter SHALL integrate with the global geographic area filter from the application header
 33. WHEN both PropertyFilter and global geographic area filter are active, THE Web_App SHALL apply both filters using AND logic
@@ -945,6 +946,7 @@ The Web Frontend package provides a responsive React-based web application that 
 85. THE Web_App SHALL display only activities that were active during the selected date range on the map
 86. THE Web_App SHALL display only participant home addresses that were active during the selected date range on the map
 87. WHEN no date range is selected on the map view, THE Web_App SHALL display only current activities and participant homes, as though the date range began and ended today
+87a. WHEN "All time" is selected on the map view, THE Web_App SHALL display all activities and participant homes regardless of temporal status
 88. WHEN the date range changes (either absolute or relative), THE Web_App SHALL trigger a refetch of marker data from the backend
 
 ### Requirement 6D: Coordinate-Based Map Filtering
@@ -1069,7 +1071,8 @@ The Web Frontend package provides a responsive React-based web application that 
 41a. WHEN no date range is specified, THE Web_App SHALL hide "at start" metric columns from the Engagement Summary table (as these values are always 0 for all-time metrics)
 41b. WHEN no date range is specified, THE Web_App SHALL simplify "at end" column names to remove the "at End" suffix in the Engagement Summary table
 41c. WHEN no date range is specified, THE Web_App SHALL display the following columns in the Engagement Summary table: "Participants", "Participation", "Activities", "Activities Started", "Activities Completed", and "Activities Cancelled"
-42. WHEN no date range is specified, THE Web_App SHALL display all-time metrics
+42. WHEN no date range is specified, THE Web_App SHALL display today's snapshot (activities, participants and participation today) along with the activities started and completed up to today
+42a. THE Engagement Dashboard SHALL NOT offer "All time" in its date range picker, as the engagement metrics have no all-time form
 
 **Charts and Visualizations:**
 
@@ -1157,6 +1160,7 @@ The Web Frontend package provides a responsive React-based web application that 
 **Filtering and Grouping Controls:**
 
 88. THE Web_App SHALL use the FilterGroupingPanel component to provide date range selection, property-based filtering, and exclusive grouping controls
+88a. WHEN the URL has no date range, THE Growth Dashboard SHALL default to the last year, as a trend needs a stretch of time
 89. WHEN using the FilterGroupingPanel on the Growth Dashboard, THE Web_App SHALL configure it with exclusive grouping mode supporting options: "All", "Activity Type", "Activity Category", "Age Cohort"
 90. WHEN using the FilterGroupingPanel on the Growth Dashboard, THE Web_App SHALL configure it with filter properties: activity category, activity type, geographic area, venue, population
 91. THE FilterGroupingPanel on the Growth Dashboard SHALL hide the "Update" button
@@ -1308,6 +1312,10 @@ The Web Frontend package provides a responsive React-based web application that 
 5. THE FilterGroupingPanel SHALL render grouping controls (if included) on their own row spanning full width
 6. THE FilterGroupingPanel SHALL position action buttons (Update and Clear All) on the first row, beside the first filtering component with appropriate spacing between them
 7. THE FilterGroupingPanel SHALL include a CloudScape DateRangePicker component for date range selection (when includeDateRange is true)
+7a. WHEN no date range is selected, THE pages with a date range picker SHALL show the current snapshot of the community, as though the date range began and ended today, and the picker SHALL show the placeholder "Today (current snapshot)"
+7b. THE DateRangePicker SHALL offer "All time" among its relative ranges, which does not limit by date, unless the page cannot show all time (allowAllTime=false)
+7c. WHEN "All time" is selected, THE FilterGroupingPanel SHALL persist it to the URL as the dateRange=all query parameter (with the panel's prefix)
+7d. WHEN the date range is cleared, THE pages SHALL return to the current snapshot of today
 8. THE FilterGroupingPanel SHALL include a CloudScape PropertyFilter component for multi-dimensional filtering (always included)
 9. THE FilterGroupingPanel SHALL include grouping controls that adapt based on the grouping mode (additive or exclusive)
 10. THE FilterGroupingPanel SHALL provide an explicit "Update" button to apply the selected filters and grouping options

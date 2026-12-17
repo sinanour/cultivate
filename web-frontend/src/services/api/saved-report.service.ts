@@ -6,10 +6,11 @@ export type SharedAccess = 'VIEW' | 'EDIT';
 
 export type ReportDateRange =
     | { type: 'absolute'; startDate: string; endDate: string }
-    | { type: 'relative'; amount: number; unit: 'day' | 'week' | 'month' | 'year' };
+    | { type: 'relative'; amount: number; unit: 'day' | 'week' | 'month' | 'year' }
+    | { type: 'allTime' };
 
 export interface SavedReportFilter {
-    /** Null for all time. */
+    /** Null for today, the current snapshot. */
     dateRange: ReportDateRange | null;
     activityCategoryIds: string[];
     activityTypeIds: string[];

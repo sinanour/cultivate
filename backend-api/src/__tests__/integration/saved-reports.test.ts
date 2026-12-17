@@ -83,12 +83,13 @@ describe('Saved reports', () => {
         expect((await call('get', `/saved-reports/${report.id}`)).status).toBe(404);
     });
 
-    it('stores absolute, relative and missing time ranges, and rejects invalid ones', async () => {
+    it('stores absolute, relative, all-time and missing time ranges, and rejects invalid ones', async () => {
         const save = (dateRange: unknown) => call('post', '/saved-reports', { name: `R${Math.random()}`, reportType: 'GROWTH', filter: { dateRange } });
         const absolute = { type: 'absolute', startDate: '2026-01-01', endDate: '2026-03-31' };
         const relative = { type: 'relative', amount: 6, unit: 'month' };
         expect((await save(absolute)).body.data.filter.dateRange).toEqual(absolute);
         expect((await save(relative)).body.data.filter.dateRange).toEqual(relative);
+        expect((await save({ type: 'allTime' })).body.data.filter.dateRange).toEqual({ type: 'allTime' });
         expect((await save(null)).body.data.filter.dateRange).toBeNull();
 
         for (const invalid of [

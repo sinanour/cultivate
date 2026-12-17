@@ -26,6 +26,7 @@ import { ParticipantDisplay } from "../common/ParticipantDisplay";
 import { PullToRefreshWrapper } from "../common/PullToRefreshWrapper";
 import { StickyHeaderTable } from "../common/StickyHeaderTable";
 import { renderPopulationBadges } from "../../utils/population-badge.utils";
+import { resolveDateRange } from "../../utils/date-range.utils";
 import {
   invalidatePageCaches,
   getListPageQueryKeys,
@@ -214,43 +215,11 @@ export function ParticipantList() {
       params.filter!.roleIds = roleIds.join(",");
     }
 
-    // Activity date range from FilterGroupingPanel's built-in DateRangePicker
-    if (
-      dateRange?.type === "absolute" &&
-      dateRange.startDate &&
-      dateRange.endDate
-    ) {
-      // Absolute date range
-      params.filter!.activityStartDate = dateRange.startDate;
-      params.filter!.activityEndDate = dateRange.endDate;
-    } else if (
-      dateRange?.type === "relative" &&
-      dateRange.amount &&
-      dateRange.unit
-    ) {
-      // Relative date range - calculate absolute dates
-      const now = new Date();
-      const startDate = new Date(now);
-
-      switch (dateRange.unit) {
-        case "day":
-          startDate.setDate(now.getDate() - dateRange.amount);
-          break;
-        case "week":
-          startDate.setDate(now.getDate() - dateRange.amount * 7);
-          break;
-        case "month":
-          startDate.setMonth(now.getMonth() - dateRange.amount);
-          break;
-        case "year":
-          startDate.setFullYear(now.getFullYear() - dateRange.amount);
-          break;
-      }
-
-      // Format as YYYY-MM-DD
-      params.filter!.activityStartDate = startDate.toISOString().split("T")[0];
-      params.filter!.activityEndDate = now.toISOString().split("T")[0];
-    }
+    // Activity date range from FilterGroupingPanel's built-in DateRangePicker. Without one, the people taking part
+    // in activities today.
+    const { startDate, endDate } = resolveDateRange(dateRange);
+    if (startDate) params.filter!.activityStartDate = startDate;
+    if (endDate) params.filter!.activityEndDate = endDate;
 
     // Remove empty filter object if no filters
     if (Object.keys(params.filter).length === 0) {
@@ -370,7 +339,8 @@ export function ParticipantList() {
   };
 
   const hasActiveFilters =
-    propertyFilterQuery.tokens.length > 0 || dateRange !== null;
+    // Without a date range the list is limited to today, so only all time shows everything
+    propertyFilterQuery.tokens.length > 0 || dateRange?.type !== "allTime";
 
   // Pull-to-refresh handler
   const handlePullToRefresh = useCallback(async () => {

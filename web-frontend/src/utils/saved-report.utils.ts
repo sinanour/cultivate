@@ -51,6 +51,9 @@ export function reportToState(report: SavedReport, allowVenues = true): { state:
 }
 
 function toReportDateRange(range: FilterGroupingState['dateRange']): ReportDateRange | null {
+    if (range?.type === 'allTime') {
+        return { type: 'allTime' };
+    }
     if (range?.type === 'relative' && range.amount && range.unit) {
         return { type: 'relative', amount: range.amount, unit: range.unit };
     }

@@ -13,7 +13,7 @@ import { PopulationService } from '../services/api/population.service';
 import { ParticipantRoleService } from '../services/api/participant-role.service';
 import { activityCategoryService } from '../services/api/activity-category.service';
 import { ActivityTypeService } from '../services/api/activity-type.service';
-import { todayIsoDate } from '../utils/assignment-period.utils';
+import { readDateRangeParams, resolveDateRange, type DateRange } from '../utils/date-range.utils';
 import type { ActivityCategory, ActivityType } from '../types';
 import { 
   FilterGroupingPanel, 
@@ -45,60 +45,7 @@ export default function MapViewPage() {
   });
   
   // Date range state
-  const [dateRange, setDateRange] = useState<{ 
-    startDate?: string; 
-    endDate?: string;
-    type?: 'absolute' | 'relative';
-    amount?: number;
-    unit?: 'day' | 'week' | 'month' | 'year';
-  } | null>(() => {
-    const startDateStr = searchParams.get('startDate');
-    const endDateStr = searchParams.get('endDate');
-    const relativePeriod = searchParams.get('relativePeriod');
-    
-    // Handle relative date range (e.g., "-90d", "-6m")
-    if (relativePeriod) {
-      const match = relativePeriod.match(/^-(\d+)([dwmy])$/);
-      if (match) {
-        const amount = parseInt(match[1], 10);
-        const unitChar = match[2];
-        
-        let unit: 'day' | 'week' | 'month' | 'year';
-        switch (unitChar) {
-          case 'd':
-            unit = 'day';
-            break;
-          case 'w':
-            unit = 'week';
-            break;
-          case 'm':
-            unit = 'month';
-            break;
-          case 'y':
-            unit = 'year';
-            break;
-          default:
-            return null;
-        }
-        
-        return {
-          type: 'relative',
-          amount,
-          unit,
-        };
-      }
-    }
-    
-    // Handle absolute date range
-    if (startDateStr || endDateStr) {
-      return {
-        startDate: startDateStr || undefined,
-        endDate: endDateStr || undefined,
-        type: 'absolute',
-      };
-    }
-    return null;
-  });
+  const [dateRange, setDateRange] = useState<DateRange | null>(() => readDateRangeParams(searchParams));
   
   // PropertyFilter state for populations
   const [propertyFilterQuery, setPropertyFilterQuery] = useState<PropertyFilterProps.Query>({
@@ -372,44 +319,7 @@ export default function MapViewPage() {
   const modeFilters = getFiltersForMode();
 
   // Convert date range to absolute dates for API. Without a date range, the map shows what is current today.
-  const getAbsoluteDates = (): { startDate?: string; endDate?: string } => {
-    if (dateRange?.type === 'absolute' && (dateRange.startDate || dateRange.endDate)) {
-      return {
-        startDate: dateRange.startDate,
-        endDate: dateRange.endDate,
-      };
-    } else if (dateRange?.type === 'relative' && dateRange.amount && dateRange.unit) {
-      // Calculate absolute dates from relative range
-      const now = new Date();
-      const end = new Date(now);
-      const start = new Date(now);
-      
-      switch (dateRange.unit) {
-        case 'day':
-          start.setDate(start.getDate() - dateRange.amount);
-          break;
-        case 'week':
-          start.setDate(start.getDate() - (dateRange.amount * 7));
-          break;
-        case 'month':
-          start.setMonth(start.getMonth() - dateRange.amount);
-          break;
-        case 'year':
-          start.setFullYear(start.getFullYear() - dateRange.amount);
-          break;
-      }
-      
-      return {
-        startDate: start.toISOString().split('T')[0],
-        endDate: end.toISOString().split('T')[0],
-      };
-    }
-    
-    const today = todayIsoDate();
-    return { startDate: today, endDate: today };
-  };
-
-  const absoluteDates = getAbsoluteDates();
+  const absoluteDates = resolveDateRange(dateRange);
 
   // Handlers for pause/resume
   const handlePauseLoading = useCallback(() => {

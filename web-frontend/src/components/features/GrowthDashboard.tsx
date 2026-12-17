@@ -29,17 +29,10 @@ import { useSavedReports } from '../../hooks/useSavedReports';
 import type { ReportState } from '../../utils/saved-report.utils';
 import { PullToRefreshWrapper } from '../common/PullToRefreshWrapper';
 import { invalidatePageCaches, getDashboardQueryKeys } from '../../utils/cache-invalidation.utils';
+import { readDateRangeParams, resolveDateTimeRange, type DateRange } from '../../utils/date-range.utils';
 
-// Helper function to convert YYYY-MM-DD to ISO datetime string
-function toISODateTime(dateString: string, isEndOfDay = false): string {
-  const date = new Date(dateString);
-  if (isEndOfDay) {
-    date.setHours(23, 59, 59, 999);
-  } else {
-    date.setHours(0, 0, 0, 0);
-  }
-  return date.toISOString();
-}
+// A trend needs a stretch of time, so the dashboard opens on the last year rather than on today alone
+const DEFAULT_DATE_RANGE: DateRange = { type: 'relative', amount: 1, unit: 'year' };
 
 // Consistent color palette for activity types/categories
 const COLOR_PALETTE = [
@@ -103,55 +96,9 @@ export function GrowthDashboard({ runReportTrigger = 0, onLoadingChange }: Growt
     return 'all';
   });
 
-  const [dateRange, setDateRange] = useState<FilterGroupingState['dateRange']>(() => {
-    const startDate = searchParams.get('startDate');
-    const endDate = searchParams.get('endDate');
-    const relativePeriod = searchParams.get('relativePeriod');
-
-    // Handle relative date range (e.g., "-90d", "-6m")
-    if (relativePeriod) {
-      const match = relativePeriod.match(/^-(\d+)([dwmy])$/);
-      if (match) {
-        const amount = parseInt(match[1], 10);
-        const unitChar = match[2];
-
-        let unit: 'day' | 'week' | 'month' | 'year';
-        switch (unitChar) {
-          case 'd':
-            unit = 'day';
-            break;
-          case 'w':
-            unit = 'week';
-            break;
-          case 'm':
-            unit = 'month';
-            break;
-          case 'y':
-            unit = 'year';
-            break;
-          default:
-            return null;
-        }
-
-        return {
-          type: 'relative',
-          amount,
-          unit,
-        };
-      }
-    }
-
-    // Handle absolute date range
-    if (startDate && endDate) {
-      return {
-        type: 'absolute',
-        startDate,
-        endDate,
-      };
-    }
-
-    return null;
-  });
+  const [dateRange, setDateRange] = useState<FilterGroupingState['dateRange']>(
+    () => readDateRangeParams(searchParams, 'filter_') ?? readDateRangeParams(searchParams) ?? DEFAULT_DATE_RANGE
+  );
 
   // Run Report pattern: track whether report has been executed
   const [hasRunReport, setHasRunReport] = useState(false);
@@ -242,38 +189,7 @@ export function GrowthDashboard({ runReportTrigger = 0, onLoadingChange }: Growt
     queryKey: ['growthMetrics', appliedDateRange, appliedPeriod, selectedGeographicAreaId, appliedFilterQuery, appliedViewMode],
     queryFn: () => {
       // Convert date range to ISO datetime format for API
-      let startDate: string | undefined;
-      let endDate: string | undefined;
-      
-      if (appliedDateRange) {
-        if (appliedDateRange.type === 'absolute' && appliedDateRange.startDate && appliedDateRange.endDate) {
-          startDate = toISODateTime(appliedDateRange.startDate, false);
-          endDate = toISODateTime(appliedDateRange.endDate, true);
-        } else if (appliedDateRange.type === 'relative' && appliedDateRange.amount && appliedDateRange.unit) {
-          // Calculate absolute dates from relative range
-          const now = new Date();
-          const end = new Date(now);
-          const start = new Date(now);
-          
-          switch (appliedDateRange.unit) {
-            case 'day':
-              start.setDate(start.getDate() - appliedDateRange.amount);
-              break;
-            case 'week':
-              start.setDate(start.getDate() - (appliedDateRange.amount * 7));
-              break;
-            case 'month':
-              start.setMonth(start.getMonth() - appliedDateRange.amount);
-              break;
-            case 'year':
-              start.setFullYear(start.getFullYear() - appliedDateRange.amount);
-              break;
-          }
-          
-          startDate = start.toISOString();
-          endDate = end.toISOString();
-        }
-      }
+      const { startDate, endDate } = resolveDateTimeRange(appliedDateRange);
       
       // Convert the names in the filter tokens to IDs
       const activityCategoryIds = getIds(appliedFilterQuery, 'activityCategory');

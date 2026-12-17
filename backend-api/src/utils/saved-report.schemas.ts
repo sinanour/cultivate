@@ -8,7 +8,10 @@ const ids = z
   .default([])
   .transform((values) => [...new Set(values)]);
 
-/** Absolute ranges are fixed days; relative ones are calculated each time the report runs. Null means all time. */
+/**
+ * Absolute ranges are fixed days; relative ones are calculated each time the report runs. Null means today, the
+ * current snapshot, and allTime does not limit by date.
+ */
 const dateRange = z
   .discriminatedUnion('type', [
     z
@@ -22,6 +25,7 @@ const dateRange = z
       amount: z.number().int().positive().max(10_000),
       unit: z.enum(['day', 'week', 'month', 'year']),
     }),
+    z.object({ type: z.literal('allTime') }),
   ])
   .nullable()
   .default(null);

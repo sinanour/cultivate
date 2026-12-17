@@ -37,6 +37,7 @@ import { useNotification } from '../../hooks/useNotification';
 import { GroupingDimension } from '../../utils/constants';
 import { generateEngagementSummaryCSV, downloadBlob } from '../../utils/csv.utils';
 import { generateEngagementSummaryFilename } from '../../utils/csv-filename.utils';
+import { readDateRangeParams, resolveDateRange, resolveEngagementDateTimeRange } from '../../utils/date-range.utils';
 import { getAreaTypeBadgeColor } from '../../utils/geographic-area.utils';
 import type { AreaType } from '../../types';
 import { ResponsiveButton } from '../common/ResponsiveButton';
@@ -47,17 +48,6 @@ import type { ReportState } from '../../utils/saved-report.utils';
 import { PullToRefreshWrapper } from '../common/PullToRefreshWrapper';
 import { invalidatePageCaches, getDashboardQueryKeys } from '../../utils/cache-invalidation.utils';
 import * as awsui from '@cloudscape-design/design-tokens';
-
-// Helper function to convert YYYY-MM-DD to ISO datetime string
-function toISODateTime(dateString: string, isEndOfDay = false): string {
-  const date = new Date(dateString);
-  if (isEndOfDay) {
-    date.setHours(23, 59, 59, 999);
-  } else {
-    date.setHours(0, 0, 0, 0);
-  }
-  return date.toISOString();
-}
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8', '#82CA9D'];
 
@@ -81,55 +71,7 @@ export function EngagementDashboard({ runReportTrigger = 0, onLoadingChange }: E
   const [searchParams] = useSearchParams();
   
   // Initialize state from URL parameters
-  const initializeDateRange = (): FilterGroupingState['dateRange'] => {
-    const startDate = searchParams.get('startDate');
-    const endDate = searchParams.get('endDate');
-    const relativePeriod = searchParams.get('relativePeriod');
-    
-    // Handle relative date range (e.g., "-90d", "-6m")
-    if (relativePeriod) {
-      const match = relativePeriod.match(/^-(\d+)([dwmy])$/);
-      if (match) {
-        const amount = parseInt(match[1], 10);
-        const unitChar = match[2];
-        
-        let unit: 'day' | 'week' | 'month' | 'year';
-        switch (unitChar) {
-          case 'd':
-            unit = 'day';
-            break;
-          case 'w':
-            unit = 'week';
-            break;
-          case 'm':
-            unit = 'month';
-            break;
-          case 'y':
-            unit = 'year';
-            break;
-          default:
-            return null;
-        }
-        
-        return {
-          type: 'relative',
-          amount,
-          unit,
-        };
-      }
-    }
-    
-    // Handle absolute date range
-    if (startDate && endDate) {
-      return {
-        type: 'absolute',
-        startDate,
-        endDate,
-      };
-    }
-    
-    return null;
-  };
+  const initializeDateRange = (): FilterGroupingState['dateRange'] => readDateRangeParams(searchParams);
 
   const initializeGroupByDimensions = (): string[] => {
     // Check new param name first
@@ -286,38 +228,7 @@ export function EngagementDashboard({ runReportTrigger = 0, onLoadingChange }: E
   // Memoize base query params to avoid infinite loops
   const baseQueryParams = useMemo(() => {
     // Convert date range to ISO datetime format for API
-    let startDate: string | undefined;
-    let endDate: string | undefined;
-    
-    if (appliedDateRange) {
-      if (appliedDateRange.type === 'absolute' && appliedDateRange.startDate && appliedDateRange.endDate) {
-        startDate = toISODateTime(appliedDateRange.startDate, false);
-        endDate = toISODateTime(appliedDateRange.endDate, true);
-      } else if (appliedDateRange.type === 'relative' && appliedDateRange.amount && appliedDateRange.unit) {
-        // Calculate absolute dates from relative range
-        const now = new Date();
-        const end = new Date(now);
-        const start = new Date(now);
-        
-        switch (appliedDateRange.unit) {
-          case 'day':
-            start.setDate(start.getDate() - appliedDateRange.amount);
-            break;
-          case 'week':
-            start.setDate(start.getDate() - (appliedDateRange.amount * 7));
-            break;
-          case 'month':
-            start.setMonth(start.getMonth() - appliedDateRange.amount);
-            break;
-          case 'year':
-            start.setFullYear(start.getFullYear() - appliedDateRange.amount);
-            break;
-        }
-        
-        startDate = start.toISOString();
-        endDate = end.toISOString();
-      }
-    }
+    const { startDate, endDate } = resolveEngagementDateTimeRange(appliedDateRange);
     
     // Convert the names in the filter tokens to IDs
     const activityCategoryIds = getIds(appliedFilterQuery, 'activityCategory');
@@ -542,38 +453,7 @@ export function EngagementDashboard({ runReportTrigger = 0, onLoadingChange }: E
     queryKey: ['geographicBreakdown', appliedDateRange, selectedGeographicAreaId, appliedFilterQuery, geoBreakdownPage, geoBreakdownPageSize, runReportTrigger],
     queryFn: () => {
       // Convert date range to ISO datetime format for API
-      let startDate: string | undefined;
-      let endDate: string | undefined;
-      
-      if (appliedDateRange) {
-        if (appliedDateRange.type === 'absolute' && appliedDateRange.startDate && appliedDateRange.endDate) {
-          startDate = toISODateTime(appliedDateRange.startDate, false);
-          endDate = toISODateTime(appliedDateRange.endDate, true);
-        } else if (appliedDateRange.type === 'relative' && appliedDateRange.amount && appliedDateRange.unit) {
-          // Calculate absolute dates from relative range
-          const now = new Date();
-          const end = new Date(now);
-          const start = new Date(now);
-          
-          switch (appliedDateRange.unit) {
-            case 'day':
-              start.setDate(start.getDate() - appliedDateRange.amount);
-              break;
-            case 'week':
-              start.setDate(start.getDate() - (appliedDateRange.amount * 7));
-              break;
-            case 'month':
-              start.setMonth(start.getMonth() - appliedDateRange.amount);
-              break;
-            case 'year':
-              start.setFullYear(start.getFullYear() - appliedDateRange.amount);
-              break;
-          }
-          
-          startDate = start.toISOString();
-          endDate = end.toISOString();
-        }
-      }
+      const { startDate, endDate } = resolveEngagementDateTimeRange(appliedDateRange);
       
       // Convert the names in the filter tokens to IDs
       // IMPORTANT: Use appliedFilterQuery (not propertyFilterQuery) to ensure consistency with main query
@@ -807,37 +687,8 @@ export function EngagementDashboard({ runReportTrigger = 0, onLoadingChange }: E
         t => t.propertyKey === 'population' && t.operator === '='
       );
       
-      // Extract date range
-      let startDate: string | undefined;
-      let endDate: string | undefined;
-      
-      if (dateRange?.type === 'absolute') {
-        startDate = dateRange.startDate;
-        endDate = dateRange.endDate;
-      } else if (dateRange?.type === 'relative' && dateRange.amount && dateRange.unit) {
-        // Calculate absolute dates from relative range for filename
-        const now = new Date();
-        const end = new Date(now);
-        const start = new Date(now);
-        
-        switch (dateRange.unit) {
-          case 'day':
-            start.setDate(start.getDate() - dateRange.amount);
-            break;
-          case 'week':
-            start.setDate(start.getDate() - (dateRange.amount * 7));
-            break;
-          case 'month':
-            start.setMonth(start.getMonth() - dateRange.amount);
-            break;
-          case 'year':
-            start.setFullYear(start.getFullYear() - dateRange.amount);
-            break;
-        }
-        
-        startDate = start.toISOString().split('T')[0];
-        endDate = end.toISOString().split('T')[0];
-      }
+      // Extract date range. Without one the filename gets today's date, as the summary is a snapshot of today.
+      const { startDate, endDate } = dateRange ? resolveDateRange(dateRange) : {};
       
       // Generate filename with active filters (use first value if multiple)
       const filename = generateEngagementSummaryFilename({
@@ -972,6 +823,7 @@ export function EngagementDashboard({ runReportTrigger = 0, onLoadingChange }: E
             filterProperties={filterProperties}
             groupingMode="additive"
             groupingDimensions={groupingDimensionsConfig}
+            allowAllTime={false}
             initialDateRange={dateRange}
             initialFilterTokens={propertyFilterQuery}
             initialGrouping={groupByDimensions}
