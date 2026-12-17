@@ -45,3 +45,25 @@ export function clearColorCaches() {
     activityTypeColorCache.clear();
     activityCategoryColorCache.clear();
 }
+
+/**
+ * Pin color for participant home markers (single series, so no legend)
+ */
+export const PARTICIPANT_HOME_COLOR = '#3b82f6';
+
+/**
+ * Venue type legend entries and pin colors (aligned with VenueTypeBadge: residence green, public building orange)
+ */
+export const VENUE_TYPE_LEGEND = [
+    { id: 'PUBLIC_BUILDING', name: 'Public Building', color: '#f97316' },
+    { id: 'PRIVATE_RESIDENCE', name: 'Private Residence', color: '#10b981' },
+    { id: 'UNSPECIFIED', name: 'Unspecified', color: '#6b7280' },
+] as const;
+
+/**
+ * Get color for a venue type; null/undefined maps to the "Unspecified" color
+ */
+export function getVenueTypeColor(venueType: string | null | undefined): string {
+    const entry = VENUE_TYPE_LEGEND.find(item => item.id === (venueType ?? 'UNSPECIFIED'));
+    return (entry ?? VENUE_TYPE_LEGEND[2]).color;
+}

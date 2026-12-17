@@ -47,6 +47,7 @@ export interface VenueMarker {
     id: string;
     latitude: number;
     longitude: number;
+    venueType?: 'PUBLIC_BUILDING' | 'PRIVATE_RESIDENCE' | null;
 }
 
 export interface VenuePopupContent {

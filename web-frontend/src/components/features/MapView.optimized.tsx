@@ -17,21 +17,12 @@ import { ActivityTypeService } from '../../services/api/activity-type.service';
 import { useGlobalGeographicFilter } from '../../hooks/useGlobalGeographicFilter';
 import { getClusterRadius } from '../../utils/map-clustering.utils';
 import { formatDate } from '../../utils/date.utils';
-import { getActivityTypeColor, getActivityCategoryColor } from '../../utils/color.utils';
+import { getActivityTypeColor, getActivityCategoryColor, getVenueTypeColor, VENUE_TYPE_LEGEND, PARTICIPANT_HOME_COLOR } from '../../utils/color.utils';
 import { MapLegend } from './MapLegend';
 
-// Fix for default marker icons in React-Leaflet
-import icon from 'leaflet/dist/images/marker-icon.png';
 import iconShadow from 'leaflet/dist/images/marker-shadow.png';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { BREAKPOINTS } from '../../utils/responsive';
-
-const DefaultIcon = new Icon({
-  iconUrl: icon,
-  shadowUrl: iconShadow,
-  iconSize: [25, 41],
-  iconAnchor: [12, 41],
-});
 
 const coloredIconCache = new Map<string, Icon>();
 
@@ -111,6 +102,7 @@ interface DisplayMarker {
   icon: Icon;
   activityTypeId?: string;
   activityCategoryId?: string;
+  venueTypeKey?: string;
 }
 
 interface MapViewProps {
@@ -829,7 +821,7 @@ export function MapView({
       markers.push({
         position: [marker.latitude, marker.longitude],
         id: marker.venueId,
-        icon: DefaultIcon,
+        icon: getColoredIcon(PARTICIPANT_HOME_COLOR),
       });
     });
   } else if (mode === 'venues') {
@@ -837,7 +829,8 @@ export function MapView({
       markers.push({
         position: [marker.latitude, marker.longitude],
         id: marker.id,
-        icon: DefaultIcon,
+        icon: getColoredIcon(getVenueTypeColor(marker.venueType)),
+        venueTypeKey: marker.venueType ?? 'UNSPECIFIED',
       });
     });
   }
@@ -862,6 +855,11 @@ export function MapView({
     markers.filter(m => m.activityCategoryId).map(m => m.activityCategoryId!)
   );
   const visibleCategories = Array.from(uniqueCategories.values()).filter(cat => visibleCategoryIds.has(cat.id));
+
+  const visibleVenueTypeKeys = new Set(
+    markers.filter(m => m.venueTypeKey).map(m => m.venueTypeKey!)
+  );
+  const visibleVenueTypes = VENUE_TYPE_LEGEND.filter(item => visibleVenueTypeKeys.has(item.id));
 
   // Determine if we should show empty state alert
   // Only show after a successful fetch completed with zero results, and user hasn't dismissed it
@@ -953,6 +951,15 @@ export function MapView({
         />
       )}
       
+      {mode === 'venues' && visibleVenueTypes.length > 0 && (
+        <MapLegend
+          title="Venue Types"
+          items={visibleVenueTypes.map(item => ({ ...item }))}
+          expanded={legendExpanded}
+          onExpandedChange={setLegendExpanded}
+        />
+      )}
+
       <MapContainer
         center={[20, 0]} // World center
         zoom={2} // World zoom level

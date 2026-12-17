@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, VenueType } from '@prisma/client';
 import { livingFilter } from '../utils/age-cohort.utils';
 import { assignmentPeriodIncludes, getActivityReferenceDate } from '../utils/assignment-period.utils';
 import { GeographicAuthorizationService, AccessLevel } from './geographic-authorization.service';
@@ -57,6 +57,7 @@ export interface VenueMarker {
     id: string;
     latitude: number;
     longitude: number;
+    venueType: VenueType | null;
 }
 
 export interface VenuePopupContent {
@@ -575,6 +576,7 @@ export class MapDataService {
                 id: true,
                 latitude: true,
                 longitude: true,
+                venueType: true,
             },
         });
 
@@ -583,6 +585,7 @@ export class MapDataService {
             id: venue.id,
             latitude: venue.latitude!.toNumber(),
             longitude: venue.longitude!.toNumber(),
+            venueType: venue.venueType,
         }));
 
         return {
