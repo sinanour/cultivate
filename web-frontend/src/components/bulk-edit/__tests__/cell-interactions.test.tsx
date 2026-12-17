@@ -115,6 +115,26 @@ describe('BulkActions', () => {
         open(container).findItemById('merge')!.click();
         expect(onMerge).toHaveBeenCalledTimes(calls);
     });
+
+    it.each([[1, 1], [2, 0]])('with %i selected, an action on one record runs %i times', (count, calls) => {
+        const onClick = vi.fn();
+        const { container } = render(
+            <BulkActions
+                count={count}
+                noun={['venue', 'venues']}
+                onEdit={vi.fn()}
+                onMerge={vi.fn()}
+                singleRecordActions={[{ id: 'move', text: 'Move to new venue', onClick }]}
+                onSetValues={vi.fn()}
+                onDelete={vi.fn()}
+                deleteWarning=""
+            />
+        );
+        const item = open(container).findItemById('single:move')!;
+        expect(item.getElement().textContent).toContain('Move to new venue');
+        item.click();
+        expect(onClick).toHaveBeenCalledTimes(calls);
+    });
 });
 
 describe('SingleRowActions', () => {

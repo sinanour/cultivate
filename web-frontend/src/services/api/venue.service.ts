@@ -16,6 +16,24 @@ interface UpdateVenueData extends Partial<CreateVenueData> {
     version?: number;
 }
 
+/** An activity or participant at a venue, and since when (YYYY-MM-DD; null: from the beginning). */
+export interface VenueOccupant {
+    id: string;
+    name: string;
+    since: string | null;
+}
+
+/** What moving everyone out of a venue on a date does. */
+export interface VenueMovePlan {
+    effectiveFrom: string;
+    activities: VenueOccupant[];
+    participants: VenueOccupant[];
+    /** Activities that ended or were cancelled, and participants who died, before the date. */
+    staying: { activities: VenueOccupant[]; participants: VenueOccupant[] };
+    /** The earliest date the move may take effect, if any limit applies. */
+    earliestEffectiveFrom: string | null;
+}
+
 export interface PaginatedResponse<T> {
     data: T[];
     pagination: {
@@ -94,6 +112,16 @@ export class VenueService {
 
     static async getVenueParticipants(id: string): Promise<any[]> {
         return ApiClient.get<any[]>(`/venues/${id}/participants`);
+    }
+
+    /** Who moving everyone out of the venue on `effectiveFrom` (YYYY-MM-DD) would move, and who would stay. */
+    static async getMovePreview(id: string, effectiveFrom: string): Promise<VenueMovePlan> {
+        return ApiClient.get<VenueMovePlan>(`/venues/${id}/move-preview?effectiveFrom=${encodeURIComponent(effectiveFrom)}`);
+    }
+
+    /** Move the activities held at the venue, and the participants living there, to another venue from `effectiveFrom`. */
+    static async moveOccupants(id: string, destinationVenueId: string, effectiveFrom: string): Promise<VenueMovePlan> {
+        return ApiClient.post<VenueMovePlan>(`/venues/${id}/move`, { destinationVenueId, effectiveFrom });
     }
 
     static async exportVenues(geographicAreaId?: string | null): Promise<void> {

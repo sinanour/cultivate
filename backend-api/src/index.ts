@@ -41,8 +41,10 @@ import { AuthMiddleware } from './middleware/auth.middleware';
 import { AuthorizationMiddleware } from './middleware/authorization.middleware';
 import { ErrorHandlerMiddleware } from './middleware/error-handler.middleware';
 import { BulkEditService } from './services/bulk-edit.service';
+import { VenueMoveService } from './services/venue-move.service';
 import { ImportService } from './services/import/import.service';
 import { BulkEditRoutes } from './routes/bulk-edit.routes';
+import { VenueMoveRoutes } from './routes/venue-move.routes';
 import { ImportRoutes } from './routes/import.routes';
 import { ExportService } from './services/export.service';
 import { ExportRoutes } from './routes/export.routes';
@@ -157,6 +159,7 @@ const mapDataService = new MapDataService(prisma, geographicAuthorizationService
 const syncService = new SyncService(prisma);
 const geocodingService = new GeocodingService();
 const bulkEditService = new BulkEditService(prisma);
+const venueMoveService = new VenueMoveService(prisma);
 const importService = new ImportService(prisma);
 const exportService = new ExportService(prisma);
 const undoService = new UndoService(prisma);
@@ -230,6 +233,7 @@ const geocodingRoutes = new GeocodingRoutes(
 );
 const mergeRoutes = new MergeRoutes(authMiddleware, authorizationMiddleware, auditLoggingMiddleware);
 const bulkEditRoutes = new BulkEditRoutes(bulkEditService, prisma, authMiddleware, authorizationMiddleware, auditLogRepository);
+const venueMoveRoutes = new VenueMoveRoutes(venueMoveService, prisma, authMiddleware, authorizationMiddleware, auditLogRepository);
 const importRoutes = new ImportRoutes(importService, prisma, authMiddleware, authorizationMiddleware, auditLogRepository);
 const undoRoutes = new UndoRoutes(undoService, authMiddleware, authorizationMiddleware, auditLogRepository);
 const savedReportRoutes = new SavedReportRoutes(savedReportService, authMiddleware, authorizationMiddleware, auditLoggingMiddleware);
@@ -289,6 +293,7 @@ app.use('/api/v1/saved-reports', smartRateLimiter, savedReportRoutes.getRouter()
 app.use('/api/v1', smartRateLimiter, populationRoutes.getRouter());
 // Mounted on /api/v1 itself, so they apply the rate limiter per route: a limiter here would count every request.
 app.use('/api/v1', bulkEditRoutes.getRouter());
+app.use('/api/v1', venueMoveRoutes.getRouter());
 app.use('/api/v1', exportRoutes.getRouter());
 app.use('/api/v1/imports', smartRateLimiter, importRoutes.getRouter());
 app.use('/api/v1/participants', smartRateLimiter, participantRoutes.getRouter());

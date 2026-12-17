@@ -70,6 +70,9 @@ const ROUTES: Array<[method: string, path: string, route: Route]> = [
         ['POST', `/${path}/:id/merge`, { entity, label: 'Merged into %', ids: (p, body) => [p.id, body?.sourceId], withReferring: true }],
     ]),
 
+    // Both venues, with the history rows that refer to them: the move adds rows at the destination
+    ['POST', '/venues/:id/move', { entity: 'venue', label: 'Moved everyone out of %', ids: (p, body) => [p.id, body?.destinationVenueId], withReferring: true }],
+
     ['POST', '/participants/:id/address-history', { entity: 'participant', label: 'Added a home address for %', ids: byId }],
     ['PUT', '/participants/:id/address-history/:historyId', { entity: 'participant', label: 'Changed a home address of %', ids: byId }],
     ['DELETE', '/participants/:id/address-history/:historyId', { entity: 'participant', label: 'Removed a home address of %', ids: byId }],

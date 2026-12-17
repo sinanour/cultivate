@@ -34,6 +34,7 @@ import { BulkActions } from '../bulk-edit/BulkActions';
 import { useRowContextMenu } from '../bulk-edit/useRowContextMenu';
 import { BulkEditModal } from '../bulk-edit/BulkEditModal';
 import { MergeInitiationModal } from '../merge/MergeInitiationModal';
+import { MoveVenueModal } from './MoveVenueModal';
 import { venueBulkFields, VENUE_TYPE_OPTIONS } from '../bulk-edit/bulkEditFields';
 import { customEdit, optionalText, selectEdit, textEdit, textValue } from '../bulk-edit/inlineEditors';
 import { AreaPicker } from '../bulk-edit/pickers';
@@ -63,6 +64,7 @@ export function VenueList() {
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
   // The record to merge, and the one to merge it into if two were selected.
   const [[mergeSource, mergeDestination], setMergeItems] = useState<Venue[]>([]);
+  const [moveSource, setMoveSource] = useState<Venue | null>(null);
   const [locationError, setLocationError] = useState('');
 
   // Batched loading state removed - using React Query pagination instead
@@ -437,6 +439,9 @@ export function VenueList() {
                         noun={['venue', 'venues']}
                         onEdit={() => handleEdit(bulk.selectedItems[0])}
                         onMerge={() => setMergeItems(bulk.selectedItems)}
+                        singleRecordActions={[
+                          { id: 'move', text: 'Move to new venue', iconName: 'arrow-right', onClick: () => setMoveSource(bulk.selectedItems[0]) },
+                        ]}
                         onSetValues={() => setBulkEditOpen(true)}
                         onDelete={() => bulk.remove(bulk.selectedItems)}
                         deleteWarning="Venues that are still someone's home or an activity's venue cannot be removed, and then nothing is removed."
@@ -491,6 +496,13 @@ export function VenueList() {
           }
         />
       </div>
+      {moveSource && (
+        <MoveVenueModal
+          venue={{ id: moveSource.id, name: venueLabel(moveSource) }}
+          visible
+          onDismiss={() => setMoveSource(null)}
+        />
+      )}
       {mergeSource && (
         <MergeInitiationModal
           entityType="venue"

@@ -25,6 +25,7 @@ import { PullToRefreshWrapper } from '../common/PullToRefreshWrapper';
 import { invalidatePageCaches, getDetailPageQueryKeys } from '../../utils/cache-invalidation.utils';
 import { ConfirmationDialog } from '../common/ConfirmationDialog';
 import { MergeInitiationModal } from '../merge/MergeInitiationModal';
+import { MoveVenueModal } from './MoveVenueModal';
 import { VenueActivitiesTable, VenueParticipantsTable } from './VenueAssociatedTables';
 
 export function VenueDetail() {
@@ -36,6 +37,7 @@ export function VenueDetail() {
   const [deleteError, setDeleteError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [showMergeModal, setShowMergeModal] = useState(false);
+  const [showMoveModal, setShowMoveModal] = useState(false);
 
   const { data: venue, isLoading, error, refetch } = useQuery({
     queryKey: ['venue', id],
@@ -110,6 +112,7 @@ export function VenueDetail() {
   // Build dropdown items for venue actions
   const buildDropdownItems = () => {
     return [
+      { id: "move", text: "Move to new venue", iconName: "arrow-right" as const },
       { id: "merge", text: "Merge", iconName: "shrink" as const },
       { id: "delete", text: "Remove", iconName: "remove" as const }
     ];
@@ -118,6 +121,9 @@ export function VenueDetail() {
   // Handle dropdown item clicks
   const handleItemClick = (itemId: string) => {
     switch (itemId) {
+      case "move":
+        setShowMoveModal(true);
+        break;
       case "merge":
         setShowMergeModal(true);
         break;
@@ -251,6 +257,14 @@ export function VenueDetail() {
           onConfirm={handleConfirmDelete}
           onCancel={() => setConfirmDelete(false)}
         />
+
+        {venue && showMoveModal && (
+          <MoveVenueModal
+            venue={venue}
+            visible={showMoveModal}
+            onDismiss={() => setShowMoveModal(false)}
+          />
+        )}
 
         {/* Merge Initiation Modal */}
         {venue && showMergeModal && (
