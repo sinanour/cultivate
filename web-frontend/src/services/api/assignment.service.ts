@@ -9,6 +9,8 @@ export interface AssignmentPeriodData {
 }
 
 export interface AssignmentUpdateData extends AssignmentPeriodData {
+  /** Moves the assignment to another participant, keeping its role, period and notes. */
+  participantId?: string;
   roleId?: string;
   notes?: string | null;
 }

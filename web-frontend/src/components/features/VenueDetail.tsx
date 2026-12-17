@@ -6,8 +6,6 @@ import Header from '@cloudscape-design/components/header';
 import SpaceBetween from '@cloudscape-design/components/space-between';
 import ColumnLayout from '@cloudscape-design/components/column-layout';
 import Box from '@cloudscape-design/components/box';
-import Table from '@cloudscape-design/components/table';
-import Link from '@cloudscape-design/components/link';
 import Spinner from '@cloudscape-design/components/spinner';
 import Alert from '@cloudscape-design/components/alert';
 import Badge from '@cloudscape-design/components/badge';
@@ -20,7 +18,6 @@ import { VenueDisplay } from '../common/VenueDisplay';
 import { ResponsiveButton } from '../common/ResponsiveButton';
 import { GoogleMapsButton } from '../common/GoogleMapsButton';
 import { formatDate } from '../../utils/date.utils';
-import { renderPopulationBadges } from '../../utils/population-badge.utils';
 import { VenueDetailMapPreview } from './VenueDetailMapPreview';
 import { BreadcrumbGroup, type BreadcrumbGroupProps } from '@cloudscape-design/components';
 import type { GeographicArea } from '../../types';
@@ -28,6 +25,7 @@ import { PullToRefreshWrapper } from '../common/PullToRefreshWrapper';
 import { invalidatePageCaches, getDetailPageQueryKeys } from '../../utils/cache-invalidation.utils';
 import { ConfirmationDialog } from '../common/ConfirmationDialog';
 import { MergeInitiationModal } from '../merge/MergeInitiationModal';
+import { VenueActivitiesTable, VenueParticipantsTable } from './VenueAssociatedTables';
 
 export function VenueDetail() {
   const { id } = useParams<{ id: string }>();
@@ -237,99 +235,11 @@ export function VenueDetail() {
         </Container>
       )}
 
-      <Table
-        wrapLines={false}
-        header={<Header variant="h3">Associated Activities</Header>}
-        columnDefinitions={[
-          {
-            id: 'name',
-            header: 'Activity Name',
-            cell: (item) => (
-              <Link href={`/activities/${item.id}`}>
-                {item.name || 'Unknown'}
-              </Link>
-            ),
-          },
-          {
-            id: 'type',
-            header: 'Type',
-            cell: (item) => item.activityType?.name || '-',
-          },
-          {
-            id: 'status',
-            header: 'Status',
-            cell: (item) => <Badge color={item.status === 'ACTIVE' ? 'green' : 'grey'}>{item.status}</Badge>,
-          },
-        ]}
-        items={activities}
-        empty={
-          <Box textAlign="center" color="inherit">
-            <b>No activities</b>
-            <Box padding={{ bottom: 's' }} variant="p" color="inherit">
-              No activities are associated with this venue.
-            </Box>
-          </Box>
-        }
-      />
+      <VenueActivitiesTable activities={activities} canEdit={canEdit()} refresh={refetchActivities} />
 
       {/* Hide participant associations for PII_RESTRICTED users (home addresses are PII) */}
       {user?.role !== 'PII_RESTRICTED' && (
-        <Table
-          wrapLines={false}
-          header={<Header variant="h3">Participants with Home Address Here</Header>}
-          columnDefinitions={[
-            {
-              id: 'name',
-              header: 'Name',
-              cell: (item) => (
-                <>
-                  <Link href={`/participants/${item.id}`}>
-                    {item.name || 'Unknown'}
-                  </Link>
-                  {renderPopulationBadges(item.populations)}
-                </>
-              ),
-            },
-            {
-              id: 'ageCohort',
-              header: 'Age Cohort',
-              cell: (item) => item.ageCohort || 'Unknown',
-            },
-            {
-              id: 'email',
-              header: 'Email',
-              cell: (item) =>
-                item.email ? (
-                  <Link href={`mailto:${item.email}`} external>
-                    {item.email}
-                  </Link>
-                ) : (
-                  '-'
-                ),
-            },
-            {
-              id: 'phone',
-              header: 'Phone',
-              cell: (item) =>
-                item.phone ? (
-                  <Link href={`tel:${item.phone}`} external>
-                    {item.phone}
-                  </Link>
-                ) : (
-                  '-'
-                ),
-            },
-          ]}
-          items={participants}
-          empty={
-            <Box textAlign="center" color="inherit">
-              <b>No participants</b>
-              <Box padding={{ bottom: 's' }} variant="p" color="inherit">
-                No participants have this venue as their home address.
-              </Box>
-            </Box>
-          }
-        />
+        <VenueParticipantsTable participants={participants} canEdit={canEdit()} refresh={refetchParticipants} />
       )}
         <ConfirmationDialog
           visible={confirmDelete}

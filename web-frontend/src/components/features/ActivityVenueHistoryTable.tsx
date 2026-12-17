@@ -1,166 +1,80 @@
 import React from "react";
-import {
-  Table,
-  Box,
-  Badge,
-  Link,
-  SpaceBetween,
-  ButtonDropdown,
-} from "@cloudscape-design/components";
+import { Badge, Box, SpaceBetween, type TableProps } from "@cloudscape-design/components";
 import { formatDate } from "../../utils/date.utils";
-import { VenueDisplay } from "../common/VenueDisplay";
-import { useAuth } from "../../hooks/useAuth";
+import {
+  VenueHistoryTable,
+  type VenueHistoryEditing,
+  type VenueHistoryRecord,
+} from "./VenueHistoryTable";
 
-interface ActivityVenueHistoryRecord {
-  id: string;
-  activityId: string;
-  venueId: string;
-  venue?: {
-    id: string;
-    name: string;
-    address: string;
-  };
-  effectiveFrom: string | null;
-  activity?: {
-    startDate: string;
-  };
-}
-
-interface ActivityVenueHistoryTableProps {
-  venueHistory: ActivityVenueHistoryRecord[];
+interface ActivityVenueHistoryTableProps<R extends VenueHistoryRecord> {
+  venueHistory: R[];
   activityStartDate?: string; // For displaying null dates
-  onEdit: (venueHistoryId: string) => void;
-  onDelete: (venueHistoryId: string) => void;
+  onEdit?: (record: R) => void;
+  onDelete?: (record: R) => void;
   loading?: boolean;
   header?: React.ReactNode;
+  variant?: TableProps.Variant;
+  actionsDisabled?: boolean;
+  /** Inline editing, for editors. */
+  editing?: VenueHistoryEditing<R>;
+  emptyTitle?: string;
+  emptyText?: string;
 }
 
-export const ActivityVenueHistoryTable: React.FC<
-  ActivityVenueHistoryTableProps
-> = ({
+/** The venues an activity has taken place at, on its view and edit pages. */
+export function ActivityVenueHistoryTable<R extends VenueHistoryRecord>({
   venueHistory,
   activityStartDate,
   onEdit,
   onDelete,
   loading = false,
   header,
-}) => {
-  const { user } = useAuth();
-
-  // Sort by effective start date in reverse chronological order (most recent first)
-  // Null dates (the initial venue) come last, so the current venue always comes first
-  const sortedHistory = [...venueHistory].sort((a, b) => {
-    if (!a.effectiveFrom && !b.effectiveFrom) return 0;
-    if (!a.effectiveFrom) return 1;
-    if (!b.effectiveFrom) return -1;
-    return new Date(b.effectiveFrom).getTime() - new Date(a.effectiveFrom).getTime();
-  });
-
+  variant,
+  actionsDisabled,
+  editing,
+  emptyTitle = "No venue history",
+  emptyText = "No venue history records found for this activity.",
+}: ActivityVenueHistoryTableProps<R>) {
+  const start = formatDate(activityStartDate);
   return (
-    <Table
+    <VenueHistoryTable<R>
+      records={venueHistory}
       header={header}
-      columnDefinitions={[
-        {
-          id: "venue",
-          header: "Venue",
-          cell: (item: ActivityVenueHistoryRecord) => {
-            // For PII_RESTRICTED users, show venue ID if name is null
-            const displayContent = item.venue ? (
-              <VenueDisplay
-                venue={item.venue}
-                currentUserRole={user?.role || "READ_ONLY"}
-              />
-            ) : user?.role === "PII_RESTRICTED" ? (
-              item.venueId
-            ) : (
-              "Unknown Venue"
-            );
-
-            // Add key props to children inside SpaceBetween
-            return (
-              <SpaceBetween direction="horizontal" size="xs">
-                <Link
-                  key={`venue-link-${item.venueId}`}
-                  href={`/venues/${item.venueId}`}
-                >
-                  {displayContent}
-                </Link>
-                {sortedHistory.indexOf(item) === 0 && (
-                  <Badge key={`current-badge-${item.venueId}`} color="green">
-                    Current
-                  </Badge>
-                )}
-              </SpaceBetween>
-            );
-          },
-          sortingField: "venue.name",
-        },
-        {
-          id: "address",
-          header: "Address",
-          cell: (item: ActivityVenueHistoryRecord) =>
-            item.venue?.address || "N/A",
-        },
-        {
-          id: "effectiveFrom",
-          header: "Effective From",
-          cell: (item: ActivityVenueHistoryRecord) =>
-            item.effectiveFrom ? (
-              formatDate(item.effectiveFrom)
-            ) : (
-              <SpaceBetween direction="horizontal" size="xs">
-                <Badge key={`since-activity-badge-${item.id}`} color="blue">
-                  Since Activity Start
-                </Badge>
-                {activityStartDate && (
-                  <Box
-                    key={`activity-date-box-${item.id}`}
-                    variant="small"
-                    color="text-body-secondary"
-                  >
-                    ({formatDate(activityStartDate)})
-                  </Box>
-                )}
-              </SpaceBetween>
-            ),
-          sortingField: "effectiveFrom",
-        },
-        {
-          id: "actions",
-          header: "Actions",
-          minWidth: 160,
-          cell: (item: ActivityVenueHistoryRecord) => (
-            <ButtonDropdown
-              variant="normal"
-              expandToViewport
-              mainAction={{
-                text: "Edit",
-                onClick: () => onEdit(item.id),
-              }}
-              items={[
-                {
-                  id: "delete",
-                  text: "Remove",
-                  iconName: "remove",
-                },
-              ]}
-              onItemClick={() => onDelete(item.id)}
-              ariaLabel="Venue history actions"
-            />
-          ),
-        },
-      ]}
-      items={sortedHistory}
       loading={loading}
       loadingText="Loading venue history"
+      variant={variant}
+      editing={editing}
+      onEdit={onEdit}
+      onDelete={onDelete}
+      actionsDisabled={actionsDisabled}
+      actionsLabel="Venue history actions"
+      undated={
+        <SpaceBetween direction="horizontal" size="xs">
+          <Badge key="since-start" color="blue">
+            Since Activity Start
+          </Badge>
+          {start && (
+            <Box key="start-date" variant="small" color="text-body-secondary">
+              ({start})
+            </Box>
+          )}
+        </SpaceBetween>
+      }
+      undatedHint={
+        start
+          ? `Leave empty for the activity start (${start})`
+          : "Leave empty for the activity start"
+      }
+      duplicateUndated="Another venue already applies since the activity start"
       empty={
         <Box textAlign="center" color="inherit">
-          <b>No venue history</b>
+          <b>{emptyTitle}</b>
           <Box padding={{ bottom: "s" }} variant="p" color="inherit">
-            No venue history records found for this activity.
+            {emptyText}
           </Box>
         </Box>
       }
     />
   );
-};
+}

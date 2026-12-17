@@ -2238,6 +2238,32 @@ The Web Frontend package provides a responsive React-based web application that 
 19. THE Web_App SHALL display population badges beside the participant's name consistently in detail pages and embedded lists
 20. THE Web_App SHALL use the populations data already included in the API response without requiring additional data fetching or transformation
 
+### Requirement 33: Inline Editing of Associated Records
+
+**User Story:** As a community organizer, I want to edit the records listed on an activity's, participant's or venue's page right where they are listed, as I can on the list pages, so that I can correct a venue history, an assignment, or a resident's details without opening a dialog or another page.
+
+See `.kiro/specs/bulk-edit-and-import/design.md`, *Associated records on view and edit pages*.
+
+#### Acceptance Criteria
+
+1. WHEN the user has EDITOR or ADMINISTRATOR role, THE Web_App SHALL make the following tables inline-editable, with the editors, validation, pencil buttons and link behaviour (CellLink) of the list pages:
+   - the Venue History table of the ActivityDetail page and the venue table of the ActivityForm page: Venue (venue lookup), Address (the venue's address), Effective From
+   - the Assigned Participants table of the ActivityDetail page and the assignment table of the ActivityForm page: Participant (participant lookup, changing who the assignment is for), Age Cohort, Populations, Email, Phone (the participant), Role, Joined, Left, Notes (the assignment)
+   - the Address History table of the ParticipantDetail page and of the ParticipantForm page: Venue (venue lookup), Address (the venue's address), Effective From
+   - the Activities table of the ParticipantDetail page: Activity name, Type, Status (the activity), Role, Joined, Left, Notes (the assignment)
+   - the Associated Activities table of the VenueDetail page: Activity Name, Type, Status
+   - the Participants with Home Address Here table of the VenueDetail page: Name, Age Cohort, Populations, Email, Phone
+2. THE Web_App SHALL use the same table component for a table on a view page and on the matching edit page
+3. WHEN a cell edits an activity, participant or venue, THE Web_App SHALL save it through the bulk update endpoint with the record's version and without the global geographic filter
+4. WHEN a cell edits a venue-history, address-history or assignment record, THE Web_App SHALL save it through that record's update endpoint, except while the parent record is being created, when the change SHALL be kept with the form and saved with it
+5. THE Web_App SHALL reject, before saving, an Effective From date that another record of the same history already has, or an empty one when another record already has none
+6. THE Web_App SHALL reject, before saving, Joined and Left dates outside the activity's dates, a Left date before the Joined date, and a participant, role or period that would overlap another period of the same participant in the same role
+7. WHEN the Age Cohort column is edited, THE Web_App SHALL edit the date of death of deceased participants and the date of birth of all others, as on the ParticipantList
+8. WHEN a save succeeds, THE Web_App SHALL keep the cell busy until the table has reloaded, and SHALL mark other cached data showing the changed records as stale without refetching it, so unsaved changes on an edit page are kept
+9. WHEN a save fails, THE Web_App SHALL keep the cell open with the entered value and SHALL show the reason in a "Not saved" notification
+10. THE Web_App SHALL keep each table's row actions (Edit, Remove)
+11. WHEN the user has READ_ONLY or PII_RESTRICTED role, THE Web_App SHALL NOT make these tables editable
+
 
 ## Performance Optimization Cross-References
 

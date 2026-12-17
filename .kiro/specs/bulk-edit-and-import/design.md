@@ -2,7 +2,9 @@
 
 ## Goals
 
-1. Editors can change many Venues, Participants and Activities at once, from the list pages they already use.
+1. Editors can change many Venues, Participants and Activities at once, from the list pages they already use, and
+   edit associated records (venue and address history, assignments, a venue's activities and residents) in place
+   on the view and edit pages.
 2. Users can import arbitrary flat files (CSV) whose rows may describe several related records at once
    (for example: an activity, a participant, the participant's home venue, and the participant's role in the
    activity), without ever typing a UUID.
@@ -97,6 +99,55 @@ Changeable fields:
 Email cannot be set on more than one participant at once (it is unique). Moving a participant or activity
 appends a history record (as the single-record forms do) rather than rewriting history. The inline venue lookup is the
 exception: it corrects the current record.
+
+### Associated records on view and edit pages
+
+The tables of associated records on the view and edit pages of activities, participants and venues are
+inline-editable too, for editors, with the same editors, validation, pencil buttons and `CellLink`-wrapped links
+as the list pages. A view page and the matching edit page use the same table component, so a table edits alike on
+both. The tables keep their row actions (*Edit* in a modal or embedded form, *Remove*); they have no selection,
+bulk actions or context menu.
+
+A row of these tables is either a **link record** (a venue-history record, an address-history record or an
+assignment) or a record in its own right (an activity or participant, possibly nested in a link record). Each column
+edits one of them:
+
+| Page        | Table                        | Column → what it edits                                                                                     |
+|-------------|------------------------------|------------------------------------------------------------------------------------------------------------|
+| Activity    | Venue History                | Venue → the record's venue (lookup) · Address → the venue's address · Effective From → the record's date  |
+| Activity    | Assigned Participants        | Participant → the assignment's participant (lookup) · Age Cohort, Populations, Email, Phone → the participant · Role, Joined, Left, Notes → the assignment |
+| Participant | Address History              | Venue → the record's venue (lookup) · Address → the venue's address · Effective From → the record's date  |
+| Participant | Activities                   | Activity (name), Type, Status → the activity · Role, Joined, Left, Notes → the assignment · Dates is read-only |
+| Venue       | Associated Activities        | Activity Name, Type, Status → the activity                                                                 |
+| Venue       | Participants with Home Here  | Name, Age Cohort, Populations, Email, Phone → the participant                                              |
+
+The edit pages of activities and participants show the same Venue History / Address History and assignment tables
+(the venue page has no tables of associated records on its edit page). As on the participant list, a participant's
+populations have a column of their own instead of badges beside the name.
+
+**Saving.**
+
+* A record's own fields are saved through the bulk endpoint with a single ID and the record's version, exactly as
+  on the list pages, so authorization and conflict detection are shared. The global geographic filter is **not**
+  sent: it filters lists, and the record on a view page may well be outside it. The user's geographic
+  authorization still applies.
+* Link records are saved through their own endpoints (`PUT /activities/:id/venues/:historyId`,
+  `PUT /participants/:id/address-history/:historyId`, `PUT /activities/:id/participants/assignments/:assignmentId`).
+  An empty Effective From means *since the activity started* / *initial address*; an empty Joined or Left means the
+  activity's start or end. Validation mirrors the server and the embedded forms: dates of a history must be unique
+  (only one may be empty), and an assignment's period must lie within the activity and must not overlap another
+  period of the same participant in the same role.
+* After a save the cell stays busy until the table has reloaded, so it closes on the saved value. Other cached data
+  showing the changed records is marked stale without being refetched, so the unsaved fields of an edit page are
+  never reset. A failed save keeps the cell open with its value and shows the server's reason ("Not saved").
+* On an edit page, link records are saved at once, like the embedded *Edit* form does. While **creating** a record,
+  its link records are pending: inline edits change them in the form and are saved with it. Columns of other
+  records (a participant's email, a venue's address) always save at once, as those records already exist.
+
+**Changing an assignment's participant.** `PUT /activities/:id/participants/assignments/:assignmentId` also accepts
+`participantId`. The participant must exist (404), and the period must not overlap another period of the new
+participant in the assignment's role (400 `DUPLICATE_ASSIGNMENT`). The rest of the assignment (role, period, notes)
+is kept. Undo restores the previous participant like any other change.
 
 ## Part 2 — Mapped import
 

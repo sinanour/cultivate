@@ -18,6 +18,8 @@ export interface CreateAssignmentInput {
 }
 
 export interface UpdateAssignmentInput {
+    /** Moves the assignment to another participant, keeping its role, period and notes. */
+    participantId?: string;
     roleId?: string;
     notes?: string | null;
     effectiveFrom?: string | Date | null;
@@ -169,14 +171,23 @@ export class AssignmentService {
             }
         }
 
+        const changesParticipant = data.participantId !== undefined && data.participantId !== existing.participantId;
+        if (changesParticipant) {
+            const participantExists = await this.participantRepository.exists(data.participantId!);
+            if (!participantExists) {
+                throw new Error('Participant not found');
+            }
+        }
+
         const nextFrom = data.effectiveFrom !== undefined ? toDate(data.effectiveFrom)! : existing.effectiveFrom;
         const nextTo = data.effectiveTo !== undefined ? toDate(data.effectiveTo)! : existing.effectiveTo;
         const nextRoleId = data.roleId ?? existing.roleId;
+        const nextParticipantId = data.participantId ?? existing.participantId;
 
         this.validatePeriod(activity, nextFrom, nextTo);
         await this.ensureNoOverlap(
             existing.activityId,
-            existing.participantId,
+            nextParticipantId,
             nextRoleId,
             nextFrom,
             nextTo,
@@ -185,6 +196,7 @@ export class AssignmentService {
         );
 
         return this.assignmentRepository.updateById(existing.id, {
+            participantId: changesParticipant ? data.participantId : undefined,
             roleId: data.roleId,
             notes: data.notes,
             effectiveFrom: data.effectiveFrom !== undefined ? nextFrom : undefined,

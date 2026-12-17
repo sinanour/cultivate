@@ -10,6 +10,7 @@ export interface CreateAssignmentData {
 }
 
 export interface UpdateAssignmentData {
+  participantId?: string;
   roleId?: string;
   notes?: string | null;
   effectiveFrom?: Date | null;

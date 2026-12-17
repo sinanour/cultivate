@@ -10,6 +10,10 @@ vi.mock('../hooks/useAuth', () => ({
     useAuth: () => ({ user: { role: 'ADMINISTRATOR' } }),
 }));
 
+vi.mock('../hooks/useNotification', () => ({
+    useNotification: () => ({ showNotification: vi.fn() }),
+}));
+
 vi.mock('../hooks/usePermissions', () => ({
     usePermissions: () => ({ canEdit: () => true }),
 }));
@@ -67,7 +71,8 @@ describe('Activity Notes Field', () => {
         renderWithProviders(<ActivityDetail />);
 
         // Wait for the notes to appear
-        const notesHeader = await screen.findByText('Notes');
+        // The section's heading (the participants table has a Notes column too)
+        const notesHeader = await screen.findByRole('heading', { name: 'Notes' });
         expect(notesHeader).toBeInTheDocument();
 
         const notesContent = await screen.findByText('These are test notes for the activity.');

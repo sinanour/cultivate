@@ -8,16 +8,12 @@ import Select from '@cloudscape-design/components/select';
 import DatePicker from '@cloudscape-design/components/date-picker';
 import Checkbox from '@cloudscape-design/components/checkbox';
 import Button from '@cloudscape-design/components/button';
-import ButtonDropdown from '@cloudscape-design/components/button-dropdown';
 import SpaceBetween from '@cloudscape-design/components/space-between';
 import Alert from '@cloudscape-design/components/alert';
 import Container from '@cloudscape-design/components/container';
 import Header from '@cloudscape-design/components/header';
-import Table from '@cloudscape-design/components/table';
 import Box from '@cloudscape-design/components/box';
-import Badge from '@cloudscape-design/components/badge';
 import Textarea from '@cloudscape-design/components/textarea';
-import Link from '@cloudscape-design/components/link';
 import Modal from '@cloudscape-design/components/modal';
 import type { Activity, ActivityVenueHistory, Assignment } from '../../types';
 import { ActivityService } from '../../services/api/activity.service';
@@ -30,8 +26,6 @@ import { AssignmentPeriodFields } from './AssignmentPeriodFields';
 import {
   validateAssignmentPeriod,
   toApiDate,
-  formatJoinedDate,
-  formatLeftDate,
 } from '../../utils/assignment-period.utils';
 import { VersionConflictModal } from '../common/VersionConflictModal';
 import { useVersionConflict } from '../../hooks/useVersionConflict';
@@ -41,8 +35,10 @@ import { formatDate } from '../../utils/date.utils';
 import { AsyncEntitySelect } from '../common/AsyncEntitySelect';
 import { EntitySelectorWithActions } from '../common/EntitySelectorWithActions';
 import { useAuth } from '../../hooks/useAuth';
-import { renderPopulationBadges } from '../../utils/population-badge.utils';
 import { ResponsiveButton } from '../common/ResponsiveButton';
+import { ActivityVenueHistoryTable } from './ActivityVenueHistoryTable';
+import { AssignmentTable, type AssignmentEditing } from './AssignmentTable';
+import type { VenueHistoryEditing } from './VenueHistoryTable';
 
 interface ActivityFormProps {
   activity: Activity | null;
@@ -170,7 +166,7 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
   const [pendingNavigation, setPendingNavigation] = useState<(() => void) | null>(null);
 
   // Fetch venue history when editing existing activity
-  const { data: fetchedVenueHistory = [] } = useQuery({
+  const { data: fetchedVenueHistory } = useQuery({ // no default: a new [] on every render would reset the list in a loop
     queryKey: ['activityVenues', activity?.id],
     queryFn: () => activity ? ActivityService.getActivityVenues(activity.id) : Promise.resolve([]),
     enabled: !!activity,
@@ -180,7 +176,7 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
   });
 
   // Fetch participant assignments when editing existing activity
-  const { data: fetchedAssignments = [] } = useQuery({
+  const { data: fetchedAssignments } = useQuery({ // no default: a new [] on every render would reset the list in a loop
     queryKey: ['activity-participants', activity?.id],
     queryFn: () => activity ? ActivityService.getActivityParticipants(activity.id) : Promise.resolve([]),
     enabled: !!activity,
@@ -881,14 +877,54 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
 
   const isSubmitting = createMutation.isPending || updateMutation.isPending;
 
-  // Sort venue history by effectiveFrom descending (most recent first)
-  // Null dates (the initial venue) come last, so the current venue always comes first
-  const sortedVenueHistory = [...venueHistory].sort((a, b) => {
-    if (!a.effectiveFrom && !b.effectiveFrom) return 0;
-    if (!a.effectiveFrom) return 1;
-    if (!b.effectiveFrom) return -1;
-    return new Date(b.effectiveFrom).getTime() - new Date(a.effectiveFrom).getTime();
-  });
+  const activityBounds = { startDate, endDate: isOngoing ? null : endDate };
+
+  // Inline edits of the venue associations and assignments. An existing activity's are saved at once, like the
+  // embedded forms do; a new activity's are pending, so they change here and are saved with the activity.
+  const venueHistoryEditing: VenueHistoryEditing<ActivityVenueHistory> = {
+    onUpdate: async (record, changes) => {
+      if (activity) {
+        return ActivityService.updateActivityVenue(activity.id, record.id, changes.venueId, changes.effectiveFrom);
+      }
+      const venue = changes.venueId ? await VenueService.getVenue(changes.venueId) : record.venue;
+      setVenueHistory((prev) => prev.map((v) => (v.id === record.id ? { ...v, ...changes, venue } : v)));
+    },
+    refresh: async () => {
+      if (activity) setVenueHistory(await ActivityService.getActivityVenues(activity.id));
+    },
+    onVenueSaved: (venue) =>
+      setVenueHistory((prev) =>
+        prev.map((v) => (v.venueId === venue.id ? { ...v, venue: { ...v.venue, ...venue } } : v))
+      ),
+  };
+
+  const assignmentEditing: AssignmentEditing = {
+    onUpdate: async (assignment, changes) => {
+      if (activity) {
+        return AssignmentService.updateAssignmentById(activity.id, assignment.id, changes);
+      }
+      const participant = changes.participantId
+        ? await ParticipantService.getParticipant(changes.participantId)
+        : assignment.participant;
+      const role = changes.roleId ? roles.find((r) => r.id === changes.roleId) : assignment.role;
+      setAssignments((prev) =>
+        prev.map((a) =>
+          a.id === assignment.id
+            ? { ...a, ...changes, notes: changes.notes === undefined ? a.notes : changes.notes ?? undefined, participant, role }
+            : a
+        )
+      );
+    },
+    refresh: async () => {
+      if (activity) setAssignments(await ActivityService.getActivityParticipants(activity.id));
+    },
+    onParticipantSaved: (participant) =>
+      setAssignments((prev) =>
+        prev.map((a) =>
+          a.participantId === participant.id ? { ...a, participant: { ...a.participant, ...participant } } : a
+        )
+      ),
+  };
 
   return (
     <>
@@ -1129,8 +1165,10 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
                 </Container>
               )}
 
-              <Table<ActivityVenueHistory>
-                wrapLines={false}
+              <ActivityVenueHistoryTable<ActivityVenueHistory>
+                venueHistory={venueHistory}
+                activityStartDate={startDate}
+                variant="embedded"
                 header={
                   <Header
                     variant="h3"
@@ -1148,62 +1186,12 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
                     Venue Associations
                   </Header>
                 }
-                columnDefinitions={[
-                  {
-                    id: 'venue',
-                    header: 'Venue',
-                    cell: (item) => item.venue?.name || 'Unknown',
-                  },
-                  {
-                    id: 'effectiveFrom',
-                    header: 'Effective From',
-                    cell: (item) => item.effectiveFrom ? formatDate(item.effectiveFrom) : (
-                      <SpaceBetween direction="horizontal" size="xs">
-                        <Badge color="blue">Since Activity Start</Badge>
-                        {startDate && (
-                          <Box variant="small" color="text-body-secondary">
-                            ({startDate})
-                          </Box>
-                        )}
-                      </SpaceBetween>
-                    ),
-                  },
-                  {
-                    id: 'actions',
-                    header: 'Actions',
-                    minWidth: 160,
-                    cell: (item) => (
-                      <ButtonDropdown
-                        variant="normal"
-                        expandToViewport
-                        mainAction={{
-                          text: "Edit",
-                          onClick: (e) => handleEditVenue(item.id, e),
-                        }}
-                        items={[
-                          {
-                            id: "delete",
-                            text: "Remove",
-                            iconName: "remove",
-                          },
-                        ]}
-                        onItemClick={() => handleDeleteVenue(item.id, item.venueId)}
-                        ariaLabel="Venue actions"
-                        disabled={isSubmitting}
-                      />
-                    ),
-                  },
-                ]}
-                items={sortedVenueHistory}
-                variant="embedded"
-                empty={
-                  <Box textAlign="center" color="inherit">
-                    <b>No venue associations</b>
-                    <Box padding={{ bottom: 's' }} variant="p" color="inherit">
-                      Add venue associations to track where this activity takes place.
-                    </Box>
-                  </Box>
-                }
+                editing={venueHistoryEditing}
+                onEdit={(item) => handleEditVenue(item.id)}
+                onDelete={(item) => handleDeleteVenue(item.id)}
+                actionsDisabled={isSubmitting}
+                emptyTitle="No venue associations"
+                emptyText="Add venue associations to track where this activity takes place."
               />
             </SpaceBetween>
 
@@ -1319,8 +1307,10 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
                 </Container>
               )}
 
-              <Table<Assignment>
-                wrapLines={false}
+              <AssignmentTable
+                assignments={assignments}
+                activity={activityBounds}
+                variant="embedded"
                 header={
                   <Header
                     variant="h3"
@@ -1338,96 +1328,10 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
                     Participant Assignments
                   </Header>
                 }
-                columnDefinitions={[
-                  {
-                    id: 'participant',
-                    header: 'Participant',
-                    cell: (item) => item.participant ? (
-                      <>
-                        <Link href={`/participants/${item.participantId}`}>
-                          {item.participant.name}
-                        </Link>
-                        {renderPopulationBadges(item.participant.populations)}
-                      </>
-                    ) : 'Unknown',
-                  },
-                  {
-                    id: 'ageCohort',
-                    header: 'Age Cohort',
-                    cell: (item) => item.participant?.ageCohort || 'Unknown',
-                  },
-                  {
-                    id: 'email',
-                    header: 'Email',
-                    cell: (item) =>
-                      item.participant?.email ? (
-                        <Link href={`mailto:${item.participant.email}`} external>
-                          {item.participant.email}
-                        </Link>
-                      ) : (
-                        '-'
-                      ),
-                  },
-                  {
-                    id: 'phone',
-                    header: 'Phone',
-                    cell: (item) =>
-                      item.participant?.phone ? (
-                        <Link href={`tel:${item.participant.phone}`} external>
-                          {item.participant.phone}
-                        </Link>
-                      ) : (
-                        '-'
-                      ),
-                  },
-                  {
-                    id: 'role',
-                    header: 'Role',
-                    cell: (item) => item.role?.name || 'Unknown',
-                  },
-                  {
-                    id: 'joined',
-                    header: 'Joined',
-                    cell: (item) => formatJoinedDate(item),
-                  },
-                  {
-                    id: 'left',
-                    header: 'Left',
-                    cell: (item) => formatLeftDate(item, { startDate, endDate: isOngoing ? null : endDate }),
-                  },
-                  {
-                    id: 'notes',
-                    header: 'Notes',
-                    cell: (item) => item.notes || '-',
-                  },
-                  {
-                    id: 'actions',
-                    header: 'Actions',
-                    minWidth: 160,
-                    cell: (item) => (
-                      <ButtonDropdown
-                        variant="normal"
-                        expandToViewport
-                        mainAction={{
-                          text: "Edit",
-                          onClick: (e) => handleEditAssignment(item.id, e),
-                        }}
-                        items={[
-                          {
-                            id: "delete",
-                            text: "Remove",
-                            iconName: "remove",
-                          },
-                        ]}
-                        onItemClick={() => handleDeleteAssignment(item.id)}
-                        ariaLabel="Assignment actions"
-                        disabled={isSubmitting}
-                      />
-                    ),
-                  },
-                ]}
-                items={assignments}
-                variant="embedded"
+                editing={assignmentEditing}
+                onEdit={(item) => handleEditAssignment(item.id)}
+                onDelete={(item) => handleDeleteAssignment(item.id)}
+                actionsDisabled={isSubmitting}
                 empty={
                   <Box textAlign="center" color="inherit">
                     <b>No participant assignments</b>

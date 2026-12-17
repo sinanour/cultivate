@@ -95,6 +95,8 @@ export function useBulkEdit<T extends Versioned, E extends BulkEntity>({
         (toChanges: InlineChanges<T, E>): TableProps.SubmitEditFunction<T> =>
             async (item, column, value) => {
                 if (value === undefined || !column.id) return; // opened and closed without a change
+                // CloudScape shows a validation error but saves anyway; the error stays shown in the cell.
+                if (column.editConfig?.validation?.(item, value)) throw new Error('Invalid value');
                 const changes = toChanges[column.id]?.(value, item);
                 if (!changes) return;
                 try {

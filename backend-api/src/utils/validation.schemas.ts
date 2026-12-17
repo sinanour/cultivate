@@ -271,6 +271,8 @@ export const AssignmentCreateSchema = z.object({
 }).refine(assignmentPeriodRefinement, assignmentPeriodRefinementMessage);
 
 export const AssignmentUpdateSchema = z.object({
+  /** Changes who the assignment is for, keeping its role, period and notes. */
+  participantId: z.string().guid('Invalid participant ID format').optional(),
   roleId: z.string().guid('Invalid role ID format').optional(),
   notes: z.union([z.string().max(1000, 'Notes must be at most 1000 characters'), z.null()]).optional(),
   effectiveFrom: z.string().datetime('Invalid effectiveFrom date format').nullable().optional(),

@@ -57,8 +57,10 @@ import { useRowContextMenu } from "../bulk-edit/useRowContextMenu";
 import { BulkEditModal } from "../bulk-edit/BulkEditModal";
 import { MergeInitiationModal } from "../merge/MergeInitiationModal";
 import { activityBulkFields, ACTIVITY_STATUS_OPTIONS } from "../bulk-edit/bulkEditFields";
-import { customEdit, dateEdit, selectEdit, textEdit, textValue, toDay } from "../bulk-edit/inlineEditors";
-import { ActivityTypePicker } from "../bulk-edit/pickers";
+import { dateEdit, toDay } from "../bulk-edit/inlineEditors";
+import { activityChanges, activityEdits } from "../bulk-edit/recordColumns";
+
+const edits = activityEdits<Activity>((a) => a);
 
 const ITEMS_PER_PAGE = 100;
 
@@ -435,9 +437,7 @@ export function ActivityList() {
   });
   const submitEdit = bulk.submitEdit({
     venueName: (value) => (value ? { currentVenueId: String(value) } : undefined),
-    name: (value) => ({ name: textValue(value) }),
-    status: (value) => (value ? { status: value as Activity["status"] } : undefined),
-    type: (value) => (value ? { activityTypeId: String(value) } : undefined),
+    ...activityChanges,
     startDate: (value) => (value ? { startDate: String(value) } : undefined),
     endDate: (value) => ({ endDate: value ? String(value) : null }),
   });
@@ -592,9 +592,7 @@ export function ActivityList() {
                   <CellLink><Link href={`/activities/${item.id}`}>{item.name}</Link></CellLink>
                 ),
                 sortingField: "name",
-                editConfig: canEdit()
-                  ? textEdit<Activity>("Name", (a) => a.name, { required: true, maxLength: 200 })
-                  : undefined,
+                editConfig: canEdit() ? edits.name : undefined,
               },
               {
                 id: "type",
@@ -603,11 +601,7 @@ export function ActivityList() {
                 width: 220,
                 minWidth: 180,
                 cell: (item) => item.activityType?.name || "-",
-                editConfig: canEdit()
-                  ? customEdit<Activity>("Type", (a) => a.activityTypeId, (value, setValue) => (
-                      <ActivityTypePicker value={value} onChange={setValue} autoFocus />
-                    ), { required: true })
-                  : undefined,
+                editConfig: canEdit() ? edits.type : undefined,
               },
               {
                 id: "startDate",
@@ -672,9 +666,7 @@ export function ActivityList() {
                     </SpaceBetween>
                   );
                 },
-                editConfig: canEdit()
-                  ? selectEdit<Activity>("Status", ACTIVITY_STATUS_OPTIONS, (a) => a.status)
-                  : undefined,
+                editConfig: canEdit() ? edits.status : undefined,
               },
               {
                 id: "updatedAt",

@@ -10,21 +10,19 @@ import SpaceBetween from '@cloudscape-design/components/space-between';
 import Alert from '@cloudscape-design/components/alert';
 import Container from '@cloudscape-design/components/container';
 import Header from '@cloudscape-design/components/header';
-import Table from '@cloudscape-design/components/table';
 import Box from '@cloudscape-design/components/box';
 import DatePicker from '@cloudscape-design/components/date-picker';
-import Badge from '@cloudscape-design/components/badge';
 import Modal from '@cloudscape-design/components/modal';
-import ButtonDropdown from '@cloudscape-design/components/button-dropdown';
 import type { Participant, ParticipantAddressHistory } from '../../types';
 import { ParticipantService } from '../../services/api/participant.service';
 import { VenueService } from '../../services/api/venue.service';
 import { ParticipantAddressHistoryService } from '../../services/api/participant-address-history.service';
+import { AddressHistoryTable } from './AddressHistoryTable';
+import type { VenueHistoryEditing } from './VenueHistoryTable';
 import { VersionConflictModal } from '../common/VersionConflictModal';
 import { useVersionConflict } from '../../hooks/useVersionConflict';
 import { asOneChange } from '../../utils/change-tracking';
 import { getEntityVersion } from '../../utils/version-conflict.utils';
-import { formatDate } from '../../utils/date.utils';
 import { AsyncEntitySelect } from '../common/AsyncEntitySelect';
 import { EntitySelectorWithActions } from '../common/EntitySelectorWithActions';
 import { PopulationMembershipManager } from '../participants/PopulationMembershipManager';
@@ -108,7 +106,7 @@ export function ParticipantForm({ participant, onSuccess, onCancel }: Participan
   const [pendingNavigation, setPendingNavigation] = useState<(() => void) | null>(null);
 
   // Fetch address history when editing existing participant
-  const { data: fetchedAddressHistory = [] } = useQuery({
+  const { data: fetchedAddressHistory } = useQuery({ // no default: a new [] on every render would reset the list in a loop
     queryKey: ['participantAddressHistory', participant?.id],
     queryFn: () => participant ? ParticipantAddressHistoryService.getAddressHistory(participant.id) : Promise.resolve([]),
     enabled: !!participant,
@@ -676,14 +674,24 @@ export function ParticipantForm({ participant, onSuccess, onCancel }: Participan
 
   const isSubmitting = createMutation.isPending || updateMutation.isPending;
 
-  // Sort address history by effectiveFrom descending (most recent first)
-  // Null dates (initial address) sort to the end (oldest)
-  const sortedAddressHistory = [...addressHistory].sort((a, b) => {
-    if (a.effectiveFrom === null && b.effectiveFrom === null) return 0;
-    if (a.effectiveFrom === null) return 1; // null goes to end (oldest)
-    if (b.effectiveFrom === null) return -1; // null goes to end (oldest)
-    return new Date(b.effectiveFrom).getTime() - new Date(a.effectiveFrom).getTime();
-  });
+  // Inline edits of the address history. An existing participant's are saved at once, like the embedded form does;
+  // a new participant's are pending, so they change here and are saved with the participant.
+  const addressHistoryEditing: VenueHistoryEditing<ParticipantAddressHistory> = {
+    onUpdate: async (record, changes) => {
+      if (participant) {
+        return ParticipantAddressHistoryService.updateAddressHistory(participant.id, record.id, changes);
+      }
+      const venue = changes.venueId ? await VenueService.getVenue(changes.venueId) : record.venue;
+      setAddressHistory((prev) => prev.map((a) => (a.id === record.id ? { ...a, ...changes, venue } : a)));
+    },
+    refresh: async () => {
+      if (participant) setAddressHistory(await ParticipantAddressHistoryService.getAddressHistory(participant.id));
+    },
+    onVenueSaved: (venue) =>
+      setAddressHistory((prev) =>
+        prev.map((a) => (a.venueId === venue.id ? { ...a, venue: { ...a.venue, ...venue } } : a))
+      ),
+  };
 
   return (
     <>
@@ -879,8 +887,9 @@ export function ParticipantForm({ participant, onSuccess, onCancel }: Participan
                 </Container>
               )}
 
-              <Table<ParticipantAddressHistory>
-                wrapLines={false}
+              <AddressHistoryTable
+                addressHistory={addressHistory}
+                variant="embedded"
                 header={
                   <Header
                     variant="h3"
@@ -889,76 +898,24 @@ export function ParticipantForm({ participant, onSuccess, onCancel }: Participan
                         onClick={(e) => handleAddAddress(e)}
                         disabled={isSubmitting}
                         iconName="add-plus"
+                        formAction="none"
+                        ariaLabel="Add address"
                       />
                     }
                   >
                     Address History
                   </Header>
                 }
-                columnDefinitions={[
-                  {
-                    id: 'venue',
-                    header: 'Venue',
-                    cell: (item) => item.venue?.name || 'Unknown',
-                  },
-                  {
-                    id: 'effectiveFrom',
-                    header: 'Effective From',
-                    cell: (item) => item.effectiveFrom ? formatDate(item.effectiveFrom) : (
-                      <Badge color="blue">Initial Address</Badge>
-                    ),
-                  },
-                  {
-                    id: 'actions',
-                    header: 'Actions',
-                    minWidth: 200,
-                    cell: (item) => (
-                      participant ? (
-                        <ButtonDropdown
-                          variant="normal"
-                          expandToViewport
-                          mainAction={{
-                            text: "Edit",
-                            onClick: () => handleEditAddress(item)
-                          }}
-                          items={[{ id: "remove", text: "Remove", iconName: "remove" }]}
-                          onItemClick={() => {
-                            if (participant) {
-                              handleDeleteAddress(item.id);
-                            } else {
-                              setAddressHistory(prev => prev.filter(a => a.id !== item.id));
-                            }
-                          }}
-                          disabled={isSubmitting}
-                          ariaLabel="Edit address"
-                        />
-                      ) : (
-                          <Button
-                            variant="normal"
-                            iconName="remove"
-                            onClick={(e) => {
-                              e?.preventDefault();
-                              e?.stopPropagation();
-                              setAddressHistory(prev => prev.filter(a => a.id !== item.id));
-                            }}
-                            disabled={isSubmitting}
-                          >
-                            Remove
-                          </Button>
-                        )
-                    ),
-                  },
-                ]}
-                items={sortedAddressHistory}
-                variant="embedded"
-                empty={
-                  <Box textAlign="center" color="inherit">
-                    <b>No address history</b>
-                    <Box padding={{ bottom: 's' }} variant="p" color="inherit">
-                      Add address history records to track where this participant has lived.
-                    </Box>
-                  </Box>
+                editing={addressHistoryEditing}
+                // A new participant's pending addresses can only be removed, or edited inline
+                onEdit={participant ? (item) => handleEditAddress(item) : undefined}
+                onDelete={(item) =>
+                  participant
+                    ? handleDeleteAddress(item.id)
+                    : setAddressHistory((prev) => prev.filter((a) => a.id !== item.id))
                 }
+                actionsDisabled={isSubmitting}
+                emptyText="Add address history records to track where this participant has lived."
               />
             </SpaceBetween>
 

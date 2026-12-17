@@ -9,6 +9,7 @@ import { AsyncEntitySelect } from '../common/AsyncEntitySelect';
 import { GeographicAreaSelector } from '../common/GeographicAreaSelector';
 import { useGeographicAreaOptions } from '../../hooks/useGeographicAreaOptions';
 import { VenueService } from '../../services/api/venue.service';
+import { ParticipantService } from '../../services/api/participant.service';
 import { PopulationService } from '../../services/api/population.service';
 import { ActivityTypeService } from '../../services/api/activity-type.service';
 import { ParticipantRoleService } from '../../services/api/participant-role.service';
@@ -136,7 +137,7 @@ export function OptionPicker({ value, onChange, options, placeholder }: { value:
     );
 }
 
-export function RolePicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+export function RolePicker({ value, onChange, autoFocus }: { value: string; onChange: (id: string) => void; autoFocus?: boolean }) {
     const { data = [], isLoading } = useQuery({ queryKey: ['participantRoles'], queryFn: () => ParticipantRoleService.getRoles() });
     const options = data.map((r) => ({ value: r.id, label: r.name }));
     return (
@@ -147,7 +148,33 @@ export function RolePicker({ value, onChange }: { value: string; onChange: (id: 
             onChange={({ detail }) => onChange(detail.selectedOption.value ?? '')}
             filteringType="auto"
             expandToViewport
+            autoFocus={autoFocus}
             placeholder="Choose a role"
+        />
+    );
+}
+
+export function ParticipantPicker({ value, onChange, initialLabel, inTableCell = false }: {
+    value: string;
+    onChange: (id: string) => void;
+    /** Name of the initial participant, if known, so that it shows right away instead of once the options have loaded. */
+    initialLabel?: string;
+    inTableCell?: boolean;
+}) {
+    const [initialValue] = useState(value);
+    return (
+        <AsyncEntitySelect
+            value={value}
+            onChange={onChange}
+            entityType="participant"
+            fetchFunction={(params) => ParticipantService.getParticipantsFlexible(params)}
+            fetchByIdFunction={(id) => ParticipantService.getParticipantById(id)}
+            formatOption={(p) => ({ value: p.id, label: p.name, description: p.email || undefined })}
+            valueLabel={value === initialValue ? initialLabel : undefined}
+            autoFocus={inTableCell}
+            expandToViewport={inTableCell}
+            placeholder="Search for a participant"
+            ariaLabel="Select participant"
         />
     );
 }

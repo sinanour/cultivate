@@ -9,6 +9,10 @@ vi.mock('../../../hooks/useAuth', () => ({
   useAuth: () => ({ user: { role: 'ADMINISTRATOR' } }),
 }));
 
+vi.mock('../../../hooks/useNotification', () => ({
+  useNotification: () => ({ showNotification: vi.fn() }),
+}));
+
 vi.mock('../../../hooks/usePermissions', () => ({
   usePermissions: () => ({ canEdit: () => true }),
 }));

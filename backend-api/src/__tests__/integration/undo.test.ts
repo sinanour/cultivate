@@ -251,6 +251,7 @@ describe('Undo', () => {
 
     it('undoes changes to participation, venues, homes and populations', async () => {
         const { id: roleId } = await role();
+        await prisma.assignment.create({ data: { participantId: f.pA, activityId: f.actA, roleId } });
         const participants = [f.pA];
         const activities = [f.actA];
         const before = await state({ participants, activities });
@@ -261,7 +262,8 @@ describe('Undo', () => {
             ['post', `/participants/${f.pA}/populations`, { populationId: f.populationId }],
             ['delete', `/participants/${f.pA}/address-history/${before.participants[0].addressHistory[0].id}`],
             ['delete', `/activities/${f.actA}/venue-history/${before.activities[0].activityVenueHistory[0].id}`],
-            ['delete', `/activities/${f.actA}/participants/assignments/${before.activities[0].assignments[0]?.id}`],
+            ['put', `/activities/${f.actA}/participants/assignments/${before.activities[0].assignments[0].id}`, { participantId: f.pNone }],
+            ['delete', `/activities/${f.actA}/participants/assignments/${before.activities[0].assignments[0].id}`],
         ];
         for (const [method, path, body] of steps) {
             const res = await call(method, path, body);

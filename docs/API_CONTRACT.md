@@ -1175,11 +1175,13 @@ active on that date **and** the participant's period includes it (day-granular, 
 
 **Endpoint**: `PUT /activities/:activityId/participants/assignments/:assignmentId`
 
-Updates one specific assignment (participation period).
+Updates one specific assignment (participation period). Giving `participantId` moves the assignment to another
+participant, keeping its role, period and notes.
 
 **Request**:
 ```json
 {
+  "participantId": "string (UUID, optional)",
   "roleId": "string (UUID, optional)",
   "notes": "string | null (optional)",
   "effectiveFrom": "string (ISO 8601) | null (optional)",

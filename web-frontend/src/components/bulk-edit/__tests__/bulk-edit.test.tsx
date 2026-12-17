@@ -128,4 +128,14 @@ describe('useBulkEdit', () => {
         await submit(rows[0], { id: 'name', cell: () => null }, undefined);
         expect(BulkEditService.update).toHaveBeenCalledTimes(1);
     });
+
+    it('does not save a value its cell shows as invalid (CloudScape would)', async () => {
+        const update = vi.spyOn(BulkEditService, 'update').mockResolvedValue({ updated: 1, items: [] });
+        const { result } = renderHook(() => useBulkEdit<Row, 'venues'>({ entity: 'venues', queryKey: 'venues', resetOn: [1] }), { wrapper });
+        const submit = result.current.submitEdit({ name: (value) => ({ name: String(value) }) });
+        const column = { id: 'name', cell: () => null, editConfig: { editingCell: () => null, validation: () => 'Name is required' } };
+
+        await expect(submit(rows[0], column, '')).rejects.toThrow();
+        expect(update).not.toHaveBeenCalled();
+    });
 });

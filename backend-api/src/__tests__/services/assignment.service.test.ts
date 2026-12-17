@@ -216,6 +216,49 @@ describe('AssignmentService', () => {
             }));
         });
 
+        describe('changing the participant', () => {
+            const existing = { id: 'a1', activityId, participantId: 'p1', roleId: 'role-1', effectiveFrom: null, effectiveTo: null };
+            beforeEach(() => {
+                mockAssignmentRepo.findById = jest.fn().mockResolvedValue(existing);
+                mockParticipantRepo.exists = jest.fn().mockResolvedValue(true);
+            });
+
+            it('moves the assignment to the new participant, checking overlaps against their periods', async () => {
+                mockAssignmentRepo.findPeriods = jest.fn().mockResolvedValue([]);
+
+                await service.updateAssignmentById(activityId, 'a1', { participantId: 'p2' });
+
+                expect(mockParticipantRepo.exists).toHaveBeenCalledWith('p2');
+                expect(mockAssignmentRepo.findPeriods).toHaveBeenCalledWith(activityId, 'p2', 'role-1');
+                expect(mockAssignmentRepo.updateById).toHaveBeenCalledWith('a1', expect.objectContaining({ participantId: 'p2', roleId: undefined }));
+            });
+
+            it('rejects a participant who does not exist', async () => {
+                mockParticipantRepo.exists = jest.fn().mockResolvedValue(false);
+
+                await expect(service.updateAssignmentById(activityId, 'a1', { participantId: 'missing' })).rejects.toThrow('Participant not found');
+                expect(mockAssignmentRepo.updateById).not.toHaveBeenCalled();
+            });
+
+            it('rejects a participant who already has an overlapping period in the role', async () => {
+                mockAssignmentRepo.findPeriods = jest.fn().mockResolvedValue([
+                    { id: 'a2', activityId, participantId: 'p2', roleId: 'role-1', effectiveFrom: null, effectiveTo: null },
+                ]);
+
+                await expect(service.updateAssignmentById(activityId, 'a1', { participantId: 'p2' })).rejects.toThrow('already assigned');
+                expect(mockAssignmentRepo.updateById).not.toHaveBeenCalled();
+            });
+
+            it('does not look up the participant when it stays the same', async () => {
+                mockAssignmentRepo.findPeriods = jest.fn().mockResolvedValue([existing]);
+
+                await service.updateAssignmentById(activityId, 'a1', { participantId: 'p1', notes: 'x' });
+
+                expect(mockParticipantRepo.exists).not.toHaveBeenCalled();
+                expect(mockAssignmentRepo.updateById).toHaveBeenCalledWith('a1', expect.objectContaining({ participantId: undefined, notes: 'x' }));
+            });
+        });
+
         it('rejects updating an assignment that belongs to another activity', async () => {
             mockAssignmentRepo.findById = jest.fn().mockResolvedValue({ id: 'a1', activityId: 'other' });
 

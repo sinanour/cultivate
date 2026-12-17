@@ -6,8 +6,6 @@ import Header from "@cloudscape-design/components/header";
 import SpaceBetween from "@cloudscape-design/components/space-between";
 import ColumnLayout from "@cloudscape-design/components/column-layout";
 import Box from "@cloudscape-design/components/box";
-import Table from "@cloudscape-design/components/table";
-import Link from "@cloudscape-design/components/link";
 import Spinner from "@cloudscape-design/components/spinner";
 import Alert from "@cloudscape-design/components/alert";
 import Badge from "@cloudscape-design/components/badge";
@@ -19,17 +17,9 @@ import { AssignmentForm } from "./AssignmentForm";
 import { ActivityVenueHistoryTable } from "./ActivityVenueHistoryTable";
 import { ActivityVenueHistoryForm } from "./ActivityVenueHistoryForm";
 import { usePermissions } from "../../hooks/usePermissions";
-import { useAuth } from "../../hooks/useAuth";
-import { ParticipantDisplay } from "../common/ParticipantDisplay";
 import { formatDate } from "../../utils/date.utils";
-import {
-  countCurrentParticipants,
-  formatJoinedDate,
-  formatLeftDate,
-  hasLeftActivity,
-  isPastParticipant,
-} from "../../utils/assignment-period.utils";
-import { renderPopulationBadges } from "../../utils/population-badge.utils";
+import { countCurrentParticipants } from "../../utils/assignment-period.utils";
+import { AssignmentTable } from "./AssignmentTable";
 import { ResponsiveButton } from "../common/ResponsiveButton";
 import { PullToRefreshWrapper } from "../common/PullToRefreshWrapper";
 import {
@@ -39,13 +29,11 @@ import {
 import ButtonDropdown from "@cloudscape-design/components/button-dropdown";
 import { ConfirmationDialog } from "../common/ConfirmationDialog";
 import { MergeInitiationModal } from "../merge/MergeInitiationModal";
-import styles from "./ActivityDetail.module.scss";
 
 export function ActivityDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { canEdit } = usePermissions();
-  const { user } = useAuth();
   const queryClient = useQueryClient();
 
   const [isAssignmentFormOpen, setIsAssignmentFormOpen] = useState(false);
@@ -391,16 +379,6 @@ export function ActivityDetail() {
 
   const existingDates = venueHistory.map((v) => v.effectiveFrom);
 
-  // Participants who have left the activity or died are greyed out
-  const pastLinkClassNames = (item: Assignment) =>
-    isPastParticipant(item, activity) ? { root: styles.pastLink } : undefined;
-  const renderText = (item: Assignment, text: string) =>
-    isPastParticipant(item, activity) ? (
-      <span className={styles.pastText}>{text}</span>
-    ) : (
-      text
-    );
-
   return (
     <PullToRefreshWrapper onRefresh={handlePullToRefresh}>
       <SpaceBetween size="l">
@@ -542,8 +520,17 @@ export function ActivityDetail() {
         <ActivityVenueHistoryTable
           venueHistory={venueHistory}
           activityStartDate={activity.startDate}
-          onEdit={handleEditVenue}
-          onDelete={handleDeleteVenue}
+          onEdit={canEdit() ? (record) => handleEditVenue(record.id) : undefined}
+          onDelete={canEdit() ? (record) => handleDeleteVenue(record.id) : undefined}
+          editing={
+            canEdit()
+              ? {
+                  onUpdate: (record, changes) =>
+                    ActivityService.updateActivityVenue(id!, record.id, changes.venueId, changes.effectiveFrom),
+                  refresh: refetchVenueHistory,
+                }
+              : undefined
+          }
           loading={isLoadingVenues}
           header={
             <Header
@@ -564,8 +551,9 @@ export function ActivityDetail() {
           }
         />
 
-        <Table
-          wrapLines={false}
+        <AssignmentTable
+          assignments={assignments}
+          activity={activity}
           header={
             <Header
               variant="h3"
@@ -583,130 +571,17 @@ export function ActivityDetail() {
               Assigned Participants
             </Header>
           }
-          columnDefinitions={[
-            {
-              id: "participant",
-              header: "Participant",
-              cell: (item) => {
-                // For PII_RESTRICTED users, show participant ID if name is null
-                const displayContent = item.participant ? (
-                  <ParticipantDisplay
-                    participant={item.participant}
-                    currentUserRole={user?.role || "READ_ONLY"}
-                  />
-                ) : user?.role === "PII_RESTRICTED" ? (
-                  item.participantId
-                ) : (
-                  "Unknown"
-                );
-
-                return (
-                  <>
-                    <Link
-                      href={`/participants/${item.participantId}`}
-                      styleClassNames={pastLinkClassNames(item)}
-                    >
-                      {isPastParticipant(item, activity) ? (
-                        <span className={styles.pastName}>
-                          {displayContent}
-                        </span>
-                      ) : (
-                        displayContent
-                      )}
-                    </Link>
-                    {item.participant &&
-                      renderPopulationBadges(item.participant.populations)}
-                  </>
-                );
-              },
-            },
-            {
-              id: "ageCohort",
-              header: "Age Cohort",
-              cell: (item) =>
-                renderText(item, item.participant?.ageCohort || "Unknown"),
-            },
-            {
-              id: "email",
-              header: "Email",
-              cell: (item) =>
-                item.participant?.email ? (
-                  <Link
-                    href={`mailto:${item.participant.email}`}
-                    external
-                    styleClassNames={pastLinkClassNames(item)}
-                  >
-                    {item.participant.email}
-                  </Link>
-                ) : (
-                  renderText(item, "-")
-                ),
-            },
-            {
-              id: "phone",
-              header: "Phone",
-              cell: (item) =>
-                item.participant?.phone ? (
-                  <Link
-                    href={`tel:${item.participant.phone}`}
-                    external
-                    styleClassNames={pastLinkClassNames(item)}
-                  >
-                    {item.participant.phone}
-                  </Link>
-                ) : (
-                  renderText(item, "-")
-                ),
-            },
-            {
-              id: "role",
-              header: "Role",
-              cell: (item) => renderText(item, item.role?.name || "-"),
-            },
-            {
-              id: "joined",
-              header: "Joined",
-              cell: (item) => renderText(item, formatJoinedDate(item)),
-            },
-            {
-              id: "left",
-              header: "Left",
-              cell: (item) => {
-                const text = formatLeftDate(item, activity);
-                return hasLeftActivity(item, activity) ? (
-                  <Badge color="grey">{text}</Badge>
-                ) : (
-                  renderText(item, text)
-                );
-              },
-            },
-            {
-              id: "actions",
-              header: "Actions",
-              minWidth: 160,
-              cell: (item) =>
-                canEdit() && (
-                  <ButtonDropdown
-                    variant="normal"
-                    expandToViewport
-                    mainAction={{
-                      text: "Edit",
-                      onClick: () => handleEditAssignment(item.id),
-                    }}
-                    items={[
-                      {
-                        id: "delete",
-                        text: "Remove",
-                        iconName: "remove",
-                      },
-                    ]}
-                    onItemClick={() => handleRemoveAssignment(item.id)}
-                    ariaLabel="Assignment actions"
-                  />
-                ),
-            },
-          ]}
-          items={assignments}
+          editing={
+            canEdit()
+              ? {
+                  onUpdate: (assignment, changes) =>
+                    AssignmentService.updateAssignmentById(id!, assignment.id, changes),
+                  refresh: refetchAssignments,
+                }
+              : undefined
+          }
+          onEdit={canEdit() ? (item) => handleEditAssignment(item.id) : undefined}
+          onDelete={canEdit() ? (item) => handleRemoveAssignment(item.id) : undefined}
           empty={
             <Box textAlign="center" color="inherit">
               <b>No assignments</b>

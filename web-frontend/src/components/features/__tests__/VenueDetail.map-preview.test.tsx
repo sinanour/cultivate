@@ -26,6 +26,10 @@ vi.mock('leaflet', () => ({
     },
 }));
 
+vi.mock('../../../hooks/useNotification', () => ({
+  useNotification: () => ({ showNotification: vi.fn() }),
+}));
+
 // Mock services
 vi.mock('../../../services/api/venue.service');
 vi.mock('../../../services/api/geographic-area.service');

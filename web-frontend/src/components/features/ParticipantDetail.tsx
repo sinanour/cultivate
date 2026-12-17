@@ -8,7 +8,6 @@ import ColumnLayout from '@cloudscape-design/components/column-layout';
 import Box from '@cloudscape-design/components/box';
 import Spinner from '@cloudscape-design/components/spinner';
 import Alert from '@cloudscape-design/components/alert';
-import Table from '@cloudscape-design/components/table';
 import Link from '@cloudscape-design/components/link';
 import Badge from '@cloudscape-design/components/badge';
 import ButtonDropdown from '@cloudscape-design/components/button-dropdown';
@@ -17,6 +16,7 @@ import { ParticipantAddressHistoryService } from '../../services/api/participant
 import { ParticipantPopulationService } from '../../services/api/population.service';
 import { AddressHistoryTable } from './AddressHistoryTable';
 import { AddressHistoryForm } from './AddressHistoryForm';
+import { ParticipantActivitiesTable } from './ParticipantActivitiesTable';
 import { usePermissions } from '../../hooks/usePermissions';
 import { useAuth } from '../../hooks/useAuth';
 import { ParticipantDisplay } from '../common/ParticipantDisplay';
@@ -193,16 +193,6 @@ export function ParticipantDetail() {
     ]);
   }, [id, queryClient, refetch, refetchAddressHistory, refetchActivities, refetchPopulations]);
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'PLANNED': return 'blue';
-      case 'ACTIVE': return 'green';
-      case 'COMPLETED': return 'grey';
-      case 'CANCELLED': return 'red';
-      default: return 'grey';
-    }
-  };
-
   if (isLoading) {
     return (
       <Box textAlign="center" padding="xxl">
@@ -349,8 +339,17 @@ export function ParticipantDetail() {
       {user?.role !== 'PII_RESTRICTED' && (
         <AddressHistoryTable
           addressHistory={addressHistory}
-          onEdit={handleEditAddress}
-          onDelete={handleDeleteAddress}
+          onEdit={canEdit() ? handleEditAddress : undefined}
+          onDelete={canEdit() ? (record) => handleDeleteAddress(record.id) : undefined}
+          editing={
+            canEdit()
+              ? {
+                  onUpdate: (record, changes) =>
+                    ParticipantAddressHistoryService.updateAddressHistory(id!, record.id, changes),
+                  refresh: refetchAddressHistory,
+                }
+              : undefined
+          }
           loading={isLoadingHistory}
           header={
             <Header
@@ -369,80 +368,11 @@ export function ParticipantDetail() {
         />
       )}
 
-      <Table
-        wrapLines={false}
-        header={<Header variant="h3">Activities</Header>}
-        columnDefinitions={[
-          {
-            id: 'activity',
-            header: 'Activity',
-            cell: (item) => (
-              <Link href={`/activities/${item.activityId}`}>
-                {item.activity?.name || 'Unknown'}
-              </Link>
-            ),
-          },
-          {
-            id: 'type',
-            header: 'Type',
-            cell: (item) => item.activity?.activityType?.name || '-',
-          },
-          {
-            id: 'role',
-            header: 'Role',
-            cell: (item) => item.role?.name || '-',
-          },
-          {
-            id: 'status',
-            header: 'Status',
-            cell: (item) => item.activity ? (
-              <Badge color={getStatusColor(item.activity.status)}>
-                {item.activity.status}
-              </Badge>
-            ) : '-',
-          },
-          {
-            id: 'dates',
-            header: 'Dates',
-            cell: (item) => {
-              if (!item.activity) return '-';
-              if (item.activity.isOngoing) {
-                return `${formatDate(item.activity.startDate)} - Ongoing`;
-              }
-              return `${formatDate(item.activity.startDate)} - ${formatDate(item.activity.endDate)}`;
-            },
-          },
-          {
-            id: 'participation',
-            header: 'Participation',
-            cell: (item) => {
-              // Participation period within the activity (null = activity start/end)
-              if (!item.effectiveFrom && !item.effectiveTo) return 'Entire activity';
-              const from = item.effectiveFrom ? formatDate(item.effectiveFrom) : formatDate(item.activity?.startDate);
-              const to = item.effectiveTo
-                ? formatDate(item.effectiveTo)
-                : item.activity?.endDate
-                  ? formatDate(item.activity.endDate)
-                  : 'Ongoing';
-              return `${from} - ${to}`;
-            },
-          },
-          {
-            id: 'notes',
-            header: 'Notes',
-            cell: (item) => item.notes || '-',
-          },
-        ]}
-        items={activities}
+      <ParticipantActivitiesTable
+        assignments={activities}
         loading={isLoadingActivities}
-        empty={
-          <Box textAlign="center" color="inherit">
-            <b>No activities</b>
-            <Box padding={{ bottom: 's' }} variant="p" color="inherit">
-              This participant is not assigned to any activities.
-            </Box>
-          </Box>
-        }
+        canEdit={canEdit()}
+        refresh={refetchActivities}
       />
 
       <AddressHistoryForm

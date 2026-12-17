@@ -47,20 +47,10 @@ import { BulkActions } from "../bulk-edit/BulkActions";
 import { useRowContextMenu } from "../bulk-edit/useRowContextMenu";
 import { BulkEditModal } from "../bulk-edit/BulkEditModal";
 import { MergeInitiationModal } from "../merge/MergeInitiationModal";
-import { PopulationPicker } from "../bulk-edit/pickers";
 import { participantBulkFields } from "../bulk-edit/bulkEditFields";
-import {
-  dateEdit,
-  multiEdit,
-  optionalText,
-  textEdit,
-  textValue,
-  toDay,
-} from "../bulk-edit/inlineEditors";
-import {
-  dateOfBirthError,
-  dateOfDeathError,
-} from "../../utils/age-cohort.utils";
+import { participantChanges, participantEdits } from "../bulk-edit/recordColumns";
+
+const edits = participantEdits<Participant>((p) => p);
 
 const ITEMS_PER_PAGE = 100;
 
@@ -321,26 +311,7 @@ export function ParticipantList() {
   });
   const submitEdit = bulk.submitEdit({
     venueName: (value) => (value ? { currentHomeVenueId: String(value) } : undefined),
-    name: (value) => ({ name: textValue(value) }),
-    email: (value) => ({ email: optionalText(value) }),
-    phone: (value) => ({ phone: optionalText(value) }),
-    // The age cohort is calculated from these dates, so editing it sets the one that decides it: the date of death of
-    // deceased participants (clearing it makes them living again), and the date of birth of everyone else.
-    ageCohort: (value, item) => ({
-      [item.dateOfDeath ? "dateOfDeath" : "dateOfBirth"]:
-        textValue(value) || null,
-    }),
-    populations: (value, item) => {
-      const after = value as string[];
-      const before = (item.populations ?? []).map((p) => p.id);
-      const added = after.filter((id) => !before.includes(id));
-      const removed = before.filter((id) => !after.includes(id));
-      if (!added.length && !removed.length) return undefined;
-      return {
-        ...(added.length ? { addPopulationIds: added } : {}),
-        ...(removed.length ? { removePopulationIds: removed } : {}),
-      };
-    },
+    ...participantChanges,
   });
 
   const currentVenue = useCurrentVenueColumns<Participant>({
@@ -481,12 +452,7 @@ export function ParticipantList() {
                   </CellLink>
                 ),
                 sortingField: "name",
-                editConfig: canEdit()
-                  ? textEdit<Participant>("Name", (p) => p.name, {
-                      required: true,
-                      maxLength: 200,
-                    })
-                  : undefined,
+                editConfig: canEdit() ? edits.name : undefined,
               },
               {
                 id: "ageCohort",
@@ -494,20 +460,7 @@ export function ParticipantList() {
                 width: 160,
                 cell: (item) => item.ageCohort || "Unknown",
                 sortingField: "ageCohort",
-                editConfig: canEdit()
-                  ? dateEdit<Participant>(
-                      "Date of birth or death",
-                      (p) => p.dateOfDeath || p.dateOfBirth,
-                      {
-                        constraintText: (p) =>
-                          p.dateOfDeath ? "Date of Death" : "Date of Birth",
-                        validate: (v, p) =>
-                          p.dateOfDeath
-                            ? dateOfDeathError(v, toDay(p.dateOfBirth))
-                            : dateOfBirthError(v),
-                      },
-                    )
-                  : undefined,
+                editConfig: canEdit() ? edits.ageCohort : undefined,
               },
               {
                 id: "populations",
@@ -517,20 +470,7 @@ export function ParticipantList() {
                 minWidth: 240, // room for the population picker
                 cell: (item) =>
                   renderPopulationBadges(item.populations, false) ?? "-",
-                editConfig: canEdit()
-                  ? multiEdit<Participant>(
-                      "Populations",
-                      (p) => (p.populations ?? []).map(({ id }) => id),
-                      (value, setValue, participant) => (
-                        <PopulationPicker
-                          value={value}
-                          onChange={setValue}
-                          initialPopulations={participant.populations}
-                          inTableCell
-                        />
-                      ),
-                    )
-                  : undefined,
+                editConfig: canEdit() ? edits.populations : undefined,
               },
               {
                 id: "email",
@@ -547,14 +487,7 @@ export function ParticipantList() {
                     "-"
                   ),
                 sortingField: "email",
-                editConfig: canEdit()
-                  ? textEdit<Participant>("Email", (p) => p.email, {
-                      validate: (v) =>
-                        /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
-                          ? undefined
-                          : "Enter a valid email address",
-                    })
-                  : undefined,
+                editConfig: canEdit() ? edits.email : undefined,
               },
               {
                 id: "phone",
@@ -571,11 +504,7 @@ export function ParticipantList() {
                   ) : (
                     "-"
                   ),
-                editConfig: canEdit()
-                  ? textEdit<Participant>("Phone", (p) => p.phone, {
-                      maxLength: 20,
-                    })
-                  : undefined,
+                editConfig: canEdit() ? edits.phone : undefined,
               },
               ...currentVenue.columns,
               {
