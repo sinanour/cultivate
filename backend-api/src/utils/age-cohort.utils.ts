@@ -5,6 +5,7 @@
  * and converting cohort filters to database query conditions.
  */
 
+import { Prisma } from '@prisma/client';
 import { AgeCohort } from './constants';
 
 export { AgeCohort } from './constants';
@@ -140,7 +141,7 @@ export function convertCohortToDateRange(
 export function buildAgeCohortFilter(
     cohorts: AgeCohort[],
     referenceDate: Date = new Date()
-): any {
+): Prisma.ParticipantWhereInput {
     if (cohorts.length === 0) {
         return {};
     }
@@ -161,7 +162,7 @@ export function buildAgeCohortFilter(
             return { dateOfBirth: null };
         }
 
-        const condition: any = {};
+        const condition: Prisma.DateTimeNullableFilter = {};
 
         if (range.min && range.max) {
             // Range with both boundaries
@@ -250,12 +251,13 @@ export function getEvaluationDate(period: string, periodDate: Date): Date {
             // Use the specific day
             return new Date(periodDate);
 
-        case 'WEEK':
+        case 'WEEK': {
             // Use the last day of the week (Sunday)
             const lastDayOfWeek = new Date(periodDate);
             const dayOfWeek = periodDate.getDay();
             lastDayOfWeek.setDate(periodDate.getDate() + (6 - dayOfWeek));
             return lastDayOfWeek;
+        }
 
         case 'MONTH':
             // Use the last day of the month

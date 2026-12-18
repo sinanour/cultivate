@@ -200,7 +200,7 @@ describe('Activity Notes Field', () => {
             expect(response.status).toBe(200);
             expect(response.body.success).toBe(true);
 
-            const activityWithNotes = response.body.data.find((a: any) => a.id === activityId);
+            const activityWithNotes = response.body.data.find((a: { id: string; notes: string | null }) => a.id === activityId);
             expect(activityWithNotes).toBeDefined();
             expect(activityWithNotes.notes).toBe('Notes for list test');
         });

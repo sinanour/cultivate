@@ -2,11 +2,25 @@ import { NextFunction, Response } from 'express';
 import { UserRole } from '@prisma/client';
 import { Snapshot, UndoEntity, UndoService } from '../services/undo.service';
 import { AuthenticatedRequest } from '../types/express.types';
+import { logger } from '../utils/logger';
 
 /** Requests with the same value in this header are one change to the user, such as everything one form saves. */
 export const CHANGE_GROUP_HEADER = 'x-change-group';
 
 type Params = Record<string, string>;
+
+/** The request body fields the routes below read. They come from the client, so any of them may be missing. */
+interface RequestBody {
+    ids?: unknown;
+    sourceId?: unknown;
+    destinationVenueId?: unknown;
+    activities?: unknown;
+}
+
+/** A JSON response, of which only the fields read here are typed. */
+interface ResponseBody {
+    data?: { id?: unknown; committed?: unknown };
+}
 
 /** A request that changes data and can be undone. */
 interface UndoableRoute {
@@ -14,11 +28,11 @@ interface UndoableRoute {
     /** Describes the change; "%" stands for the records, e.g. `venue “Town Hall”` or `12 venues`. */
     label: string;
     /** The records the request changes. Omitted when it creates one, whose ID is in the response. */
-    ids?: (params: Params, body: any) => unknown;
+    ids?: (params: Params, body: RequestBody | undefined) => unknown;
     /** Also restore the rows that refer to the records (merges move them). */
     withReferring?: boolean;
     /** Records of other kinds that the request may change too, such as activities a venue move completes. */
-    related?: (params: Params, body: any) => Array<[UndoEntity, unknown]>;
+    related?: (params: Params, body: RequestBody | undefined) => Array<[UndoEntity, unknown]>;
 }
 
 /** A request that cannot be undone. It leaves the user nothing to undo, as it is their most recent change now. */
@@ -27,7 +41,7 @@ interface FinalRoute {
     /** Another user whose role or areas change, who may no longer undo their own last change. */
     affectedUser?: (params: Params) => string;
     /** Whether a successful response means that anything changed. Default: it does. */
-    changed?: (response: any) => boolean;
+    changed?: (response: ResponseBody | undefined) => boolean;
 }
 
 type Route = UndoableRoute | FinalRoute;
@@ -83,7 +97,7 @@ const ROUTES: Array<[method: string, path: string, route: Route]> = [
             ids: (p, body) => [p.id, body?.destinationVenueId],
             withReferring: true,
             related: (_p, body) => [
-                ['activity', Array.isArray(body?.activities) ? body.activities.filter((a: any) => a?.action !== 'move').map((a: any) => a?.id) : []],
+                ['activity', Array.isArray(body?.activities) ? body.activities.filter((a: { action?: unknown } | null) => a?.action !== 'move').map((a: { id?: unknown } | null) => a?.id) : []],
             ],
         },
     ],
@@ -184,7 +198,7 @@ export class UndoRecorderMiddleware {
             try {
                 before = await snapshot(ids);
             } catch (error) {
-                console.error('Failed to prepare undo:', error);
+                logger.error('Failed to prepare undo:', error);
             }
             const header = req.headers[CHANGE_GROUP_HEADER];
             const groupId = typeof header === 'string' && header.length <= 64 ? header : undefined;
@@ -207,18 +221,18 @@ export class UndoRecorderMiddleware {
             if (res.statusCode < 200 || res.statusCode >= 300) return send(body);
             void work(body)
                 .catch(async (error) => {
-                    console.error('Failed to record undo:', error);
+                    logger.error('Failed to record undo:', error);
                     // Undoing the change before this one would not be what the user expects
                     await this.undoService.clear([userId]);
                 })
-                .catch((error) => console.error('Failed to clear undo:', error))
+                .catch((error) => logger.error('Failed to clear undo:', error))
                 .then(() => send(body));
             return res;
         }) as Response['send'];
     }
 }
 
-const parse = (body: unknown): any => (typeof body === 'string' ? JSON.parse(body) : undefined);
+const parse = (body: unknown): ResponseBody | undefined => (typeof body === 'string' ? JSON.parse(body) : undefined);
 
 function createdId(body: unknown): string {
     const id = parse(body)?.data?.id;

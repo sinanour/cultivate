@@ -7,7 +7,8 @@ import { AnalyticsService, type ActivityLifecycleData } from '../../services/api
 import { GroupedBarChart } from '../common/GroupedBarChart';
 import { LoadingSpinner } from '../common/LoadingSpinner';
 import { useDebouncedLoading } from '../../hooks/useDebouncedLoading';
-import { InteractiveLegend, useInteractiveLegend, type LegendItem } from '../common/InteractiveLegend';
+import { InteractiveLegend, type LegendItem } from '../common/InteractiveLegend';
+import { useInteractiveLegend } from '../../hooks/useInteractiveLegend';
 
 // LocalStorage key for lifecycle chart view mode
 const LIFECYCLE_CHART_VIEW_MODE_KEY = 'lifecycleChartViewMode';

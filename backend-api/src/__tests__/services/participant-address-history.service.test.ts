@@ -1,8 +1,10 @@
 import { ParticipantService } from '../../services/participant.service';
 import { ParticipantRepository } from '../../repositories/participant.repository';
 import { ParticipantAddressHistoryRepository } from '../../repositories/participant-address-history.repository';
+import { AssignmentRepository } from '../../repositories/assignment.repository';
 import { GeographicAuthorizationService } from '../../services/geographic-authorization.service';
 import { PrismaClient } from '@prisma/client';
+import { stub } from '../utils/stub';
 
 jest.mock('../../services/geographic-authorization.service');
 
@@ -12,14 +14,14 @@ describe('ParticipantService - Address History', () => {
     let addressHistoryRepository: ParticipantAddressHistoryRepository;
     let mockGeographicAuthService: jest.Mocked<GeographicAuthorizationService>;
     let prisma: PrismaClient;
-    let assignmentRepository: any;
+    let assignmentRepository: AssignmentRepository;
 
     beforeEach(() => {
         prisma = new PrismaClient();
         participantRepository = new ParticipantRepository(prisma);
         addressHistoryRepository = new ParticipantAddressHistoryRepository(prisma);
-        mockGeographicAuthService = new GeographicAuthorizationService(null as any, null as any, null as any) as jest.Mocked<GeographicAuthorizationService>;
-        assignmentRepository = {} as any; // Mock assignment repository for tests
+        mockGeographicAuthService = new GeographicAuthorizationService(stub(), stub(), stub()) as jest.Mocked<GeographicAuthorizationService>;
+        assignmentRepository = stub({}); // Not used by these tests
         service = new ParticipantService(participantRepository, addressHistoryRepository, assignmentRepository, prisma, mockGeographicAuthService);
     });
 
@@ -32,8 +34,8 @@ describe('ParticipantService - Address History', () => {
                 { id: 'history-1', participantId: 'participant-1', venueId: 'venue-1', effectiveFrom: new Date('2023-01-01'), createdAt: new Date() },
             ];
 
-            jest.spyOn(participantRepository, 'findById').mockResolvedValue(participant as any);
-            jest.spyOn(addressHistoryRepository, 'findByParticipantId').mockResolvedValue(history as any);
+            jest.spyOn(participantRepository, 'findById').mockResolvedValue(stub(participant));
+            jest.spyOn(addressHistoryRepository, 'findByParticipantId').mockResolvedValue(history);
 
             const result = await service.getAddressHistory('participant-1');
 
@@ -56,10 +58,10 @@ describe('ParticipantService - Address History', () => {
             const effectiveFrom = new Date('2023-01-01');
             const created = { id: 'history-1', participantId: 'participant-1', venueId: 'venue-1', effectiveFrom, createdAt: new Date() };
 
-            jest.spyOn(participantRepository, 'findById').mockResolvedValue(participant as any);
-            jest.spyOn(prisma.venue, 'findUnique').mockResolvedValue(venue as any);
+            jest.spyOn(participantRepository, 'findById').mockResolvedValue(stub(participant));
+            jest.spyOn(prisma.venue, 'findUnique').mockResolvedValue(stub(venue));
             jest.spyOn(addressHistoryRepository, 'hasDuplicateEffectiveFrom').mockResolvedValue(false);
-            jest.spyOn(addressHistoryRepository, 'create').mockResolvedValue(created as any);
+            jest.spyOn(addressHistoryRepository, 'create').mockResolvedValue(created);
 
             const result = await service.createAddressHistory('participant-1', { venueId: 'venue-1', effectiveFrom });
 
@@ -82,7 +84,7 @@ describe('ParticipantService - Address History', () => {
         it('should throw error for non-existent venue', async () => {
             const participant = { id: 'participant-1', name: 'John Doe', email: 'john@example.com' };
 
-            jest.spyOn(participantRepository, 'findById').mockResolvedValue(participant as any);
+            jest.spyOn(participantRepository, 'findById').mockResolvedValue(stub(participant));
             jest.spyOn(prisma.venue, 'findUnique').mockResolvedValue(null);
 
             await expect(
@@ -94,8 +96,8 @@ describe('ParticipantService - Address History', () => {
             const participant = { id: 'participant-1', name: 'John Doe', email: 'john@example.com' };
             const venue = { id: 'venue-1', name: 'Venue 1', address: '123 Main St' };
 
-            jest.spyOn(participantRepository, 'findById').mockResolvedValue(participant as any);
-            jest.spyOn(prisma.venue, 'findUnique').mockResolvedValue(venue as any);
+            jest.spyOn(participantRepository, 'findById').mockResolvedValue(stub(participant));
+            jest.spyOn(prisma.venue, 'findUnique').mockResolvedValue(stub(venue));
             jest.spyOn(addressHistoryRepository, 'hasDuplicateEffectiveFrom').mockResolvedValue(true);
 
             await expect(
@@ -111,10 +113,10 @@ describe('ParticipantService - Address History', () => {
             const venue = { id: 'venue-2', name: 'Venue 2', address: '456 Oak St' };
             const updated = { ...history, venueId: 'venue-2' };
 
-            jest.spyOn(participantRepository, 'findById').mockResolvedValue(participant as any);
-            jest.spyOn(addressHistoryRepository, 'findById').mockResolvedValue(history as any);
-            jest.spyOn(prisma.venue, 'findUnique').mockResolvedValue(venue as any);
-            jest.spyOn(addressHistoryRepository, 'update').mockResolvedValue(updated as any);
+            jest.spyOn(participantRepository, 'findById').mockResolvedValue(stub(participant));
+            jest.spyOn(addressHistoryRepository, 'findById').mockResolvedValue(history);
+            jest.spyOn(prisma.venue, 'findUnique').mockResolvedValue(stub(venue));
+            jest.spyOn(addressHistoryRepository, 'update').mockResolvedValue(updated);
 
             const result = await service.updateAddressHistory('participant-1', 'history-1', { venueId: 'venue-2' });
 
@@ -133,7 +135,7 @@ describe('ParticipantService - Address History', () => {
         it('should throw error for non-existent address history', async () => {
             const participant = { id: 'participant-1', name: 'John Doe', email: 'john@example.com' };
 
-            jest.spyOn(participantRepository, 'findById').mockResolvedValue(participant as any);
+            jest.spyOn(participantRepository, 'findById').mockResolvedValue(stub(participant));
             jest.spyOn(addressHistoryRepository, 'findById').mockResolvedValue(null);
 
             await expect(
@@ -145,8 +147,8 @@ describe('ParticipantService - Address History', () => {
             const participant = { id: 'participant-1', name: 'John Doe', email: 'john@example.com' };
             const history = { id: 'history-1', participantId: 'participant-2', venueId: 'venue-1', effectiveFrom: new Date('2023-01-01'), createdAt: new Date() };
 
-            jest.spyOn(participantRepository, 'findById').mockResolvedValue(participant as any);
-            jest.spyOn(addressHistoryRepository, 'findById').mockResolvedValue(history as any);
+            jest.spyOn(participantRepository, 'findById').mockResolvedValue(stub(participant));
+            jest.spyOn(addressHistoryRepository, 'findById').mockResolvedValue(history);
 
             await expect(
                 service.updateAddressHistory('participant-1', 'history-1', { venueId: 'venue-2' })
@@ -158,8 +160,8 @@ describe('ParticipantService - Address History', () => {
             const history = { id: 'history-1', participantId: 'participant-1', venueId: 'venue-1', effectiveFrom: new Date('2023-01-01'), createdAt: new Date() };
             const newEffectiveFrom = new Date('2023-02-01');
 
-            jest.spyOn(participantRepository, 'findById').mockResolvedValue(participant as any);
-            jest.spyOn(addressHistoryRepository, 'findById').mockResolvedValue(history as any);
+            jest.spyOn(participantRepository, 'findById').mockResolvedValue(stub(participant));
+            jest.spyOn(addressHistoryRepository, 'findById').mockResolvedValue(history);
             jest.spyOn(addressHistoryRepository, 'hasDuplicateEffectiveFrom').mockResolvedValue(true);
 
             await expect(
@@ -173,8 +175,8 @@ describe('ParticipantService - Address History', () => {
             const participant = { id: 'participant-1', name: 'John Doe', email: 'john@example.com' };
             const history = { id: 'history-1', participantId: 'participant-1', venueId: 'venue-1', effectiveFrom: new Date('2023-01-01'), createdAt: new Date() };
 
-            jest.spyOn(participantRepository, 'findById').mockResolvedValue(participant as any);
-            jest.spyOn(addressHistoryRepository, 'findById').mockResolvedValue(history as any);
+            jest.spyOn(participantRepository, 'findById').mockResolvedValue(stub(participant));
+            jest.spyOn(addressHistoryRepository, 'findById').mockResolvedValue(history);
             jest.spyOn(addressHistoryRepository, 'delete').mockResolvedValue(undefined);
 
             await service.deleteAddressHistory('participant-1', 'history-1');
@@ -193,7 +195,7 @@ describe('ParticipantService - Address History', () => {
         it('should throw error for non-existent address history', async () => {
             const participant = { id: 'participant-1', name: 'John Doe', email: 'john@example.com' };
 
-            jest.spyOn(participantRepository, 'findById').mockResolvedValue(participant as any);
+            jest.spyOn(participantRepository, 'findById').mockResolvedValue(stub(participant));
             jest.spyOn(addressHistoryRepository, 'findById').mockResolvedValue(null);
 
             await expect(
@@ -205,8 +207,8 @@ describe('ParticipantService - Address History', () => {
             const participant = { id: 'participant-1', name: 'John Doe', email: 'john@example.com' };
             const history = { id: 'history-1', participantId: 'participant-2', venueId: 'venue-1', effectiveFrom: new Date('2023-01-01'), createdAt: new Date() };
 
-            jest.spyOn(participantRepository, 'findById').mockResolvedValue(participant as any);
-            jest.spyOn(addressHistoryRepository, 'findById').mockResolvedValue(history as any);
+            jest.spyOn(participantRepository, 'findById').mockResolvedValue(stub(participant));
+            jest.spyOn(addressHistoryRepository, 'findById').mockResolvedValue(history);
 
             await expect(
                 service.deleteAddressHistory('participant-1', 'history-1')

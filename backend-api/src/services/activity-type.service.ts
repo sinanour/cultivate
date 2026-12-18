@@ -36,7 +36,7 @@ export class ActivityTypeService {
         private activityCategoryRepository: ActivityCategoryRepository
     ) { }
 
-    private addComputedFields(activityType: any) {
+    private addComputedFields<T extends { name: string }>(activityType: T): T & { isPredefined: boolean } {
         return {
             ...activityType,
             isPredefined: this.PREDEFINED_TYPES.includes(activityType.name),

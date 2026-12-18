@@ -7,6 +7,6 @@ export interface ImportResult {
 
 export interface ImportError {
     row: number;
-    data: Record<string, any>;
+    data: Record<string, unknown>;
     errors: string[];
 }

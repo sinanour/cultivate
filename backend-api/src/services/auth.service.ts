@@ -150,7 +150,7 @@ export class AuthService {
                   displayName: user.displayName,
               },
           };
-      } catch (error) {
+      } catch {
           throw new Error('Invalid refresh token');
       }
   }
@@ -175,7 +175,7 @@ export class AuthService {
     validateAccessToken(token: string): TokenPayload {
         try {
             return this.verifyToken<TokenPayload>(token);
-        } catch (error) {
+        } catch {
             throw new Error('Invalid or expired token');
         }
     }
@@ -225,7 +225,7 @@ export class AuthService {
         let payload: PasswordResetTokenPayload;
         try {
             payload = this.verifyToken<PasswordResetTokenPayload>(token);
-        } catch (error) {
+        } catch {
             throw new Error('Invalid or expired reset token');
         }
 

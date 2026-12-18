@@ -2,6 +2,7 @@ import { AuthService } from '../../services/auth.service';
 import { UserRepository } from '../../repositories/user.repository';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
+import { stub } from '../utils/stub';
 
 // Mock dependencies
 jest.mock('../../repositories/user.repository');
@@ -13,7 +14,7 @@ describe('AuthService', () => {
     let mockUserRepository: jest.Mocked<UserRepository>;
 
     beforeEach(() => {
-        mockUserRepository = new UserRepository(null as any) as jest.Mocked<UserRepository>;
+        mockUserRepository = new UserRepository(stub()) as jest.Mocked<UserRepository>;
         authService = new AuthService(mockUserRepository);
         jest.clearAllMocks();
     });

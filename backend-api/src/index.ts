@@ -80,6 +80,7 @@ import { SavedReportRepository } from './repositories/saved-report.repository';
 import { SavedReportService } from './services/saved-report.service';
 import { SavedReportRoutes } from './routes/saved-report.routes';
 import { parseTrustProxy } from './utils/trust-proxy.utils';
+import { logger } from './utils/logger';
 
 // Load environment variables
 dotenv.config();
@@ -315,13 +316,13 @@ app.use(ErrorHandlerMiddleware.handle());
 
 // Graceful shutdown
 process.on('SIGINT', async () => {
-  console.log('Shutting down gracefully...');
+  logger.info('Shutting down gracefully...');
   await disconnectPrisma();
   process.exit(0);
 });
 
 process.on('SIGTERM', async () => {
-  console.log('Shutting down gracefully...');
+  logger.info('Shutting down gracefully...');
   await disconnectPrisma();
   process.exit(0);
 });
@@ -329,8 +330,7 @@ process.on('SIGTERM', async () => {
 // Start server only if not in test environment
 if (process.env.NODE_ENV !== 'test') {
   app.listen(PORT, () => {
-    // eslint-disable-next-line no-console
-    console.log(`Server is running on port ${PORT}`);
+    logger.info(`Server is running on port ${PORT}`);
   });
 }
 

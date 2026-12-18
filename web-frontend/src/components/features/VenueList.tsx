@@ -400,7 +400,7 @@ export function VenueList() {
                       iconName: "edit"
                     }}
                     items={[{ id: "remove", text: "Remove", iconName: "remove", ariaLabel: `Remove ${displayName}` }]}
-                    onItemClick={({ }) => handleDelete(item)}
+                    onItemClick={() => handleDelete(item)}
                     ariaLabel={`Edit ${displayName}`}
                   />);
               },

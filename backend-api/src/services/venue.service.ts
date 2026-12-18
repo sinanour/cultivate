@@ -1,10 +1,10 @@
-import { Venue, VenueType } from '@prisma/client';
+import { Prisma, Venue, VenueType } from '@prisma/client';
 import { VenueRepository } from '../repositories/venue.repository';
 import { GeographicAreaRepository } from '../repositories/geographic-area.repository';
 import { GeographicAuthorizationService, AccessLevel } from './geographic-authorization.service';
 import { PaginatedResponse, PaginationHelper } from '../utils/pagination';
 import { AppError } from '../types/errors.types';
-import { buildWhereClause, buildSelectClause, getValidFieldNames } from '../utils/query-builder.util';
+import { buildWhereClause, buildSelectClause, getValidFieldNames, FlexibleFilter } from '../utils/query-builder.util';
 import { ListSort } from '../utils/list-sort';
 import { columnFiltersOf, FilterValuesScope, suggestFilterValues, VENUE_FILTERS } from '../utils/list-filters';
 import { transformParticipantResponses } from '../utils/participant.utils';
@@ -35,7 +35,7 @@ export interface FlexibleVenueQuery {
     limit?: number;
     geographicAreaId?: string;
     // Removed legacy search parameter - use filter.name or filter.address instead
-    filter?: Record<string, any>;
+    filter?: FlexibleFilter;
     /** The rows that meet the column filters, as parseColumnFilters reads them. */
     columnFilters?: { where?: unknown; columns: string[] };
     fields?: string[];
@@ -91,14 +91,14 @@ export class VenueService {
         // Removed legacy search parameter handling - use filter.name or filter.address instead
 
         // Build flexible filter where clause
-        const flexibleWhere = Object.keys(filter).length > 0 || columnWhere ? buildWhereClause('venue', filter, columnWhere) : undefined;
+        const flexibleWhere = Object.keys(filter).length > 0 || columnWhere ? buildWhereClause<Prisma.VenueWhereInput>('venue', filter, columnWhere) : undefined;
 
         // Build select clause for attribute selection
-        let select: any = undefined;
+        let select: Prisma.VenueSelect | undefined = undefined;
         if (fields && fields.length > 0) {
             try {
                 const validFields = getValidFieldNames('venue');
-                select = buildSelectClause(fields, validFields);
+                select = buildSelectClause<Prisma.VenueSelect>(fields, validFields);
             } catch (error) {
                 throw new AppError('INVALID_FIELDS', (error as Error).message, 400);
             }

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Modal,
@@ -54,19 +54,22 @@ export function MergeInitiationModal({
   const [destinationId, setDestinationId] = useState(initialDestinationId);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [showConfirmation, setShowConfirmation] = useState(false);
+  const openedFor = isOpen ? `${currentEntityId}\u0000${initialDestinationId}` : null;
+  const [shownFor, setShownFor] = useState(openedFor);
 
   // Determine if this is a simple entity (no reconciliation needed)
   const isSimpleEntity = entityType === 'activityType' || entityType === 'population';
 
-  // Reset state when modal opens
-  useEffect(() => {
+  // Reset state when the modal opens (or opens for other records), while rendering so stale values never show
+  if (openedFor !== shownFor) {
+    setShownFor(openedFor);
     if (isOpen) {
       setSourceId(currentEntityId);
       setDestinationId(initialDestinationId);
       setValidationError(null);
       setShowConfirmation(false);
     }
-  }, [isOpen, currentEntityId, initialDestinationId]);
+  }
 
   // Get fetch function and format function based on entity type
   const { fetchFunction, fetchByIdFunction, formatOption, asyncEntityType } = getEntityConfig(entityType);
@@ -304,7 +307,7 @@ function getEntityConfig(entityType: MergeableEntityType) {
     case 'activityType':
       return {
         asyncEntityType: 'activity-type' as const,
-        fetchFunction: async (_params: any) => {
+        fetchFunction: async () => {
           const types = await ActivityTypeService.getActivityTypes();
           return { data: types, pagination: { page: 1, limit: 50, total: types.length, totalPages: 1 } };
         },
@@ -318,7 +321,7 @@ function getEntityConfig(entityType: MergeableEntityType) {
     case 'population':
       return {
         asyncEntityType: 'population' as const,
-        fetchFunction: async (_params: any) => {
+        fetchFunction: async () => {
           const populations = await PopulationService.getPopulations();
           return { data: populations, pagination: { page: 1, limit: 50, total: populations.length, totalPages: 1 } };
         },

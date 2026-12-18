@@ -162,7 +162,7 @@ export class ParticipantRoutes {
                 });
             }
 
-            let geographicAreaId = req.query[QUERY_PARAMS.GEOGRAPHIC_AREA_ID] as string | undefined;
+            const geographicAreaId = req.query[QUERY_PARAMS.GEOGRAPHIC_AREA_ID] as string | undefined;
             // Removed legacy search parameter - use filter[name] or filter[email] instead
 
             // Extract parsed filter and fields from middleware

@@ -1,4 +1,5 @@
-import { Participant } from '@prisma/client';
+import { Participant, Prisma } from '@prisma/client';
+import { normalizeArrayParam, stringParam } from '../utils/query-params.utils';
 import { ParticipantRepository } from '../repositories/participant.repository';
 import { ParticipantAddressHistoryRepository } from '../repositories/participant-address-history.repository';
 import { AssignmentRepository } from '../repositories/assignment.repository';
@@ -7,7 +8,7 @@ import { PrismaClient } from '@prisma/client';
 import { PaginatedResponse, PaginationHelper } from '../utils/pagination';
 import { AppError, ValidationError } from '../types/errors.types';
 import { columnFiltersOf, FilterValuesScope, PARTICIPANT_FILTERS, suggestFilterValues } from '../utils/list-filters';
-import { buildWhereClause, buildSelectClause, getValidFieldNames } from '../utils/query-builder.util';
+import { buildWhereClause, buildSelectClause, getValidFieldNames, FlexibleFilter } from '../utils/query-builder.util';
 import { lifeDatesError, transformParticipantResponses } from '../utils/participant.utils';
 import { ListSort } from '../utils/list-sort';
 import { GeographicFilteringService } from './geographic-filtering.service';
@@ -54,7 +55,7 @@ export interface FlexibleParticipantQuery {
     limit?: number;
     geographicAreaId?: string;
     // Removed legacy search parameter - use filter.name or filter.email instead
-    filter?: Record<string, any>;
+    filter?: FlexibleFilter;
     /** The rows that meet the column filters, as parseColumnFilters reads them. */
     columnFilters?: { where?: unknown; columns: string[] };
     fields?: string[];
@@ -136,7 +137,7 @@ export class ParticipantService {
 
         // Filters on any column, filter[<column>][<operator>]; the rest are the older filters
         const { where: columnWhere, rest } = columnFiltersOf(query.filter, query.columnFilters, PARTICIPANT_FILTERS);
-        const filter: Record<string, any> | undefined = query.filter && rest;
+        const filter: FlexibleFilter | undefined = query.filter && rest;
 
         // Validate roleIds if provided
         if (filter?.roleIds) {
@@ -157,13 +158,13 @@ export class ParticipantService {
 
         // Validate activity date range if provided
         if (filter?.activityStartDate) {
-            const startDate = new Date(filter.activityStartDate);
+            const startDate = new Date(String(filter.activityStartDate));
             if (isNaN(startDate.getTime())) {
                 throw new AppError('VALIDATION_ERROR', `Invalid activityStartDate format: ${filter.activityStartDate}`, 400);
             }
         }
         if (filter?.activityEndDate) {
-            const endDate = new Date(filter.activityEndDate);
+            const endDate = new Date(String(filter.activityEndDate));
             if (isNaN(endDate.getTime())) {
                 throw new AppError('VALIDATION_ERROR', `Invalid activityEndDate format: ${filter.activityEndDate}`, 400);
             }
@@ -172,17 +173,11 @@ export class ParticipantService {
         // Removed legacy search parameter handling - use filter.name or filter.email instead
 
         // Extract ageCohorts from filter for special handling (requires date range conversion)
-        let ageCohortWhere: any = undefined;
+        let ageCohortWhere: Prisma.ParticipantWhereInput | undefined = undefined;
         let filterWithoutCohorts = filter;
 
         if (filter?.ageCohorts) {
-            // Normalize to array
-            const cohortsRaw = filter.ageCohorts;
-            const cohorts = Array.isArray(cohortsRaw)
-                ? cohortsRaw
-                : (typeof cohortsRaw === 'string'
-                    ? cohortsRaw.split(',').map(v => v.trim()).filter(v => v.length > 0)
-                    : [cohortsRaw]);
+            const cohorts = normalizeArrayParam(filter.ageCohorts) ?? [];
 
             if (cohorts.length > 0) {
                 // Validate cohort names
@@ -206,17 +201,12 @@ export class ParticipantService {
         }
 
         // Extract populationIds from filter for special handling (many-to-many relationship)
-        let populationWhere: any = undefined;
+        let populationWhere: Prisma.ParticipantWhereInput | undefined = undefined;
         let filterWithoutPopulations = filterWithoutCohorts;
 
         if (filterWithoutCohorts?.populationIds) {
             // Normalize to array (handle comma-separated strings)
-            const populationIdsRaw = filterWithoutCohorts.populationIds;
-            const populationIds = Array.isArray(populationIdsRaw)
-                ? populationIdsRaw
-                : (typeof populationIdsRaw === 'string'
-                    ? populationIdsRaw.split(',').map(v => v.trim()).filter(v => v.length > 0)
-                    : [populationIdsRaw]);
+            const populationIds = normalizeArrayParam(filterWithoutCohorts.populationIds) ?? [];
 
             if (populationIds.length > 0) {
                 // Build nested query for many-to-many relationship through ParticipantPopulation
@@ -235,14 +225,14 @@ export class ParticipantService {
         }
 
         // Extract roleIds and activity date range from filter for special handling (requires Assignment table join)
-        let assignmentWhere: any = undefined;
+        let assignmentWhere: Prisma.ParticipantWhereInput | undefined = undefined;
         let filterWithoutAssignments = filterWithoutPopulations;
 
         if (filterWithoutPopulations?.roleIds || filterWithoutPopulations?.activityStartDate || filterWithoutPopulations?.activityEndDate) {
             assignmentWhere = this.buildAssignmentFilter(
-                filterWithoutPopulations.roleIds,
-                filterWithoutPopulations.activityStartDate,
-                filterWithoutPopulations.activityEndDate
+                normalizeArrayParam(filterWithoutPopulations.roleIds),
+                stringParam(filterWithoutPopulations.activityStartDate),
+                stringParam(filterWithoutPopulations.activityEndDate)
             );
 
             // Remove assignment-based filters from filter object
@@ -251,14 +241,14 @@ export class ParticipantService {
         }
 
         // Build flexible filter where clause (without populationIds, ageCohorts, roleIds, and activity dates)
-        const flexibleWhere = filterWithoutAssignments ? buildWhereClause('participant', filterWithoutAssignments) : undefined;
+        const flexibleWhere = filterWithoutAssignments ? buildWhereClause<Prisma.ParticipantWhereInput>('participant', filterWithoutAssignments) : undefined;
 
         // Build select clause for attribute selection
-        let select: any = undefined;
+        let select: Prisma.ParticipantSelect | undefined = undefined;
         if (fields && fields.length > 0) {
             try {
                 const validFields = getValidFieldNames('participant');
-                select = buildSelectClause(fields, validFields);
+                select = buildSelectClause<Prisma.ParticipantSelect>(fields, validFields);
             } catch (error) {
                 throw new AppError('INVALID_FIELDS', (error as Error).message, 400);
             }
@@ -275,11 +265,12 @@ export class ParticipantService {
         const areaWhere = effectiveAreaIds && { venueView: { geographicAreaId: { in: effectiveAreaIds } } };
 
         // Merge all filters using AND logic
-        const whereClauses = [areaWhere, ageCohortWhere, populationWhere, assignmentWhere, flexibleWhere, columnWhere].filter(Boolean);
+        const whereClauses = [areaWhere, ageCohortWhere, populationWhere, assignmentWhere, flexibleWhere, columnWhere]
+            .filter((clause): clause is Prisma.ParticipantWhereInput => !!clause);
         const where = whereClauses.length > 0 ? { AND: whereClauses } : undefined;
 
         const { data, total } = await this.participantRepository.findAllPaginated(validPage, validLimit, where, select, sort);
-        const items = select
+        const items: Participant[] = select
             ? data
             : await attachCurrentVenues(this.prisma, 'participant', transformParticipantResponses(data));
 
@@ -695,7 +686,7 @@ export class ParticipantService {
         roleIds?: string | string[],
         activityStartDate?: string,
         activityEndDate?: string
-    ): any {
+    ): Prisma.ParticipantWhereInput | undefined {
         const hasRoleFilter = roleIds && (Array.isArray(roleIds) ? roleIds.length > 0 : true);
         const hasDateFilter = activityStartDate || activityEndDate;
 
@@ -713,7 +704,7 @@ export class ParticipantService {
                     : [roleIds as string]);
         }
 
-        const assignmentCondition: any = {};
+        const assignmentCondition: Prisma.AssignmentWhereInput = {};
 
         // Add role filter
         if (normalizedRoleIds && normalizedRoleIds.length > 0) {
@@ -724,7 +715,7 @@ export class ParticipantService {
         // (effectiveFrom/effectiveTo, null = activity bounds) must also overlap the range.
         if (hasDateFilter) {
             assignmentCondition.activity = this.buildActivityDateFilter(activityStartDate, activityEndDate);
-            const periodConditions: any[] = [];
+            const periodConditions: Prisma.AssignmentWhereInput[] = [];
             if (activityEndDate) {
                 periodConditions.push({
                     OR: [{ effectiveFrom: null }, { effectiveFrom: { lte: new Date(activityEndDate) } }],
@@ -751,7 +742,7 @@ export class ParticipantService {
      * Build Activity date filter with overlap logic
      * @private
      */
-    private buildActivityDateFilter(startDate?: string, endDate?: string): any {
+    private buildActivityDateFilter(startDate?: string, endDate?: string): Prisma.ActivityWhereInput {
         if (!startDate && !endDate) {
             return {};
         }

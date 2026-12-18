@@ -1,5 +1,6 @@
+import { z } from 'zod';
 import { Router, Response } from 'express';
-import { ActivityService } from '../services/activity.service';
+import { ActivityService, UpdateActivityInput } from '../services/activity.service';
 import { AuthMiddleware } from '../middleware/auth.middleware';
 import { AuthorizationMiddleware } from '../middleware/authorization.middleware';
 import { AuditLoggingMiddleware } from '../middleware/audit-logging.middleware';
@@ -141,7 +142,7 @@ export class ActivityRoutes {
             const {
                 page,
                 limit,
-            } = req.query as any;
+            } = req.query as unknown as z.output<typeof ActivityQuerySchema>;
 
             const geographicAreaId = req.query[QUERY_PARAMS.GEOGRAPHIC_AREA_ID] as string | undefined;
 
@@ -325,7 +326,7 @@ export class ActivityRoutes {
             const userId = req.user?.userId;
             const userRole = req.user?.role;
 
-            const activityData: any = {
+            const activityData: UpdateActivityInput = {
                 ...req.body,
                 startDate: req.body.startDate ? new Date(req.body.startDate) : undefined,
             };
@@ -491,7 +492,7 @@ export class ActivityRoutes {
             const { venueId, effectiveFrom } = req.body;
 
             // Convert effectiveFrom to Date if provided
-            const updateData: any = {};
+            const updateData: { venueId?: string; effectiveFrom?: Date | null } = {};
             if (venueId !== undefined) {
                 updateData.venueId = venueId;
             }

@@ -17,7 +17,7 @@ export interface PaginationParams {
 
 export interface QueryResult {
     sql: string;
-    parameters: any[];
+    parameters: unknown[];
 }
 
 /**
@@ -42,7 +42,7 @@ export class GeographicBreakdownQueryBuilder {
         filters: GeographicBreakdownFilters = {},
         pagination?: PaginationParams
     ): QueryResult {
-        const parameters: any[] = [];
+        const parameters: unknown[] = [];
         let paramIndex = 1;
 
         // Build CTEs
@@ -143,13 +143,13 @@ ${values.join(',\n')}
         startParamIndex: number
     ): {
         cte: string;
-        params: any[];
+        params: unknown[];
         nextIndex: number;
         startDateExpr?: string;
         endDateExpr?: string;
         populationIdsExpr?: string;
     } {
-        const params: any[] = [];
+        const params: unknown[] = [];
         const conditions: string[] = [];
         let paramIndex = startParamIndex;
 

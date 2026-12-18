@@ -2,11 +2,28 @@ import { Request, Response, NextFunction } from 'express';
 import { AppError } from '../types/errors.types';
 import { Prisma } from '@prisma/client';
 import { ErrorCode, HttpStatus } from '../utils/constants';
+import { logger } from '../utils/logger';
 
 export interface ErrorResponse {
   code: string;
   message: string;
   details: Record<string, unknown>;
+}
+
+/**
+ * Responds to an error a route caught itself: an AppError with its own status, code and details, anything else as an
+ * internal error with its message.
+ */
+export function sendCaughtError(res: Response, error: unknown): void {
+  if (error instanceof AppError) {
+    res.status(error.statusCode).json({ code: error.code, message: error.message, details: error.details });
+    return;
+  }
+  res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
+    code: ErrorCode.INTERNAL_ERROR,
+    message: (error instanceof Error && error.message) || 'An error occurred',
+    details: {},
+  });
 }
 
 export class ErrorHandlerMiddleware {
@@ -17,7 +34,7 @@ export class ErrorHandlerMiddleware {
   static handle() {
     return (err: Error, _req: Request, res: Response, _next: NextFunction) => {
       // Log error with stack trace
-      console.error('Error occurred:', {
+      logger.error('Error occurred:', {
         name: err.name,
         message: err.message,
         stack: err.stack,

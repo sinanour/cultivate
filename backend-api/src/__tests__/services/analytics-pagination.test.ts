@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { QueryBuilder, GroupingDimension } from '../../services/analytics/query-builder';
 import { WireFormatTransformer } from '../../services/analytics/wire-format-transformer';
+import { RawQueryResult } from '../../services/analytics/query-executor';
 import { OptimizedAnalyticsService } from '../../services/analytics/optimized-analytics.service';
 
 describe('Analytics Pagination and Zero-Row Filtering', () => {
@@ -218,7 +219,7 @@ describe('Analytics Pagination and Zero-Row Filtering', () => {
     });
 
     it('should calculate hasNextPage correctly', () => {
-      const mockResults: any[] = [];
+      const mockResults: RawQueryResult[] = [];
       const mockLookups = {
         activityTypes: new Map(),
         activityCategories: new Map(),

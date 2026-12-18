@@ -1,3 +1,4 @@
+import { FlexibleFilter } from '../utils/query-builder.util';
 import { Request, Response, NextFunction } from 'express';
 import { FilterDefinition, parseColumnFilters } from '../utils/list-filters';
 
@@ -16,7 +17,7 @@ import { FilterDefinition, parseColumnFilters } from '../utils/list-filters';
  */
 
 export interface ParsedFilterRequest extends Request {
-  parsedFilter?: Record<string, any>;
+  parsedFilter?: FlexibleFilter;
   parsedFields?: string[];
 }
 
@@ -30,7 +31,7 @@ export function parseFilterParameters(
   // Parse filter parameters
   // Express's query parser converts filter[name]=value to { filter: { name: value } }
   if (req.query.filter && typeof req.query.filter === 'object' && !Array.isArray(req.query.filter)) {
-    parsedReq.parsedFilter = req.query.filter as Record<string, any>;
+    parsedReq.parsedFilter = req.query.filter as FlexibleFilter;
   }
 
   // Parse fields parameter

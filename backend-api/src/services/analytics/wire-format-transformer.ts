@@ -26,6 +26,14 @@ export interface EngagementWireFormat {
     };
 }
 
+/** For each grouped dimension, the ID and name of every value that occurs in the results. */
+interface LookupArrays {
+    activityTypes?: Array<{ id: string; name: string }>;
+    activityCategories?: Array<{ id: string; name: string }>;
+    geographicAreas?: Array<{ id: string; name: string }>;
+    venues?: Array<{ id: string; name: string }>;
+}
+
 export class WireFormatTransformer {
     constructor() { }
 
@@ -63,13 +71,8 @@ export class WireFormatTransformer {
         queryResults: RawQueryResult[],
         lookups: DimensionLookups,
         groupBy: GroupingDimension[]
-    ): {
-        activityTypes?: Array<{ id: string; name: string }>;
-        activityCategories?: Array<{ id: string; name: string }>;
-        geographicAreas?: Array<{ id: string; name: string }>;
-            venues?: Array<{ id: string; name: string }>;
-    } {
-        const result: any = {};
+    ): LookupArrays {
+        const result: LookupArrays = {};
 
         // Build activity type lookup array
         if (groupBy.includes(GroupingDimension.ACTIVITY_TYPE)) {

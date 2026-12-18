@@ -12,19 +12,20 @@ export function useDebouncedLoading(isLoading: boolean, delay: number = 500): bo
   const [debouncedLoading, setDebouncedLoading] = useState(false);
 
   useEffect(() => {
-    if (isLoading) {
-      // Set a timer to show loading indicator after delay
-      const timer = setTimeout(() => {
-        setDebouncedLoading(true);
-      }, delay);
+    if (!isLoading) return;
 
-      // Cleanup timer if loading completes before delay
-      return () => clearTimeout(timer);
-    } else {
-      // Immediately hide loading indicator when loading completes
+    // Show the loading indicator only once loading has lasted for the delay
+    const timer = setTimeout(() => {
+      setDebouncedLoading(true);
+    }, delay);
+
+    // When loading completes (or the delay changes), cancel the timer and reset for the next load
+    return () => {
+      clearTimeout(timer);
       setDebouncedLoading(false);
-    }
+    };
   }, [isLoading, delay]);
 
-  return debouncedLoading;
+  // Hidden as soon as loading completes, without waiting for the reset above to render
+  return isLoading && debouncedLoading;
 }

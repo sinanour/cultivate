@@ -5,6 +5,21 @@ import { createScopeFixture, day, destroyScopeFixture, ScopeFixture } from '../h
 
 const prisma = new PrismaClient();
 
+/** A row of the participant or activity list, with the fields these tests read. */
+interface ListRow {
+    id: string;
+    currentVenue: { id: string } | null;
+}
+
+/** The rows of a list by ID. Asking for a row that is not there fails the test. */
+class Rows extends Map<string, ListRow> {
+    get(id: string): ListRow {
+        const row = super.get(id);
+        if (!row) throw new Error(`The list has no row ${id}`);
+        return row;
+    }
+}
+
 describe('currentVenue in the participant and activity lists', () => {
     let f: ScopeFixture;
 
@@ -20,7 +35,7 @@ describe('currentVenue in the participant and activity lists', () => {
     const list = async (path: string, token: string, query: Record<string, string> = {}) => {
         const res = await request(app).get(`/api/v1/${path}`).query({ page: '1', limit: '100', ...query }).set('Authorization', `Bearer ${token}`);
         expect(res.status).toBe(200);
-        return new Map<string, any>(res.body.data.map((row: any) => [row.id, row]));
+        return new Rows(res.body.data.map((row: ListRow) => [row.id, row]));
     };
     const named = () => ({ 'filter[name]': f.suffix });
 
@@ -39,8 +54,8 @@ describe('currentVenue in the participant and activity lists', () => {
 
     it('includes it with and without a geographic filter or other filters', async () => {
         for (const query of [{ geographicAreaId: f.cityA }, { geographicAreaId: f.cityA, ...named() }]) {
-            expect((await list('participants', f.editorToken, query)).get(f.pA).currentVenue.id).toBe(f.venueA);
-            expect((await list('activities', f.editorToken, query)).get(f.actA).currentVenue.id).toBe(f.venueA);
+            expect((await list('participants', f.editorToken, query)).get(f.pA).currentVenue?.id).toBe(f.venueA);
+            expect((await list('activities', f.editorToken, query)).get(f.actA).currentVenue?.id).toBe(f.venueA);
         }
         for (const row of (await list('activities', f.adminToken)).values()) expect(row).toHaveProperty('currentVenue');
     });
@@ -48,8 +63,8 @@ describe('currentVenue in the participant and activity lists', () => {
     it('picks the latest dated record over the initial undated one', async () => {
         await prisma.participantAddressHistory.create({ data: { participantId: f.pA, venueId: f.venueA2, effectiveFrom: day('2025-03-01') } });
         await prisma.activityVenueHistory.create({ data: { activityId: f.actA, venueId: f.venueA2, effectiveFrom: day('2025-03-01') } });
-        expect((await list('participants', f.adminToken, named())).get(f.pA).currentVenue.id).toBe(f.venueA2);
-        expect((await list('activities', f.adminToken, named())).get(f.actA).currentVenue.id).toBe(f.venueA2);
+        expect((await list('participants', f.adminToken, named())).get(f.pA).currentVenue?.id).toBe(f.venueA2);
+        expect((await list('activities', f.adminToken, named())).get(f.actA).currentVenue?.id).toBe(f.venueA2);
     });
 
     it('filters by the area of the current venue, not of earlier ones', async () => {
@@ -64,7 +79,7 @@ describe('currentVenue in the participant and activity lists', () => {
                 expect([...inA.keys()]).toEqual([]);
                 const inB = await list(path, f.adminToken, { geographicAreaId: f.cityB, ...extra });
                 expect([...inB.keys()].sort()).toEqual([id, other].sort());
-                expect([...inB.values()].every((row) => row.currentVenue.id === f.venueB)).toBe(true);
+                expect([...inB.values()].every((row) => row.currentVenue?.id === f.venueB)).toBe(true);
                 // The editor may only see city A.
                 expect((await list(path, f.editorToken, extra)).has(id)).toBe(false);
             }
@@ -85,7 +100,7 @@ describe('currentVenue in the participant and activity lists', () => {
             .set('Authorization', `Bearer ${f.adminToken}`)
             .send({ ids: [f.pNone], changes: { homeVenueId: f.venueB } });
         expect(res.status).toBe(200);
-        expect(res.body.data.items[0].currentVenue.id).toBe(f.venueB);
+        expect(res.body.data.items[0].currentVenue?.id).toBe(f.venueB);
     });
 
     describe('correcting the current venue', () => {
@@ -107,7 +122,7 @@ describe('currentVenue in the participant and activity lists', () => {
         it('adds an undated record when there is no history', async () => {
             const person = await prisma.participant.create({ data: { name: `New ${f.suffix}` } });
             const res = await patch('participants', f.adminToken, [person.id], { currentHomeVenueId: f.venueA });
-            expect(res.body.data.items[0].currentVenue.id).toBe(f.venueA);
+            expect(res.body.data.items[0].currentVenue?.id).toBe(f.venueA);
             const history = await prisma.participantAddressHistory.findMany({ where: { participantId: person.id } });
             expect(history).toEqual([expect.objectContaining({ venueId: f.venueA, effectiveFrom: null })]);
         });

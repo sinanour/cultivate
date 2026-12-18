@@ -21,7 +21,7 @@ export interface AnalyticsFilters {
 
 export interface QueryResult {
     sql: string;
-    parameters: Record<string, any>;
+    parameters: Record<string, unknown>;
 }
 
 export interface PaginationParams {
@@ -110,7 +110,7 @@ export class QueryBuilder {
         groupBy: GroupingDimension[],
         pagination?: PaginationParams
     ): QueryResult {
-        const parameters: Record<string, any> = {};
+        const parameters: Record<string, unknown> = {};
 
         // Add date parameters if provided
         if (filters.startDate) {

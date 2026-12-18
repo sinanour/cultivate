@@ -21,6 +21,19 @@ import * as awsui from '@cloudscape-design/design-tokens';
 type AnimationPhase = 'idle' | 'formFadeOut' | 'iconAnimation' | 'complete';
 
 export default function LoginPage() {
+  const [searchParams] = useSearchParams();
+
+  // A password_reset parameter means this is a password reset request
+  if (searchParams.get('password_reset')) {
+    return <PasswordResetPage />;
+  }
+
+  return <LoginForm />;
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function LoginForm() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { login, isAuthenticated } = useAuth();
@@ -32,17 +45,8 @@ export default function LoginPage() {
   const [passwordError, setPasswordError] = useState('');
   const [animationPhase, setAnimationPhase] = useState<AnimationPhase>('idle');
   const [showForgotPasswordModal, setShowForgotPasswordModal] = useState(false);
-  const [isForgotPasswordEnabled, setIsForgotPasswordEnabled] = useState(false);
   const [forgotPasswordLoading, setForgotPasswordLoading] = useState(false);
   const [flashbarItems, setFlashbarItems] = useState<Array<{ type: 'success' | 'error'; content: string; id: string }>>([]);
-
-  // Check if this is a password reset request
-  const passwordResetToken = searchParams.get('password_reset');
-
-  // If password_reset parameter exists, render PasswordResetPage
-  if (passwordResetToken) {
-    return <PasswordResetPage />;
-  }
 
   // Get redirect URL from query parameter
   const redirectUrl = searchParams.get('redirect') || '/';
@@ -55,11 +59,8 @@ export default function LoginPage() {
     }
   }, [isAuthenticated, navigate, redirectUrl, animationPhase]);
 
-  // Enable/disable forgot password link based on email validation
-  useEffect(() => {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    setIsForgotPasswordEnabled(emailRegex.test(email));
-  }, [email]);
+  // The forgot password link needs a valid email to send the reset to
+  const isForgotPasswordEnabled = EMAIL_PATTERN.test(email);
 
   const validateEmail = (value: string): boolean => {
     if (!value) {

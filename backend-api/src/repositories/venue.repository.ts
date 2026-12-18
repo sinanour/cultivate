@@ -1,4 +1,7 @@
-import { PrismaClient, Venue, VenueType } from '@prisma/client';
+import { PrismaClient, Venue, VenueType, Prisma } from '@prisma/client';
+
+/** A venue with its geographic area, as a list shows it. */
+export type VenueWithArea = Prisma.VenueGetPayload<{ include: { geographicArea: true } }>;
 import { buildOrderBy, ListSort, VENUE_SORT } from '../utils/list-sort';
 
 export interface CreateVenueData {
@@ -32,10 +35,16 @@ export class VenueRepository {
     });
   }
 
-  async findAllPaginated(page: number, limit: number, where?: any, select?: any, sort?: ListSort): Promise<{ data: any[]; total: number }> {
+  async findAllPaginated(
+    page: number,
+    limit: number,
+    where?: Prisma.VenueWhereInput,
+    select?: Prisma.VenueSelect,
+    sort?: ListSort
+  ): Promise<{ data: VenueWithArea[]; total: number }> {
     const skip = (page - 1) * limit;
 
-    const queryOptions: any = {
+    const queryOptions: Prisma.VenueFindManyArgs = {
       where,
       skip,
       take: limit,
@@ -55,7 +64,8 @@ export class VenueRepository {
       this.prisma.venue.count({ where }),
     ]);
 
-    return { data, total };
+    // Whether the area or only the selected fields are loaded is decided above, at runtime
+    return { data: data as VenueWithArea[], total };
   }
 
   async findById(id: string): Promise<Venue | null> {
@@ -193,8 +203,8 @@ export class VenueRepository {
     return count > 0;
   }
 
-  async findByGeographicAreaIds(areaIds: string[], searchWhere?: any): Promise<Venue[]> {
-    const where = {
+  async findByGeographicAreaIds(areaIds: string[], searchWhere?: Prisma.VenueWhereInput): Promise<Venue[]> {
+    const where: Prisma.VenueWhereInput = {
       geographicAreaId: { in: areaIds },
       ...searchWhere
     };
@@ -208,7 +218,14 @@ export class VenueRepository {
     });
   }
 
-  async findByGeographicAreaIdsPaginated(areaIds: string[], page: number, limit: number, searchWhere?: any, select?: any, sort?: ListSort): Promise<{ data: any[]; total: number }> {
+  async findByGeographicAreaIdsPaginated(
+    areaIds: string[],
+    page: number,
+    limit: number,
+    searchWhere?: Prisma.VenueWhereInput,
+    select?: Prisma.VenueSelect,
+    sort?: ListSort
+  ): Promise<{ data: VenueWithArea[]; total: number }> {
     // AND, so that a filter on the area cannot replace the areas the user is confined to.
     const where = { AND: [{ geographicAreaId: { in: areaIds } }, searchWhere ?? {}] };
     return this.findAllPaginated(page, limit, where, select, sort);

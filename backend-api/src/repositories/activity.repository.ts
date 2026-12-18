@@ -1,6 +1,11 @@
-import { PrismaClient, Activity, ActivityStatus } from '@prisma/client';
+import { PrismaClient, Activity, ActivityStatus, Prisma } from '@prisma/client';
 import { calculateReferenceDate, buildAgeCohortFilter, AgeCohort } from '../utils/age-cohort.utils';
 import { ACTIVITY_SORT, buildOrderBy, ListSort } from '../utils/list-sort';
+
+/** An activity with its type and category, as a list shows it. */
+export type ActivityWithType = Prisma.ActivityGetPayload<{
+  include: { activityType: { include: { activityCategory: true } } };
+}>;
 
 export interface CreateActivityData {
   name: string;
@@ -31,7 +36,7 @@ export interface ActivityFilters {
   ageCohorts?: string[];
   name?: string;
   /** The rows that meet the column filters of the list. */
-  columnWhere?: unknown;
+  columnWhere?: Prisma.ActivityWhereInput;
   /** By default, list the most recently updated first, as when filtering by the last update. */
   recentlyUpdatedFirst?: boolean;
 }
@@ -158,14 +163,14 @@ export class ActivityRepository {
     filters: ActivityFilters,
     page: number,
     limit: number,
-    select?: any,
+    select?: Prisma.ActivitySelect,
     sort?: ListSort
-  ): Promise<{ data: any[]; total: number }> {
+  ): Promise<{ data: ActivityWithType[]; total: number }> {
     const skip = (page - 1) * limit;
 
     // Build where clause
-    const where: any = {};
-    const andConditions: any[] = [];
+    const where: Prisma.ActivityWhereInput = {};
+    const andConditions: Prisma.ActivityWhereInput[] = [];
 
     // Name filter (high-cardinality text field with partial matching)
     if (filters.name) {
@@ -229,46 +234,19 @@ export class ActivityRepository {
       andConditions.push(filters.columnWhere);
     }
 
-    // Population filter (activities with at least one participant in specified populations)
+    // Population, role and age cohort filters: activities with at least one assignment that meets all of them
+    const assignmentConditions: Prisma.AssignmentWhereInput[] = [];
+
     if (filters.populationIds && filters.populationIds.length > 0) {
-      andConditions.push({
-        assignments: {
-          some: {
-            participant: {
-              participantPopulations: {
-                some: {
-                  populationId: { in: filters.populationIds }
-                }
-              }
-            }
-          }
-        }
+      assignmentConditions.push({
+        participant: { participantPopulations: { some: { populationId: { in: filters.populationIds } } } },
       });
     }
 
-    // Role filter (activities with at least one participant having specified roles)
     if (filters.roleIds && filters.roleIds.length > 0) {
-      // Check if we already have an assignments filter from population
-      const existingAssignmentsCondition = andConditions.find(
-        cond => cond.assignments?.some
-      );
-
-      if (existingAssignmentsCondition) {
-        // Merge with existing assignments filter
-        existingAssignmentsCondition.assignments.some.roleId = { in: filters.roleIds };
-      } else {
-        // Add new assignments filter
-        andConditions.push({
-          assignments: {
-            some: {
-              roleId: { in: filters.roleIds }
-            }
-          }
-        });
-      }
+      assignmentConditions.push({ roleId: { in: filters.roleIds } });
     }
 
-    // Age cohort filter (activities with at least one participant in specified age cohorts)
     if (filters.ageCohorts && filters.ageCohorts.length > 0) {
       // Calculate reference date for age cohort filtering
       const referenceDate = calculateReferenceDate(
@@ -276,27 +254,13 @@ export class ActivityRepository {
         null, // Conservative: use single reference date for all activities
         filters.endDate || null
       );
+      assignmentConditions.push({
+        participant: buildAgeCohortFilter(filters.ageCohorts as AgeCohort[], referenceDate),
+      });
+    }
 
-      const cohortCondition = buildAgeCohortFilter(filters.ageCohorts as AgeCohort[], referenceDate);
-
-      // Check if we already have an assignments filter
-      const existingAssignmentsCondition = andConditions.find(
-        cond => cond.assignments?.some
-      );
-
-      if (existingAssignmentsCondition) {
-        // Merge with existing assignments filter
-        existingAssignmentsCondition.assignments.some.participant = cohortCondition;
-      } else {
-        // Add new assignments filter
-        andConditions.push({
-          assignments: {
-            some: {
-              participant: cohortCondition
-            }
-          }
-        });
-      }
+    if (assignmentConditions.length > 0) {
+      andConditions.push({ assignments: { some: { AND: assignmentConditions } } });
     }
 
     // Geographic area filter (by the area of the activity's current venue, not of earlier ones)
@@ -314,7 +278,7 @@ export class ActivityRepository {
       ? [{ updatedAt: 'desc' as const }, ...ACTIVITY_SORT.tieBreakers]
       : buildOrderBy(ACTIVITY_SORT, sort);
 
-    const queryOptions: any = {
+    const queryOptions: Prisma.ActivityFindManyArgs = {
       where,
       skip,
       take: limit,
@@ -338,6 +302,7 @@ export class ActivityRepository {
       this.prisma.activity.count({ where }),
     ]);
 
-    return { data, total };
+    // Whether the type or only the selected fields are loaded is decided above, at runtime
+    return { data: data as ActivityWithType[], total };
   }
 }

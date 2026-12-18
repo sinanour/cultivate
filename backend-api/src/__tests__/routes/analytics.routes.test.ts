@@ -1,3 +1,5 @@
+import { AuthenticatedRequest } from '../../types/express.types';
+import { NextFunction, Response } from 'express';
 import request from 'supertest';
 import express, { Application } from 'express';
 import { AnalyticsRoutes } from '../../routes/analytics.routes';
@@ -7,6 +9,7 @@ import { AuthorizationMiddleware } from '../../middleware/authorization.middlewa
 import { UserRepository } from '../../repositories/user.repository';
 import { createMockTokenPayload } from '../helpers/token-payload.helper';
 import { UserRole } from '@prisma/client';
+import { stub } from '../utils/stub';
 
 jest.mock('../../services/analytics.service');
 jest.mock('../../repositories/user.repository');
@@ -21,19 +24,19 @@ describe('AnalyticsRoutes', () => {
         app = express();
         app.use(express.json());
 
-        mockService = new AnalyticsService(null as any, null as any) as jest.Mocked<AnalyticsService>;
-        const mockUserRepository = new UserRepository(null as any) as jest.Mocked<UserRepository>;
-        mockAuthMiddleware = new AuthMiddleware(null as any, mockUserRepository) as jest.Mocked<AuthMiddleware>;
+        mockService = new AnalyticsService(stub(), stub()) as jest.Mocked<AnalyticsService>;
+        const mockUserRepository = new UserRepository(stub()) as jest.Mocked<UserRepository>;
+        mockAuthMiddleware = new AuthMiddleware(stub(), mockUserRepository) as jest.Mocked<AuthMiddleware>;
         mockAuthzMiddleware = new AuthorizationMiddleware() as jest.Mocked<AuthorizationMiddleware>;
 
-        mockAuthMiddleware.authenticate = jest.fn().mockReturnValue((req: any, _res: any, next: any) => {
+        mockAuthMiddleware.authenticate = jest.fn().mockReturnValue((req: AuthenticatedRequest, _res: Response, next: NextFunction) => {
             req.user = createMockTokenPayload(UserRole.EDITOR);
             next();
         });
 
-        mockAuthzMiddleware.requireAuthenticated = jest.fn().mockReturnValue((_req: any, _res: any, next: any) => next());
+        mockAuthzMiddleware.requireAuthenticated = jest.fn().mockReturnValue((_req: AuthenticatedRequest, _res: Response, next: NextFunction) => next());
 
-        const routes = new AnalyticsRoutes(mockService, mockAuthMiddleware, mockAuthzMiddleware, null as any);
+        const routes = new AnalyticsRoutes(mockService, mockAuthMiddleware, mockAuthzMiddleware, stub());
         app.use('/api/analytics', routes.getRouter());
 
         jest.clearAllMocks();

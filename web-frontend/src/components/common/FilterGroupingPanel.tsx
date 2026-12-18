@@ -151,7 +151,8 @@ export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
   };
 
   // Initialize state from URL parameters on mount
-  const initializeFromURL = useMemo(() => {
+  // Read once, on mount
+  const [initializeFromURL] = useState((): FilterGroupingState => {
     const urlDateRange = readDateRangeParams(searchParams, urlParamPrefix);
 
     const urlFilterTokens: PropertyFilterProps.Token[] = [];
@@ -187,7 +188,7 @@ export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
       filterTokens: urlFilterTokens.length > 0 ? { tokens: urlFilterTokens, operation: 'and' as const } : initialFilterTokens,
       grouping: urlGrouping !== null ? urlGrouping : initialGrouping,
     };
-  }, []); // Only run once on mount
+  });
 
   // Internal state for pending changes
   const [dateRange, setDateRange] = useState(() => toPickerValue(initializeFromURL.dateRange));
@@ -207,8 +208,13 @@ export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
   // Track last applied state to determine if changes are pending
   const [lastAppliedState, setLastAppliedState] = useState<FilterGroupingState>(initializeFromURL);
 
+  // The resolution below runs once, but should report to the callbacks of the latest render
+  const mountProps = useRef({ filterProperties, onApply, onInitialResolutionComplete });
+  mountProps.current = { filterProperties, onApply, onInitialResolutionComplete };
+
   // Resolve initial URL filters on mount
   useEffect(() => {
+    const { filterProperties, onApply, onInitialResolutionComplete } = mountProps.current;
     const resolveInitialFilters = async () => {
       // Check if there are any URL filter parameters that need resolution
       const hasURLFilters = initializeFromURL.filterTokens.tokens.length > 0;
@@ -257,7 +263,7 @@ export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
     };
 
     resolveInitialFilters();
-  }, []); // Only run once on mount
+  }, [initializeFromURL]); // Set once, so this only runs on mount
 
   // What the panel shows now, whether or not it has been applied
   const currentState = useMemo(
@@ -431,16 +437,21 @@ export const FilterGroupingPanel: React.FC<FilterGroupingPanelProps> = ({
     apply({ ...state, dateRange });
   };
 
+  // The parent holds on to what is registered below, which calls the handlers of the latest render
+  const handlers = useRef({ handleApply, applyState, syncToURL, lastAppliedState });
+  handlers.current = { handleApply, applyState, syncToURL, lastAppliedState };
+
   // Register trigger function with parent (for Run Report pattern)
   useEffect(() => {
-    if (onRegisterTrigger) {
-      onRegisterTrigger(handleApply);
-    }
-  }, [onRegisterTrigger, handleApply]);
+    onRegisterTrigger?.(() => handlers.current.handleApply());
+  }, [onRegisterTrigger]);
 
   useEffect(() => {
-    onRegisterControls?.({ apply: applyState, syncUrl: (state = lastAppliedState) => syncToURL(state) });
-  }, [onRegisterControls, applyState, syncToURL, lastAppliedState]);
+    onRegisterControls?.({
+      apply: (state) => handlers.current.applyState(state),
+      syncUrl: (state = handlers.current.lastAppliedState) => handlers.current.syncToURL(state),
+    });
+  }, [onRegisterControls]);
 
   // Convert groupingDimensions to Multiselect options (filter out venue if suppressed)
   const multiselectOptions: MultiselectProps.Option[] = groupingDimensions

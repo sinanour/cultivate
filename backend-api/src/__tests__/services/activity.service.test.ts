@@ -6,6 +6,7 @@ import { VenueRepository } from '../../repositories/venue.repository';
 import { GeographicAuthorizationService } from '../../services/geographic-authorization.service';
 import { ActivityStatus } from '@prisma/client';
 import { createMockPrismaClient, MockPrismaClient } from '../utils/mock-prisma';
+import { stub } from '../utils/stub';
 
 describe('ActivityService', () => {
     let service: ActivityService;
@@ -27,14 +28,14 @@ describe('ActivityService', () => {
         mockVenueRepo = new VenueRepository(mockPrisma);
 
         // Mock the GeographicAuthorizationService
-        mockGeographicAuthService = {
+        mockGeographicAuthService = stub({
             evaluateAccess: jest.fn(),
             getAuthorizationRules: jest.fn(),
             createAuthorizationRule: jest.fn(),
             deleteAuthorizationRule: jest.fn(),
             getAuthorizedAreas: jest.fn(),
             hasGeographicRestrictions: jest.fn(),
-        } as any;
+        });
 
         service = new ActivityService(
             mockActivityRepo,
@@ -51,7 +52,7 @@ describe('ActivityService', () => {
             const mockActivities = [
                 { id: '1', name: 'Workshop', activityTypeId: 'type-1', startDate: new Date(), endDate: null, status: 'ACTIVE' as ActivityStatus, createdAt: new Date(), updatedAt: new Date(), version: 1 },
             ];
-            mockPrisma.activity.findMany.mockResolvedValue(mockActivities as any);
+            mockPrisma.activity.findMany.mockResolvedValue(stub(mockActivities));
 
             const result = await service.getAllActivities();
 
@@ -62,7 +63,7 @@ describe('ActivityService', () => {
     describe('getActivityById', () => {
         it('should return activity by ID', async () => {
             const mockActivity = { id: '1', name: 'Workshop', activityTypeId: 'type-1', startDate: new Date(), endDate: null, status: 'ACTIVE' as ActivityStatus, createdAt: new Date(), updatedAt: new Date(), version: 1 };
-            mockPrisma.activity.findUnique.mockResolvedValue(mockActivity as any);
+            mockPrisma.activity.findUnique.mockResolvedValue(stub(mockActivity));
 
             const result = await service.getActivityById('1');
 
@@ -92,7 +93,7 @@ describe('ActivityService', () => {
             };
 
             mockPrisma.activityType.count.mockResolvedValue(1); // exists check
-            mockPrisma.$transaction.mockImplementation(async (callback: any) => {
+            mockPrisma.$transaction.mockImplementation(async (callback) => {
                 const mockTx = {
                     activity: {
                         create: jest.fn().mockResolvedValue(mockActivity)
@@ -101,7 +102,7 @@ describe('ActivityService', () => {
                         create: jest.fn()
                     }
                 };
-                return await callback(mockTx);
+                return await callback(stub(mockTx));
             });
 
             const result = await service.createActivity(input);
@@ -154,7 +155,7 @@ describe('ActivityService', () => {
             };
 
             mockPrisma.activityType.count.mockResolvedValue(1); // exists check
-            mockPrisma.$transaction.mockImplementation(async (callback: any) => {
+            mockPrisma.$transaction.mockImplementation(async (callback) => {
                 const mockTx = {
                     activity: {
                         create: jest.fn().mockResolvedValue(mockActivity)
@@ -163,7 +164,7 @@ describe('ActivityService', () => {
                         create: jest.fn()
                     }
                 };
-                return await callback(mockTx);
+                return await callback(stub(mockTx));
             });
 
             // The key test is that this doesn't throw an error about dates
@@ -184,7 +185,7 @@ describe('ActivityService', () => {
             };
 
             mockPrisma.activityType.count.mockResolvedValue(1); // exists check
-            mockPrisma.$transaction.mockImplementation(async (callback: any) => {
+            mockPrisma.$transaction.mockImplementation(async (callback) => {
                 const mockTx = {
                     activity: {
                         create: jest.fn().mockResolvedValue(mockActivity)
@@ -193,7 +194,7 @@ describe('ActivityService', () => {
                         create: jest.fn()
                     }
                 };
-                return await callback(mockTx);
+                return await callback(stub(mockTx));
             });
 
             const result = await service.createActivity(input);
@@ -209,8 +210,8 @@ describe('ActivityService', () => {
             const existing = { id, name: 'Workshop', activityTypeId: 'type-1', startDate: new Date(), endDate: null, status: 'ACTIVE' as ActivityStatus, createdAt: new Date(), updatedAt: new Date(), version: 1 };
             const updated = { ...existing, ...input, version: 2 };
 
-            mockPrisma.activity.findUnique.mockResolvedValue(existing as any);
-            mockPrisma.activity.update.mockResolvedValue(updated as any);
+            mockPrisma.activity.findUnique.mockResolvedValue(stub(existing));
+            mockPrisma.activity.update.mockResolvedValue(stub(updated));
 
             const result = await service.updateActivity(id, input);
 
@@ -229,8 +230,8 @@ describe('ActivityService', () => {
             const id = '1';
             const existing = { id, name: 'Workshop', activityTypeId: 'type-1', startDate: new Date(), endDate: null, status: 'ACTIVE' as ActivityStatus, createdAt: new Date(), updatedAt: new Date(), version: 1 };
 
-            mockPrisma.activity.findUnique.mockResolvedValue(existing as any);
-            mockPrisma.activity.delete.mockResolvedValue(existing as any);
+            mockPrisma.activity.findUnique.mockResolvedValue(stub(existing));
+            mockPrisma.activity.delete.mockResolvedValue(stub(existing));
 
             await service.deleteActivity(id);
 
@@ -252,8 +253,8 @@ describe('ActivityService', () => {
                 { id: '1', activityId, venueId: 'venue-1', effectiveFrom: new Date(), createdAt: new Date() },
             ];
 
-            mockPrisma.activity.findUnique.mockResolvedValue(mockActivity as any);
-            mockPrisma.activityVenueHistory.findMany.mockResolvedValue(mockVenueHistory as any);
+            mockPrisma.activity.findUnique.mockResolvedValue(stub(mockActivity));
+            mockPrisma.activityVenueHistory.findMany.mockResolvedValue(mockVenueHistory);
 
             const result = await service.getActivityVenues(activityId);
 
@@ -275,10 +276,10 @@ describe('ActivityService', () => {
             const mockVenue = { id: venueId, name: 'Test Venue', address: '123 Main St', geographicAreaId: 'area-1', createdAt: new Date(), updatedAt: new Date(), version: 1 };
             const mockHistory = { id: '1', activityId, venueId, effectiveFrom: new Date(), createdAt: new Date() };
 
-            mockPrisma.activity.findUnique.mockResolvedValue(mockActivity as any);
-            mockPrisma.venue.findUnique.mockResolvedValue(mockVenue as any);
+            mockPrisma.activity.findUnique.mockResolvedValue(stub(mockActivity));
+            mockPrisma.venue.findUnique.mockResolvedValue(stub(mockVenue));
             mockPrisma.activityVenueHistory.findFirst.mockResolvedValue(null);
-            mockPrisma.activityVenueHistory.create.mockResolvedValue(mockHistory as any);
+            mockPrisma.activityVenueHistory.create.mockResolvedValue(mockHistory);
 
             const result = await service.associateVenue(activityId, venueId, undefined, [], false);
 
@@ -294,7 +295,7 @@ describe('ActivityService', () => {
         it('should throw error for non-existent venue', async () => {
             const mockActivity = { id: 'activity-1', name: 'Workshop', activityTypeId: 'type-1', startDate: new Date(), endDate: null, status: 'ACTIVE' as ActivityStatus, createdAt: new Date(), updatedAt: new Date(), version: 1 };
 
-            mockPrisma.activity.findUnique.mockResolvedValue(mockActivity as any);
+            mockPrisma.activity.findUnique.mockResolvedValue(stub(mockActivity));
             mockPrisma.venue.findUnique.mockResolvedValue(null);
 
             await expect(service.associateVenue('activity-1', 'invalid-venue', undefined, [], false)).rejects.toThrow('Venue not found');
@@ -307,9 +308,9 @@ describe('ActivityService', () => {
             const mockVenue = { id: venueId, name: 'Test Venue', address: '123 Main St', geographicAreaId: 'area-1', createdAt: new Date(), updatedAt: new Date(), version: 1 };
             const existingHistory = { id: '1', activityId, venueId: 'other-venue', effectiveFrom: null, createdAt: new Date() };
 
-            mockPrisma.activity.findUnique.mockResolvedValue(mockActivity as any);
-            mockPrisma.venue.findUnique.mockResolvedValue(mockVenue as any);
-            mockPrisma.activityVenueHistory.findFirst.mockResolvedValue(existingHistory as any);
+            mockPrisma.activity.findUnique.mockResolvedValue(stub(mockActivity));
+            mockPrisma.venue.findUnique.mockResolvedValue(stub(mockVenue));
+            mockPrisma.activityVenueHistory.findFirst.mockResolvedValue(existingHistory);
 
             await expect(service.associateVenue(activityId, venueId, null, [], false)).rejects.toThrow('A venue association with null effective date (activity start) already exists');
         });
@@ -322,9 +323,9 @@ describe('ActivityService', () => {
             const mockActivity = { id: activityId, name: 'Workshop', activityTypeId: 'type-1', startDate: new Date(), endDate: null, status: 'ACTIVE' as ActivityStatus, createdAt: new Date(), updatedAt: new Date(), version: 1 };
             const mockHistory = { id: venueHistoryId, activityId, venueId: 'venue-1', effectiveFrom: new Date(), createdAt: new Date() };
 
-            mockPrisma.activity.findUnique.mockResolvedValue(mockActivity as any);
-            mockPrisma.activityVenueHistory.findUnique.mockResolvedValue(mockHistory as any);
-            mockPrisma.activityVenueHistory.delete.mockResolvedValue(mockHistory as any);
+            mockPrisma.activity.findUnique.mockResolvedValue(stub(mockActivity));
+            mockPrisma.activityVenueHistory.findUnique.mockResolvedValue(mockHistory);
+            mockPrisma.activityVenueHistory.delete.mockResolvedValue(mockHistory);
 
             await service.removeVenueAssociation(activityId, venueHistoryId);
 
@@ -340,7 +341,7 @@ describe('ActivityService', () => {
         it('should throw error when venue history not found', async () => {
             const mockActivity = { id: 'activity-1', name: 'Workshop', activityTypeId: 'type-1', startDate: new Date(), endDate: null, status: 'ACTIVE' as ActivityStatus, createdAt: new Date(), updatedAt: new Date(), version: 1 };
 
-            mockPrisma.activity.findUnique.mockResolvedValue(mockActivity as any);
+            mockPrisma.activity.findUnique.mockResolvedValue(stub(mockActivity));
             mockPrisma.activityVenueHistory.findUnique.mockResolvedValue(null);
 
             await expect(service.removeVenueAssociation('activity-1', 'history-1')).rejects.toThrow('Venue association not found');
@@ -350,8 +351,8 @@ describe('ActivityService', () => {
             const mockActivity = { id: 'activity-1', name: 'Workshop', activityTypeId: 'type-1', startDate: new Date(), endDate: null, status: 'ACTIVE' as ActivityStatus, createdAt: new Date(), updatedAt: new Date(), version: 1 };
             const mockHistory = { id: 'history-1', activityId: 'different-activity', venueId: 'venue-1', effectiveFrom: new Date(), createdAt: new Date() };
 
-            mockPrisma.activity.findUnique.mockResolvedValue(mockActivity as any);
-            mockPrisma.activityVenueHistory.findUnique.mockResolvedValue(mockHistory as any);
+            mockPrisma.activity.findUnique.mockResolvedValue(stub(mockActivity));
+            mockPrisma.activityVenueHistory.findUnique.mockResolvedValue(mockHistory);
 
             await expect(service.removeVenueAssociation('activity-1', 'history-1')).rejects.toThrow('Venue association not found');
         });

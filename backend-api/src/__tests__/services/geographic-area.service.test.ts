@@ -2,6 +2,7 @@ import { GeographicAreaService } from '../../services/geographic-area.service';
 import { GeographicAreaRepository } from '../../repositories/geographic-area.repository';
 import { GeographicAuthorizationService } from '../../services/geographic-authorization.service';
 import { PrismaClient, AreaType } from '@prisma/client';
+import { stub } from '../utils/stub';
 
 jest.mock('../../repositories/geographic-area.repository');
 jest.mock('../../services/geographic-authorization.service');
@@ -14,26 +15,26 @@ describe('GeographicAreaService', () => {
     let mockPrisma: jest.Mocked<PrismaClient>;
 
     beforeEach(() => {
-        mockRepository = new GeographicAreaRepository(null as any) as jest.Mocked<GeographicAreaRepository>;
-        mockGeographicAuthService = new GeographicAuthorizationService(null as any, null as any, null as any) as jest.Mocked<GeographicAuthorizationService>;
-        mockPrisma = {
-            venue: {
+        mockRepository = new GeographicAreaRepository(stub()) as jest.Mocked<GeographicAreaRepository>;
+        mockGeographicAuthService = new GeographicAuthorizationService(stub(), stub(), stub()) as jest.Mocked<GeographicAuthorizationService>;
+        mockPrisma = stub({
+            venue: stub({
                 count: jest.fn(),
                 findMany: jest.fn(),
-            },
-            geographicArea: {
+            }),
+            geographicArea: stub({
                 count: jest.fn(),
-            },
-            activity: {
+            }),
+            activity: stub({
                 count: jest.fn(),
-            },
-            assignment: {
+            }),
+            assignment: stub({
                 count: jest.fn(),
-            },
-            participant: {
+            }),
+            participant: stub({
                 count: jest.fn(),
-            },
-        } as any;
+            }),
+        });
 
         service = new GeographicAreaService(mockRepository, mockPrisma, mockGeographicAuthService);
         jest.clearAllMocks();

@@ -133,7 +133,7 @@ export class AuthRoutes {
                 success: true,
                 data: tokens,
             });
-        } catch (error) {
+        } catch {
             return res.status(401).json({
                 code: 'INVALID_REFRESH_TOKEN',
                 message: 'Invalid or expired refresh token',
@@ -193,7 +193,7 @@ export class AuthRoutes {
                 success: true,
                 message: 'If the email exists, a password reset link has been sent.',
             });
-        } catch (error) {
+        } catch {
             res.status(500).json({
                 code: 'INTERNAL_ERROR',
                 message: 'An error occurred while processing your request',

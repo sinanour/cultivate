@@ -1,3 +1,6 @@
+import { UserRole } from '@prisma/client';
+import { AuthenticatedRequest } from '../../types/express.types';
+import { createMockTokenPayload } from '../helpers/token-payload.helper';
 import express from 'express';
 import request from 'supertest';
 import { rateLimit } from 'express-rate-limit';
@@ -8,9 +11,9 @@ import { parseTrustProxy } from '../../utils/trust-proxy.utils';
 function appBehindProxy(max: number) {
     const app = express();
     app.set('trust proxy', parseTrustProxy(undefined));
-    app.use((req: any, _res, next) => {
+    app.use((req, _res, next) => {
         const user = req.header('x-test-user');
-        if (user) req.user = { userId: user };
+        if (user) (req as AuthenticatedRequest).user = createMockTokenPayload(UserRole.EDITOR, { userId: user });
         next();
     });
     app.use(rateLimit({ windowMs: 60_000, max, keyGenerator: userOrIpKey, standardHeaders: true, legacyHeaders: false }));

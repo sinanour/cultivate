@@ -7,6 +7,7 @@ import { ValidationMiddleware } from '../middleware/validation.middleware';
 import { AuthenticatedRequest } from '../types/express.types';
 import { AddressArea } from '../utils/address-parser';
 import { z } from 'zod';
+import { logger } from '../utils/logger';
 
 // Validation schema for geocoding search
 const GeocodingSearchSchema = z.object({
@@ -79,7 +80,7 @@ export class GeocodingRoutes {
         try {
             return await this.geographicAreaService.getLineage(geographicAreaId, req.user?.userId, req.user?.role);
         } catch (error) {
-            console.warn('Geocoding without geographic area:', error instanceof Error ? error.message : error);
+            logger.warn('Geocoding without geographic area:', error instanceof Error ? error.message : error);
             return [];
         }
     }

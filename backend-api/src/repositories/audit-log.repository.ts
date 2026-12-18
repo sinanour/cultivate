@@ -1,11 +1,11 @@
-import { PrismaClient, AuditLog } from '@prisma/client';
+import { PrismaClient, AuditLog, Prisma } from '@prisma/client';
 
 export interface CreateAuditLogData {
     userId?: string;
     actionType: string;
     entityType: string;
     entityId: string;
-    details: Record<string, any>;
+    details: Prisma.InputJsonObject;
 }
 
 export class AuditLogRepository {

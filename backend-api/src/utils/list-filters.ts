@@ -68,21 +68,29 @@ export function operatorsOf<Where>(field: FilterField<Where>): FilterOperator[] 
 const insensitive = (condition: Condition): Condition => ({ ...condition, mode: 'insensitive' });
 
 /** Distinct values of a column, without blanks, for suggestions. */
+/**
+ * Any Prisma model, for its groupBy. Prisma types each model's arguments separately, so they have no common type: the
+ * arguments are built from a column name below and asserted, and the rows are read by that column name.
+ */
+interface GroupableModel {
+    groupBy(args: never): unknown;
+}
+
 async function distinctValues(
-    delegate: { groupBy: (args: any) => Promise<any[]> },
+    delegate: GroupableModel,
     column: string,
     where: object | undefined,
     search: string,
     limit: number
 ): Promise<string[]> {
     const conditions = [where, search ? { [column]: insensitive({ contains: literal(search) }) } : undefined].filter(Boolean);
-    const rows = await delegate.groupBy({
+    const rows = (await delegate.groupBy(({
         by: [column],
         where: conditions.length > 0 ? { AND: conditions } : undefined,
         orderBy: { [column]: 'asc' },
         // One more, as one may be blank
         take: limit + 1,
-    });
+    }) as never)) as Array<Record<string, unknown>>;
     return rows
         .map((row) => row[column])
         .filter((value): value is string => typeof value === 'string' && value.length > 0)
@@ -106,7 +114,7 @@ function currentVenueFields<Where extends { venueView?: unknown }>(
         where: (condition) => ({ venueView: { is: { [name]: condition } } }) as Where,
         blank,
         suggest: (prisma, scope, search, limit) =>
-            distinctValues(prisma[view] as any, name, scope && scopeOf(scope), search, limit),
+            distinctValues(prisma[view], name, scope && scopeOf(scope), search, limit),
     });
     return {
         venueName: column('name'),

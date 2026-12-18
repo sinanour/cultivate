@@ -35,7 +35,7 @@ export class ValidationMiddleware {
     return (req: Request, res: Response, next: NextFunction) => {
       try {
         const parsed = schema.parse(req.query);
-        req.query = parsed as any; // Update req.query with transformed values
+        req.query = parsed as Request['query']; // Update req.query with transformed values
         next();
       } catch (error) {
         if (error instanceof ZodError) {
@@ -60,7 +60,7 @@ export class ValidationMiddleware {
     return (req: Request, res: Response, next: NextFunction) => {
       try {
         const parsed = schema.parse(req.params);
-        req.params = parsed as any; // Update req.params with transformed values
+        req.params = parsed as Request['params']; // Update req.params with transformed values
         next();
       } catch (error) {
         if (error instanceof ZodError) {

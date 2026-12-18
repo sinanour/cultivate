@@ -1,4 +1,4 @@
-import { PrismaClient, UserRole, User } from '@prisma/client';
+import { Prisma, PrismaClient, UserRole, User } from '@prisma/client';
 
 /**
  * Test helper utilities for backend API tests
@@ -39,8 +39,8 @@ export class TestHelpers {
     static async safeDelete<T>(deleteOperation: () => Promise<T>): Promise<T | null> {
         try {
             return await deleteOperation();
-        } catch (error: any) {
-            if (error.code === 'P2025') {
+        } catch (error) {
+            if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
                 // Record not found - this is OK during cleanup
                 return null;
             }
@@ -321,7 +321,7 @@ export class TestHelpers {
 
                 // 12. User geographic authorizations (references users, geographic areas)
                 if (options.userIds?.length || options.geographicAreaIds?.length) {
-                    const where: any = {};
+                    const where: Prisma.UserGeographicAuthorizationWhereInput = {};
                     if (options.userIds?.length) {
                         where.userId = { in: options.userIds };
                     }

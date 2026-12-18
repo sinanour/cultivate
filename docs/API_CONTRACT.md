@@ -1483,11 +1483,12 @@ Removes the participant from the activity entirely (all roles and periods).
 - `startDate` (optional): Period start (ISO 8601)
 - `endDate` (optional): Period end (ISO 8601)
 - `period` (optional, default: "MONTH"): Time period grouping (DAY, WEEK, MONTH, YEAR)
-- `geographicAreaId` (optional): Filter by geographic area (includes descendants)
-- `groupBy` (optional): Group results by dimension
-  - `"type"`: Group by activity type (returns `groupedTimeSeries` with activity type names as keys)
-  - `"category"`: Group by activity category (returns `groupedTimeSeries` with activity category names as keys)
-  - Omit for aggregate data (returns `timeSeries` only)
+- `activityCategoryIds`, `activityTypeIds`, `geographicAreaIds`, `venueIds`, `populationIds` (optional): Filters; OR within a dimension, AND across dimensions. Geographic areas include their descendants
+- `groupBy` (optional): Break the results down by one dimension
+  - `"type"`: By activity type (`groupedTimeSeries` keyed by activity type name)
+  - `"category"`: By activity category (`groupedTimeSeries` keyed by activity category name)
+  - `"ageCohort"`: By age cohort (`groupedTimeSeries` keyed by `Child`, `Junior Youth`, `Youth`, `Young Adult`, `Adult`, `Unknown`)
+  - Omit for aggregate data only
 
 **Response** (200 OK):
 
@@ -1500,32 +1501,34 @@ Removes the participant from the activity entirely (all roles and periods).
       {
         "date": "string (YYYY-MM format for MONTH period, YYYY-MM-DD for DAY, etc.)",
         "uniqueParticipants": "number",
-        "uniqueActivities": "number"
+        "uniqueActivities": "number",
+        "totalParticipation": "number"
       }
     ]
   }
 }
 ```
 
-**With groupBy=type or groupBy=category (grouped data)**:
+**With groupBy (aggregate data plus breakdown)**:
 ```json
 {
   "success": true,
   "data": {
-    "timeSeries": [],
+    "timeSeries": [
+      {
+        "date": "string",
+        "uniqueParticipants": "number",
+        "uniqueActivities": "number",
+        "totalParticipation": "number"
+      }
+    ],
     "groupedTimeSeries": {
-      "Activity Type Name 1": [
+      "Group Name 1": [
         {
           "date": "string",
           "uniqueParticipants": "number",
-          "uniqueActivities": "number"
-        }
-      ],
-      "Activity Type Name 2": [
-        {
-          "date": "string",
-          "uniqueParticipants": "number",
-          "uniqueActivities": "number"
+          "uniqueActivities": "number",
+          "totalParticipation": "number"
         }
       ]
     }
@@ -1534,9 +1537,11 @@ Removes the participant from the activity entirely (all roles and periods).
 ```
 
 **Notes**: 
-- The `groupBy` parameter accepts simplified values (`"type"` or `"category"`) which the backend converts to internal dimension values (`"activityType"` or `"activityCategory"`)
-- When `groupBy` is specified, `timeSeries` is empty and `groupedTimeSeries` contains the breakdown
-- When `groupBy` is omitted, `timeSeries` contains aggregate data and `groupedTimeSeries` is undefined
+- The `groupBy` parameter accepts simplified values (`"type"`, `"category"`, `"ageCohort"`) which the backend converts to internal dimension values
+- `timeSeries` always holds the aggregate totals, computed the same way with or without `groupBy`
+- When `groupBy` is specified, `groupedTimeSeries` contains the breakdown. Each group is counted independently and all counts are whole numbers. A participant in activities of two types counts once in each type; an activity with participants of two age cohorts counts once in each cohort. Unique participants and unique activities can therefore add up to more than the totals in `timeSeries`; total participation adds up, except that `additionalParticipantCount` has no age and appears in no age cohort
+- When `groupBy` is omitted, `groupedTimeSeries` is undefined
+- Grouped by age cohort, each participant's cohort is evaluated at the end of each period, and all six cohorts are always returned
 - Participants count until they leave an activity or die. This applies to all analytics: the date of death still counts, later dates do not. Grouped by age cohort, participants who died during a period count in the cohort they were in when they died; there is no `Deceased` series
 - Each time period represents a snapshot of unique participants and activities engaged at that point in time (not cumulative counts)
 - Date format varies by period: YYYY-MM for MONTH, YYYY-Www for WEEK, YYYY-MM-DD for DAY, YYYY for YEAR

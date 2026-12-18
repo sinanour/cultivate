@@ -1,3 +1,5 @@
+import { AuthenticatedRequest } from '../../types/express.types';
+import { NextFunction, Response } from 'express';
 import request from 'supertest';
 import express, { Application } from 'express';
 import { AuthRoutes } from '../../routes/auth.routes';
@@ -7,6 +9,7 @@ import { AuditLoggingMiddleware } from '../../middleware/audit-logging.middlewar
 import { UserRepository } from '../../repositories/user.repository';
 import { createMockTokenPayload } from '../helpers/token-payload.helper';
 import { UserRole } from '@prisma/client';
+import { stub } from '../utils/stub';
 
 jest.mock('../../services/auth.service');
 jest.mock('../../repositories/user.repository');
@@ -21,19 +24,19 @@ describe('AuthRoutes', () => {
         app = express();
         app.use(express.json());
 
-        mockAuthService = new AuthService(null as any) as jest.Mocked<AuthService>;
-        const mockUserRepository = new UserRepository(null as any) as jest.Mocked<UserRepository>;
-        mockAuthMiddleware = new AuthMiddleware(null as any, mockUserRepository) as jest.Mocked<AuthMiddleware>;
-        mockAuditMiddleware = new AuditLoggingMiddleware(null as any) as jest.Mocked<AuditLoggingMiddleware>;
+        mockAuthService = new AuthService(stub()) as jest.Mocked<AuthService>;
+        const mockUserRepository = new UserRepository(stub()) as jest.Mocked<UserRepository>;
+        mockAuthMiddleware = new AuthMiddleware(stub(), mockUserRepository) as jest.Mocked<AuthMiddleware>;
+        mockAuditMiddleware = new AuditLoggingMiddleware(stub()) as jest.Mocked<AuditLoggingMiddleware>;
 
         // Mock authenticate middleware
-        mockAuthMiddleware.authenticate = jest.fn().mockReturnValue((req: any, _res: any, next: any) => {
+        mockAuthMiddleware.authenticate = jest.fn().mockReturnValue((req: AuthenticatedRequest, _res: Response, next: NextFunction) => {
             req.user = createMockTokenPayload(UserRole.EDITOR);
             next();
         });
 
         // Mock audit logging middleware
-        mockAuditMiddleware.logAuthenticationEvent = jest.fn().mockReturnValue((_req: any, _res: any, next: any) => next());
+        mockAuditMiddleware.logAuthenticationEvent = jest.fn().mockReturnValue((_req: AuthenticatedRequest, _res: Response, next: NextFunction) => next());
 
         const authRoutes = new AuthRoutes(mockAuthService, mockAuthMiddleware, mockAuditMiddleware);
         app.use('/api/auth', authRoutes.getRouter());

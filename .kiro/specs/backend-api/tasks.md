@@ -930,10 +930,10 @@ This implementation plan covers the RESTful API service built with Node.js, Expr
       - populationIds array filter (OR logic: participant in at least one population)
       - Multiple dimensions combined with AND logic (e.g., category AND venue AND population)
     - Support optional grouping by activity type, category, or age cohort for growth metrics
-    - When grouping by age cohort, implement fractional activity count calculation
+    - Always return the aggregate timeSeries, also when groupBy is specified
+    - When grouping by age cohort, count each cohort's unique activities independently (whole numbers: activities with at least one participant of the cohort)
     - When grouping by age cohort, evaluate participant ages historically at each time period's evaluation date
     - Evaluation date is the last day of the time period (last day of week, month, or year; or the specific day for DAY period)
-    - Calculate fractional activities using formula: (participants in cohort) / (total participants in activity)
     - Include all six age cohorts in response even if some have zero values
     - Apply all filters before grouping by age cohort
     - Use Zod preprocess to normalize array query parameters (single value, multiple parameters, comma-separated)
@@ -1014,10 +1014,10 @@ This implementation plan covers the RESTful API service built with Node.js, Expr
     - **Property 47Q: Growth Metrics Within-Dimension OR Logic**
     - **Property 47R: Growth Metrics Array Parameter Normalization**
     - **Property 47S: Growth Metrics Age Cohort Grouping Support**
-    - **Property 47T: Fractional Activity Count Calculation**
+    - **Property 47T: Independent Unique Activity Counts by Age Cohort**
     - **Property 47U: Historical Age Cohort Evaluation**
     - **Property 47V: Evaluation Date Determination**
-    - **Property 47W: Age Cohort Fractional Activity Formula**
+    - **Property 47W: Aggregate Time Series Returned With Every Grouping**
     - **Property 47X: All Age Cohorts Included in Response**
     - **Property 47Y: Whole Number Participant Counts by Age Cohort**
     - **Property 47Z: Whole Number Participation Counts by Age Cohort**

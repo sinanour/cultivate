@@ -77,7 +77,7 @@ export class GeographicAreaMergeService implements MergeService<GeographicArea> 
     reconciledFields: Partial<GeographicArea>
   ): Promise<void> {
     // Remove fields that shouldn't be updated
-    const { id, createdAt, updatedAt, version, ...updateData } = reconciledFields as any;
+    const { id, createdAt, updatedAt, version, ...updateData } = reconciledFields;
 
     await tx.geographicArea.update({
       where: { id: destinationId },

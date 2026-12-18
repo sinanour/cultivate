@@ -196,7 +196,7 @@ describe('Flexible Filtering Integration Tests', () => {
             });
 
             expect(result.data.length).toBeGreaterThan(0);
-            const firstParticipant = result.data[0] as any;
+            const firstParticipant = result.data[0];
             expect(firstParticipant).toHaveProperty('id');
             expect(firstParticipant).toHaveProperty('name');
             expect(firstParticipant).toHaveProperty('email');
@@ -253,7 +253,7 @@ describe('Flexible Filtering Integration Tests', () => {
             });
 
             expect(result.data.length).toBeGreaterThan(0);
-            const firstVenue = result.data[0] as any;
+            const firstVenue = result.data[0];
             expect(firstVenue).toHaveProperty('id');
             expect(firstVenue).toHaveProperty('name');
             expect(firstVenue).toHaveProperty('address');
@@ -282,7 +282,7 @@ describe('Flexible Filtering Integration Tests', () => {
             });
 
             expect(result.data.length).toBeGreaterThan(0);
-            const firstActivity = result.data[0] as any;
+            const firstActivity = result.data[0];
             expect(firstActivity).toHaveProperty('id');
             expect(firstActivity).toHaveProperty('name');
             expect(firstActivity).toHaveProperty('status');

@@ -5,6 +5,7 @@ import { AuthorizationMiddleware } from '../middleware/authorization.middleware'
 import { ValidationMiddleware } from '../middleware/validation.middleware';
 import { PopulationCreateSchema, PopulationUpdateSchema, ParticipantPopulationCreateSchema } from '../utils/validation.schemas';
 import { AuditLoggingMiddleware } from '../middleware/audit-logging.middleware';
+import { sendCaughtError } from '../middleware/error-handler.middleware';
 
 export class PopulationRoutes {
     public router: Router;
@@ -83,12 +84,8 @@ export class PopulationRoutes {
         try {
             const populations = await this.populationService.getAllPopulations();
             res.json({ success: true, data: populations });
-        } catch (error: any) {
-            res.status(error.statusCode || 500).json({
-                code: error.code || 'INTERNAL_ERROR',
-                message: error.message || 'An error occurred',
-                details: error.details || {},
-            });
+        } catch (error) {
+            sendCaughtError(res, error);
         }
     }
 
@@ -96,12 +93,8 @@ export class PopulationRoutes {
         try {
             const population = await this.populationService.createPopulation(req.body);
             res.status(201).json({ success: true, data: population });
-        } catch (error: any) {
-            res.status(error.statusCode || 500).json({
-                code: error.code || 'INTERNAL_ERROR',
-                message: error.message || 'An error occurred',
-                details: error.details || {},
-            });
+        } catch (error) {
+            sendCaughtError(res, error);
         }
     }
 
@@ -110,12 +103,8 @@ export class PopulationRoutes {
             const { id } = req.params;
             const population = await this.populationService.updatePopulation(id, req.body);
             res.json({ success: true, data: population });
-        } catch (error: any) {
-            res.status(error.statusCode || 500).json({
-                code: error.code || 'INTERNAL_ERROR',
-                message: error.message || 'An error occurred',
-                details: error.details || {},
-            });
+        } catch (error) {
+            sendCaughtError(res, error);
         }
     }
 
@@ -124,12 +113,8 @@ export class PopulationRoutes {
             const { id } = req.params;
             await this.populationService.deletePopulation(id);
             res.status(204).send();
-        } catch (error: any) {
-            res.status(error.statusCode || 500).json({
-                code: error.code || 'INTERNAL_ERROR',
-                message: error.message || 'An error occurred',
-                details: error.details || {},
-            });
+        } catch (error) {
+            sendCaughtError(res, error);
         }
     }
 
@@ -138,12 +123,8 @@ export class PopulationRoutes {
             const { participantId } = req.params;
             const populations = await this.populationService.getParticipantPopulations(participantId);
             res.json({ success: true, data: populations });
-        } catch (error: any) {
-            res.status(error.statusCode || 500).json({
-                code: error.code || 'INTERNAL_ERROR',
-                message: error.message || 'An error occurred',
-                details: error.details || {},
-            });
+        } catch (error) {
+            sendCaughtError(res, error);
         }
     }
 
@@ -153,12 +134,8 @@ export class PopulationRoutes {
             const { populationId } = req.body;
             const association = await this.populationService.addParticipantToPopulation(participantId, populationId);
             res.status(201).json({ success: true, data: association });
-        } catch (error: any) {
-            res.status(error.statusCode || 500).json({
-                code: error.code || 'INTERNAL_ERROR',
-                message: error.message || 'An error occurred',
-                details: error.details || {},
-            });
+        } catch (error) {
+            sendCaughtError(res, error);
         }
     }
 
@@ -167,12 +144,8 @@ export class PopulationRoutes {
             const { participantId, populationId } = req.params;
             await this.populationService.removeParticipantFromPopulation(participantId, populationId);
             res.status(204).send();
-        } catch (error: any) {
-            res.status(error.statusCode || 500).json({
-                code: error.code || 'INTERNAL_ERROR',
-                message: error.message || 'An error occurred',
-                details: error.details || {},
-            });
+        } catch (error) {
+            sendCaughtError(res, error);
         }
     }
 

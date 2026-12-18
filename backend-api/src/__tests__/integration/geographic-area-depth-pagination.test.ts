@@ -1,9 +1,13 @@
-import { PrismaClient } from '@prisma/client';
+import { GeographicArea, PrismaClient } from '@prisma/client';
 import { GeographicAreaService } from '../../services/geographic-area.service';
 import { GeographicAreaRepository } from '../../repositories/geographic-area.repository';
 import { GeographicAuthorizationService } from '../../services/geographic-authorization.service';
 import { UserGeographicAuthorizationRepository } from '../../repositories/user-geographic-authorization.repository';
 import { UserRepository } from '../../repositories/user.repository';
+
+/** With a depth, the service returns each area as a node of the tree: its child count, and its children within reach. */
+type AreaNode = GeographicArea & { childCount: number; children?: AreaNode[] };
+const nodes = (areas: GeographicArea[]) => areas as AreaNode[];
 
 const prisma = new PrismaClient();
 
@@ -11,8 +15,8 @@ describe('Geographic Area Depth Pagination Integration Tests', () => {
     let service: GeographicAreaService;
     const testSuffix = Date.now();
     let countryId: string;
-    let provinceIds: string[] = [];
-    let cityIds: string[] = [];
+    const provinceIds: string[] = [];
+    const cityIds: string[] = [];
 
     beforeAll(async () => {
         // Initialize services
@@ -87,7 +91,7 @@ describe('Geographic Area Depth Pagination Integration Tests', () => {
             // with its children paginated and nested inside
             expect(result.data).toHaveLength(1); // Should return the country
 
-            const country = result.data[0] as any;
+            const country = nodes(result.data)[0];
             expect(country.id).toBe(countryId);
             expect(country.children).toBeDefined();
             expect(country.children).toHaveLength(2); // First page: 2 provinces
@@ -113,7 +117,7 @@ describe('Geographic Area Depth Pagination Integration Tests', () => {
             expect(result.data.length).toBeLessThanOrEqual(10);
 
             // Each province should have childCount
-            result.data.forEach((province: any) => {
+            nodes(result.data).forEach((province) => {
                 expect(province.childCount).toBeDefined();
                 expect(typeof province.childCount).toBe('number');
             });
@@ -134,11 +138,11 @@ describe('Geographic Area Depth Pagination Integration Tests', () => {
             expect(result.data.length).toBeLessThanOrEqual(3);
 
             // Each province should have children (cities) when depth=2
-            result.data.forEach((province: any) => {
+            nodes(result.data).forEach((province) => {
                 if (province.childCount > 0) {
                     expect(province.children).toBeDefined();
                     expect(Array.isArray(province.children)).toBe(true);
-                    expect(province.children.length).toBeGreaterThan(0);
+                    expect(province.children!.length).toBeGreaterThan(0);
                 }
             });
         });
@@ -171,15 +175,15 @@ describe('Geographic Area Depth Pagination Integration Tests', () => {
             expect(page1.data.length).toBe(1); // Country
             expect(page2.data.length).toBe(1); // Same country
 
-            const country1 = page1.data[0] as any;
-            const country2 = page2.data[0] as any;
+            const country1 = nodes(page1.data)[0];
+            const country2 = nodes(page2.data)[0];
 
             expect(country1.id).toBe(countryId);
             expect(country2.id).toBe(countryId);
 
             // Children should be different across pages
-            const page1ChildIds = country1.children?.map((c: any) => c.id) || [];
-            const page2ChildIds = country2.children?.map((c: any) => c.id) || [];
+            const page1ChildIds = country1.children?.map((c) => c.id) || [];
+            const page2ChildIds = country2.children?.map((c) => c.id) || [];
 
             expect(page1ChildIds.length).toBe(2); // First 2 provinces
             expect(page2ChildIds.length).toBeGreaterThan(0); // Next provinces

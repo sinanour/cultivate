@@ -135,7 +135,7 @@ export const AsyncEntitySelect: React.FC<AsyncEntitySelectProps> = ({
   try {
     const filterContext = useGlobalGeographicFilter();
     selectedGeographicAreaId = filterContext.selectedGeographicAreaId;
-  } catch (e) {
+  } catch {
     // Context not available yet, that's okay
   }
 

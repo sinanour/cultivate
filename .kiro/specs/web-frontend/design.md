@@ -1148,25 +1148,25 @@ src/
   - "Activity Type"
   - "Activity Category"
   - "Age Cohort"
+- Unique Participants and Unique Activities charts are line charts (TimeSeriesLineChart). Unique counts are not additive across groups (a participant can be in several activity types; an activity can have participants of several age cohorts), so each group is an independent line and nothing is stacked
+- Both line charts always include a total line ("Total Unique Participants" / "Total Unique Activities") read from the API's aggregate `timeSeries`, which the API returns in every view mode
+- Total Participation chart stays a stacked area chart (TimeSeriesAreaChart), because participation is additive and the groups stack up to the total
 - When "All" selected: 
-  - Displays single aggregate time-series line for total unique participants, single aggregate time-series line for total unique activities, and single aggregate time-series line for total participation across all activity types, categories, and age cohorts in all three charts
+  - Displays only the total line in the Unique Participants and Unique Activities charts, and a single aggregate area in the Total Participation chart
   - Displays overall participant growth numbers, activity growth numbers, and participation growth numbers representing totals across all activity types, categories, and age cohorts
 - When "Activity Type" selected: 
-  - Displays multiple time-series lines in all three charts, one line for each activity type showing unique participants, unique activities, and total participation for that type
-  - Does NOT display overall growth numbers, showing only the grouped breakdown data
+  - Displays the total line plus one independent line per activity type in the two unique-count charts, and one stacked area per activity type in the Total Participation chart
+  - Displays overall growth numbers computed from the aggregate totals, not from the groups
 - When "Activity Category" selected: 
-  - Displays multiple time-series lines in all three charts, one line for each activity category showing unique participants, unique activities, and total participation for that category
-  - Does NOT display overall growth numbers, showing only the grouped breakdown data
+  - Displays the total line plus one independent line per activity category in the two unique-count charts, and one stacked area per activity category in the Total Participation chart
+  - Displays overall growth numbers computed from the aggregate totals, not from the groups
 - When "Age Cohort" selected:
-  - Displays six time-series lines in all three charts, one line for each age cohort: "Child", "Junior Youth", "Youth", "Young Adult", "Adult", "Unknown"
-  - Shows unique participants (whole numbers), unique activities (fractional values), and total participation (whole numbers) for each cohort
-  - Unique Activities chart displays fractional values on Y-axis (e.g., 0.25, 0.75, 1.5) representing proportional activity distribution
-  - Unique Participants and Total Participation charts display whole number values on Y-axis
-  - Provides tooltip or info icon explaining that activity counts are fractional based on participant age distribution at each time period
-  - When user hovers over fractional activity data point, displays exact fractional value with appropriate precision
-  - Does NOT display overall growth numbers, showing only the age cohort breakdown data
+  - Displays the total line plus one independent line per age cohort ("Child", "Junior Youth", "Youth", "Young Adult", "Adult", "Unknown") in the two unique-count charts, and one stacked area per age cohort in the Total Participation chart
+  - All values are whole numbers. A cohort's unique activities are the activities with at least one participant of that cohort in the period, so an activity serving two cohorts counts once in each, and the cohort lines can add up to more than the total line
+  - Displays overall growth numbers computed from the aggregate totals, not from the groups
 - Uses consistent color scheme across all three charts (Unique Participants, Unique Activities, and Total Participation), so the same activity type, category, or age cohort has the same color on all charts
 - Displays interactive legend on all three charts showing color mapping for each activity type, category, or age cohort when multiple lines are displayed
+- The total line appears in the legend as a locked item (LegendItem `locked: true`): shown, drawn in a neutral color unused by the groups, and not toggleable. Hiding every group leaves the total visible
 - Allows users to click legend items to toggle individual data series on/off
 - Visually indicates hidden series in legend (dimmed text or reduced opacity)
 - Maintains at least one visible series or displays appropriate message when all are hidden
@@ -1184,10 +1184,11 @@ src/
   - Unique Activities Chart: displays unique activity counts over time
   - Total Participation Chart: displays total participation (non-unique) counts over time
   - Each chart has its own Y-axis scale optimized for its data range
-- Provides info icons next to "Participant Growth" and "Participation Growth" boxes (displayed in "All" view mode)
+- Provides info icons next to "Participant Growth" and "Participation Growth" boxes (displayed in every view mode)
 - When info icon next to Participant Growth is clicked, displays popover explaining "Unique Participants: The count of distinct individuals involved in activities. The same person involved in multiple activities is counted only once."
 - When info icon next to Participation Growth is clicked, displays popover explaining "Total Participation: The sum of all participant-activity associations. The same person involved in 3 activities contributes 3 to this count."
-- Uses CloudScape AreaChart for time-series charts (via TimeSeriesAreaChart)
+- Uses CloudScape LineChart for the unique-count charts (via TimeSeriesLineChart; a single period is drawn as grouped bars) and CloudScape AreaChart for the Total Participation chart (via TimeSeriesAreaChart; a single period is drawn as stacked bars)
+- Merges the totals and grouped series into one row per period with `buildGrowthChartData` (utils/growth-chart.utils.ts); growth numbers come from the totals via `calculateGrowthDeltas`
 - Synchronizes filter parameters with URL query parameters:
   - Period parameter: `?period=MONTH`
   - Absolute date range: `?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD`
@@ -3067,21 +3068,27 @@ All entities support optimistic locking via the `version` field. When updating a
 
 ### Property 33a: Growth Dashboard All View Mode
 
-*For any* growth dashboard with "All" view mode selected, all three charts should display a single aggregate time-series line for total unique participants, total unique activities, and total participation across all activity types and categories, and overall growth numbers should be displayed.
+*For any* growth dashboard with "All" view mode selected, the Unique Participants and Unique Activities charts should display only their total line, the Total Participation chart a single aggregate area, and overall growth numbers should be displayed.
 
 **Validates: Requirements 7.46, 7.46a, 7.46b, 7.46c**
 
 ### Property 33b: Growth Dashboard Activity Type View Mode
 
-*For any* growth dashboard with "Activity Type" view mode selected, all three charts should display multiple time-series lines, one for each activity type, showing unique participants, unique activities, and total participation for that type, and overall growth numbers should NOT be displayed.
+*For any* growth dashboard with "Activity Type" view mode selected, the Unique Participants and Unique Activities charts should display the total line plus one independent line per activity type, the Total Participation chart one stacked area per activity type, and overall growth numbers computed from the aggregate totals should be displayed.
 
 **Validates: Requirements 7.46d, 7.47**
 
 ### Property 33c: Growth Dashboard Activity Category View Mode
 
-*For any* growth dashboard with "Activity Category" view mode selected, all three charts should display multiple time-series lines, one for each activity category, showing unique participants, unique activities, and total participation for that category, and overall growth numbers should NOT be displayed.
+*For any* growth dashboard with "Activity Category" view mode selected, the Unique Participants and Unique Activities charts should display the total line plus one independent line per activity category, the Total Participation chart one stacked area per activity category, and overall growth numbers computed from the aggregate totals should be displayed.
 
 **Validates: Requirements 7.46d, 7.48**
+
+### Property 33c7: Growth Dashboard Always-Visible Total Line
+
+*For any* growth dashboard view mode and any legend toggling, the Unique Participants and Unique Activities charts should draw their total line from the aggregate `timeSeries`, and the total's legend item should not be toggleable.
+
+**Validates: Requirements 7.64a, 7.64b, 7.64c, 7.64d**
 
 ### Property 33d: Growth Dashboard Consistent Color Scheme
 

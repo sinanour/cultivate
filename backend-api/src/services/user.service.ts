@@ -3,6 +3,7 @@ import bcrypt from 'bcrypt';
 import { UserRepository } from '../repositories/user.repository';
 import { UserGeographicAuthorizationRepository } from '../repositories/user-geographic-authorization.repository';
 import { PrismaClient } from '@prisma/client';
+import { AppError } from '../types/errors.types';
 
 interface AuthorizationRuleInput {
   geographicAreaId: string;
@@ -240,17 +241,13 @@ export class UserService {
     if (data.newPassword !== undefined && data.newPassword.trim().length > 0) {
       // Validate current password is provided
       if (!data.currentPassword) {
-        const error = new Error('Current password is required when changing password');
-        (error as any).code = 'INVALID_CURRENT_PASSWORD';
-        throw error;
+        throw new AppError('INVALID_CURRENT_PASSWORD', 'Current password is required when changing password', 401);
       }
 
       // Validate current password matches
       const isValidPassword = await bcrypt.compare(data.currentPassword, existing.passwordHash);
       if (!isValidPassword) {
-        const error = new Error('Current password is incorrect');
-        (error as any).code = 'INVALID_CURRENT_PASSWORD';
-        throw error;
+        throw new AppError('INVALID_CURRENT_PASSWORD', 'Current password is incorrect', 401);
       }
 
       // Validate new password length

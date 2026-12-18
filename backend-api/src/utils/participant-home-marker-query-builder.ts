@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { sqlAgeCohortFilter, sqlLivingFilter } from './age-cohort.utils';
 import { sqlIsCurrentHistory } from './current-history.utils';
 
@@ -26,8 +27,8 @@ export interface ParticipantHomeMarkerQueryParams {
  */
 export interface ParticipantHomeMarkerRow {
     venueId: string;
-    latitude: any; // Prisma Decimal type
-    longitude: any; // Prisma Decimal type
+    latitude: Prisma.Decimal;
+    longitude: Prisma.Decimal;
     participantCount: bigint; // PostgreSQL COUNT returns bigint
     total_count: bigint; // Window function COUNT returns bigint
 }
@@ -40,7 +41,7 @@ export interface ParticipantHomeMarkerRow {
  * UUIDs are validated by the service layer before being passed to this builder.
  */
 export class ParticipantHomeMarkerQueryBuilder {
-    private params: any[] = [];
+    private params: unknown[] = [];
     private paramIndex = 1;
 
     constructor(private queryParams: ParticipantHomeMarkerQueryParams) { }
@@ -85,7 +86,7 @@ ${mainQuery}
     /**
      * Get parameters array for query execution
      */
-    getParams(): any[] {
+    getParams(): unknown[] {
         return this.params;
     }
 

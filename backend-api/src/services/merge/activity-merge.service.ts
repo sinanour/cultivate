@@ -76,7 +76,7 @@ export class ActivityMergeService implements MergeService<Activity> {
     reconciledFields: Partial<Activity>
   ): Promise<void> {
     // Remove fields that shouldn't be updated
-    const { id, createdAt, updatedAt, version, ...updateData } = reconciledFields as any;
+    const { id, createdAt, updatedAt, version, ...updateData } = reconciledFields;
 
     await tx.activity.update({
       where: { id: destinationId },

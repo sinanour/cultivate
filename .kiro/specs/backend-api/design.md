@@ -467,15 +467,15 @@ GrowthQuerySchema = {
 // Growth Response Schema (when groupBy is 'ageCohort')
 GrowthByAgeCohortResponse = {
   success: boolean,
-  timeSeries: [] (empty when groupBy is specified),
+  timeSeries: Array<{ date: string, uniqueParticipants: number, uniqueActivities: number, totalParticipation: number }> (aggregate totals, always present),
   groupedTimeSeries: {
-    "Child": Array<{ period: string, uniqueParticipants: number, uniqueActivities: number (fractional), totalParticipation: number, percentageChange: number }>,
-    "Junior Youth": Array<{ period: string, uniqueParticipants: number, uniqueActivities: number (fractional), totalParticipation: number, percentageChange: number }>,
-    "Youth": Array<{ period: string, uniqueParticipants: number, uniqueActivities: number (fractional), totalParticipation: number, percentageChange: number }>,
-    "Young Adult": Array<{ period: string, uniqueParticipants: number, uniqueActivities: number (fractional), totalParticipation: number, percentageChange: number }>,
-    "Adult": Array<{ period: string, uniqueParticipants: number, uniqueActivities: number (fractional), totalParticipation: number, percentageChange: number }>,
-    "Unknown": Array<{ period: string, uniqueParticipants: number, uniqueActivities: number (fractional), totalParticipation: number, percentageChange: number }>
-  }
+    "Child": Array<{ date: string, uniqueParticipants: number, uniqueActivities: number, totalParticipation: number }>,
+    "Junior Youth": Array<{ date: string, uniqueParticipants: number, uniqueActivities: number, totalParticipation: number }>,
+    "Youth": Array<{ date: string, uniqueParticipants: number, uniqueActivities: number, totalParticipation: number }>,
+    "Young Adult": Array<{ date: string, uniqueParticipants: number, uniqueActivities: number, totalParticipation: number }>,
+    "Adult": Array<{ date: string, uniqueParticipants: number, uniqueActivities: number, totalParticipation: number }>,
+    "Unknown": Array<{ date: string, uniqueParticipants: number, uniqueActivities: number, totalParticipation: number }>
+  } (each cohort is independent: whole numbers, which can add up to more than the totals)
 }
 
 // Flexible Filtering Schema (applies to all entity list endpoints)
@@ -773,11 +773,11 @@ async findAllPaginated(options: QueryOptions) {
 - Calculation happens in application layer after database query
 - For large result sets, consider calculating cohort in database using CASE expressions if performance becomes an issue
 
-### Fractional Activity Counts by Age Cohort
+### Growth Metrics by Age Cohort
 
 **Design Pattern:**
 
-When grouping growth metrics by age cohort, activities are divided proportionally among cohorts based on the age distribution of their participants at each time period's evaluation date. This provides accurate representation of how activities serve different age groups over time.
+When grouping growth metrics by age cohort, each cohort's series is computed on its own from the participants who belong to that cohort at each time period's evaluation date. Nothing is apportioned among cohorts: an activity with participants of two cohorts counts as a whole activity in each. The aggregate `timeSeries` is returned alongside the cohorts, so clients can show the true total, which the cohorts cannot reproduce because unique counts are not additive.
 
 **Evaluation Date Determination:**
 
@@ -810,162 +810,50 @@ function getEvaluationDate(period: string, periodDate: Date): Date {
 }
 ```
 
-**Fractional Activity Calculation:**
+**Per-Cohort Calculation:**
 
 ```typescript
-interface ActivityCohortDistribution {
-  activityId: string;
-  cohortCounts: Map<AgeCohort, number>;  // Count of participants in each cohort
-  totalParticipants: number;
-}
+for (const period of periods) {
+  const evaluationDate = getEvaluationDate(timePeriod, period.end);
+  const cohorts = new Map<AgeCohort, { participants: Set<string>; activities: Set<string>; participation: number }>();
 
-function calculateFractionalActivities(
-  activities: Activity[],
-  evaluationDate: Date
-): Map<AgeCohort, number> {
-  const fractionalCounts = new Map<AgeCohort, number>();
-  
-  // Initialize all cohorts to 0
-  Object.values(AgeCohort).forEach(cohort => {
-    fractionalCounts.set(cohort, 0);
-  });
-  
-  for (const activity of activities) {
-    // Get all participants for this activity
-    const participants = activity.assignments.map(a => a.participant);
-    
-    if (participants.length === 0) continue;
-    
-    // Calculate age cohort for each participant at the evaluation date
-    const cohortCounts = new Map<AgeCohort, number>();
-    for (const participant of participants) {
-      const cohort = calculateAgeCohort(participant.dateOfBirth, evaluationDate);
-      cohortCounts.set(cohort, (cohortCounts.get(cohort) || 0) + 1);
-    }
-    
-    // Calculate fractional contribution for each cohort
-    const totalParticipants = participants.length;
-    for (const [cohort, count] of cohortCounts.entries()) {
-      const fraction = count / totalParticipants;
-      fractionalCounts.set(cohort, fractionalCounts.get(cohort)! + fraction);
+  for (const activity of activitiesActiveIn(period)) {
+    // After the population filter, only participation that overlaps the period counts
+    for (const assignment of countedAssignments(activity, period)) {
+      const cohort = cohortAt(assignment.participant, evaluationDate); // the cohort at death if they died in the period
+      const metrics = cohorts.get(cohort)!;
+      metrics.activities.add(activity.id);            // once per cohort, however many of its participants are in it
+      metrics.participants.add(assignment.participantId);
+      metrics.participation++;
     }
   }
-  
-  return fractionalCounts;
+  // uniqueActivities = activities.size, uniqueParticipants = participants.size, totalParticipation = participation
 }
 ```
 
-**Example Calculation:**
+**Example:**
 
 Consider three activities in a time period:
-- **Activity A**: 1 Youth, 3 Junior Youth (total: 4 participants)
-  - Youth: 1/4 = 0.25 activities
-  - Junior Youth: 3/4 = 0.75 activities
-- **Activity B**: 2 Adults, 2 Young Adults (total: 4 participants)
-  - Adult: 2/4 = 0.5 activities
-  - Young Adult: 2/4 = 0.5 activities
-- **Activity C**: 5 Children (total: 5 participants)
-  - Child: 5/5 = 1.0 activities
+- **Activity A**: 1 Youth, 3 Junior Youth
+- **Activity B**: 2 Adults, 2 Young Adults
+- **Activity C**: 5 Children
 
-**Aggregated fractional activity counts:**
-- Child: 1.0
-- Junior Youth: 0.75
-- Youth: 0.25
-- Young Adult: 0.5
-- Adult: 0.5
-- Unknown: 0.0
-
-**Historical Age Cohort Evaluation:**
-
-For time-series analytics, participant ages must be evaluated historically at each time period:
-
-```typescript
-async function calculateGrowthByAgeCohort(
-  period: 'DAY' | 'WEEK' | 'MONTH' | 'YEAR',
-  startDate: Date,
-  endDate: Date,
-  filters: GrowthFilters
-): Promise<GroupedTimeSeries> {
-  // Generate time periods
-  const periods = generateTimePeriods(period, startDate, endDate);
-  
-  const groupedTimeSeries: Record<AgeCohort, TimeSeriesData[]> = {
-    [AgeCohort.CHILD]: [],
-    [AgeCohort.JUNIOR_YOUTH]: [],
-    [AgeCohort.YOUTH]: [],
-    [AgeCohort.YOUNG_ADULT]: [],
-    [AgeCohort.ADULT]: [],
-    [AgeCohort.UNKNOWN]: []
-  };
-  
-  for (const periodDate of periods) {
-    // Determine evaluation date for this period
-    const evaluationDate = getEvaluationDate(period, periodDate);
-    
-    // Fetch activities active during this period (with filters applied)
-    const activities = await getActivitiesForPeriod(periodDate, filters);
-    
-    // Calculate fractional activities by cohort
-    const fractionalActivities = calculateFractionalActivities(activities, evaluationDate);
-    
-    // Calculate unique participants by cohort
-    const participantsByCohort = new Map<AgeCohort, Set<string>>();
-    
-    // Calculate total participation by cohort
-    const participationByCohort = new Map<AgeCohort, number>();
-    
-    for (const activity of activities) {
-      for (const assignment of activity.assignments) {
-        const participant = assignment.participant;
-        const cohort = calculateAgeCohort(participant.dateOfBirth, evaluationDate);
-        
-        // Track unique participants
-        if (!participantsByCohort.has(cohort)) {
-          participantsByCohort.set(cohort, new Set());
-        }
-        participantsByCohort.get(cohort)!.add(participant.id);
-        
-        // Track total participation
-        participationByCohort.set(cohort, (participationByCohort.get(cohort) || 0) + 1);
-      }
-    }
-    
-    // Build time-series data for each cohort
-    for (const cohort of Object.values(AgeCohort)) {
-      groupedTimeSeries[cohort].push({
-        period: periodDate.toISOString(),
-        uniqueParticipants: participantsByCohort.get(cohort)?.size || 0,
-        uniqueActivities: fractionalActivities.get(cohort) || 0,
-        totalParticipation: participationByCohort.get(cohort) || 0,
-        percentageChange: 0  // Calculate after all periods processed
-      });
-    }
-  }
-  
-  // Calculate percentage changes for each cohort
-  for (const cohort of Object.values(AgeCohort)) {
-    calculatePercentageChanges(groupedTimeSeries[cohort]);
-  }
-  
-  return groupedTimeSeries;
-}
-```
+Unique activities by cohort: Child 1, Junior Youth 1, Youth 1, Young Adult 1, Adult 1, Unknown 0. The cohorts add up to 5, while the aggregate `timeSeries` reports 3 unique activities.
 
 **Key Design Points:**
 
 - **Historical Accuracy**: Participant ages are evaluated at each time period's evaluation date, not their current age
-- **Fractional Activities**: Activities are divided proportionally based on participant age distribution
-- **Whole Number Participants**: Unique participant counts remain discrete (no fractions)
-- **Whole Number Participation**: Total participation counts remain discrete (no fractions)
+- **Independent Series**: Each cohort is counted on its own; series are not apportioned and can add up to more than the total
+- **Totals Always Returned**: `timeSeries` holds the aggregate totals for every groupBy value, computed exactly as without groupBy
+- **Whole Numbers**: Unique participants, unique activities and total participation are all whole numbers
 - **All Cohorts Included**: Response includes all six cohorts even if some have zero values
 - **Filter Application**: All filters (activity type, category, geographic area, venue, population) are applied before age cohort grouping
 - **Cohort Transitions**: A participant who transitions from Junior Youth to Youth across multiple years is counted in the appropriate cohort for each time period
+- **Additional participants**: `additionalParticipantCount` has no age, so it is included in the aggregate `totalParticipation` but in no cohort
 
 **Performance Considerations:**
 
 - Age cohort calculation is performed in-memory after fetching activities and participants
-- For large datasets, consider caching evaluation date calculations
-- Fractional arithmetic is lightweight (simple division)
 - Historical evaluation requires fetching participant dateOfBirth for all assignments
 - Consider database-level calculation using CASE expressions for very large datasets
 

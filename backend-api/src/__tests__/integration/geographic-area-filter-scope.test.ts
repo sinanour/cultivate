@@ -167,8 +167,8 @@ describe('Geographic Area Filter Scope Integration Tests', () => {
                 [] // no read-only areas
             );
 
-            const returnedIds = result.map((area: any) => area.id);
-            const returnedNames = result.map((area: any) => area.name);
+            const returnedIds = result.map((area) => area.id);
+            const returnedNames = result.map((area) => area.name);
 
             // Should include: Vancouver, Downtown, Kitsilano, BC, Canada, North America, World (7 areas)
             expect(returnedIds).toContain(testAreaIds.vancouver);
@@ -198,7 +198,7 @@ describe('Geographic Area Filter Scope Integration Tests', () => {
                 []
             );
 
-            const returnedIds = result.map((area: any) => area.id);
+            const returnedIds = result.map((area) => area.id);
 
             // Should include: Vancouver, Downtown, Kitsilano (immediate children), and all ancestors
             expect(returnedIds).toContain(testAreaIds.vancouver);
@@ -223,8 +223,8 @@ describe('Geographic Area Filter Scope Integration Tests', () => {
                 readOnlyAreaIds: []
             });
 
-            const returnedIds = result.map((area: any) => area.id);
-            const returnedNames = result.map((area: any) => area.name);
+            const returnedIds = result.map((area) => area.id);
+            const returnedNames = result.map((area) => area.name);
 
             // Should only include Downtown (matches filter within Vancouver's tree)
             expect(returnedIds).toContain(testAreaIds.downtown);
@@ -244,7 +244,7 @@ describe('Geographic Area Filter Scope Integration Tests', () => {
                 []
             );
 
-            const returnedIds = result.map((area: any) => area.id);
+            const returnedIds = result.map((area) => area.id);
 
             // Should include: Downtown (leaf), Vancouver, BC, Canada, North America, World
             expect(returnedIds).toContain(testAreaIds.downtown);
@@ -272,7 +272,7 @@ describe('Geographic Area Filter Scope Integration Tests', () => {
                 []
             );
 
-            const returnedIds = result.map((area: any) => area.id);
+            const returnedIds = result.map((area) => area.id);
 
             // Should include: BC, Vancouver, Downtown, Kitsilano, Victoria, James Bay, Canada, North America, World
             expect(returnedIds).toContain(testAreaIds.bc);

@@ -16,7 +16,6 @@ interface EntitySelectorWithActionsProps {
   isRefreshing: boolean;
   entityTypeName: string;
   onEntityCreated?: (entityId: string) => void;
-  additionalFormProps?: Record<string, any>;
   /** Shows a clear button before the refresh button when provided. */
   onClear?: () => void;
   clearDisabled?: boolean;
@@ -39,7 +38,6 @@ export const EntitySelectorWithActions: React.FC<EntitySelectorWithActionsProps>
   isRefreshing,
   entityTypeName,
   onEntityCreated,
-  additionalFormProps: _additionalFormProps = {},
   onClear,
   clearDisabled = false,
   clearAriaLabel = `Clear selected ${entityTypeName}`,

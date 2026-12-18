@@ -20,8 +20,16 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/no-explicit-any': 'warn',
       '@typescript-eslint/explicit-function-return-type': 'off',
-      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      // Destructuring a field away to omit it from the rest, or naming a value _ to discard it, is intended
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', ignoreRestSiblings: true }],
       'no-console': 'warn',
+    },
+  },
+  {
+    // Command-line scripts, the seed and the tests report to the terminal; the server logs through utils/logger
+    files: ['scripts/**', 'prisma/**', 'src/__tests__/**'],
+    rules: {
+      'no-console': 'off',
     },
   },
 );

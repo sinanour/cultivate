@@ -1,5 +1,6 @@
 import { UserRepository } from '../../repositories/user.repository';
 import { PrismaClient } from '@prisma/client';
+import { stub } from '../utils/stub';
 
 jest.mock('@prisma/client');
 
@@ -8,14 +9,14 @@ describe('UserRepository', () => {
     let mockPrisma: jest.Mocked<PrismaClient>;
 
     beforeEach(() => {
-        mockPrisma = {
-            user: {
+        mockPrisma = stub({
+            user: stub({
                 findUnique: jest.fn(),
                 create: jest.fn(),
                 update: jest.fn(),
                 delete: jest.fn(),
-            },
-        } as any;
+            }),
+        });
 
         repository = new UserRepository(mockPrisma);
         jest.clearAllMocks();

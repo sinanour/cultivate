@@ -1,3 +1,7 @@
+import { UserRole } from '@prisma/client';
+import { createMockTokenPayload } from '../helpers/token-payload.helper';
+import { AuthenticatedRequest } from '../../types/express.types';
+import { NextFunction, Response } from 'express';
 import request from 'supertest';
 import express, { Application } from 'express';
 import { GeocodingRoutes } from '../../routes/geocoding.routes';
@@ -5,6 +9,7 @@ import { GeocodingService } from '../../services/geocoding.service';
 import { AuthMiddleware } from '../../middleware/auth.middleware';
 import { AuthorizationMiddleware } from '../../middleware/authorization.middleware';
 import { ErrorHandlerMiddleware } from '../../middleware/error-handler.middleware';
+import { stub } from '../utils/stub';
 
 jest.mock('../../services/geocoding.service');
 
@@ -21,19 +26,19 @@ describe('GeocodingRoutes', () => {
 
         mockGeocodingService = new GeocodingService() as jest.Mocked<GeocodingService>;
         mockGeographicAreaService = { getLineage: jest.fn() };
-        mockAuthMiddleware = {
-            authenticate: jest.fn().mockReturnValue((req: any, _res: any, next: any) => {
-                req.user = { userId: 'user-1', role: 'EDITOR' };
+        mockAuthMiddleware = stub({
+            authenticate: jest.fn().mockReturnValue((req: AuthenticatedRequest, _res: Response, next: NextFunction) => {
+                req.user = createMockTokenPayload(UserRole.EDITOR);
                 next();
             }),
-        } as any;
-        mockAuthorizationMiddleware = {
-            requireAuthenticated: jest.fn().mockReturnValue((_req: any, _res: any, next: any) => next()),
-        } as any;
+        });
+        mockAuthorizationMiddleware = stub({
+            requireAuthenticated: jest.fn().mockReturnValue((_req: AuthenticatedRequest, _res: Response, next: NextFunction) => next()),
+        });
 
         const routes = new GeocodingRoutes(
             mockGeocodingService,
-            mockGeographicAreaService as any,
+            stub(mockGeographicAreaService),
             mockAuthMiddleware,
             mockAuthorizationMiddleware
         );

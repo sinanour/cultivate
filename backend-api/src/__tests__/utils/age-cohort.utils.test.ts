@@ -124,9 +124,13 @@ describe('Age Cohort Utils', () => {
 
         it('should combine multiple cohorts with OR', () => {
             const filter = buildAgeCohortFilter([AgeCohort.CHILD, AgeCohort.JUNIOR_YOUTH], referenceDate);
-            expect(filter.AND[0]).toEqual(living);
-            expect(filter.AND[1].OR).toHaveLength(2);
-            expect(filter.AND[1].OR[1].AND).toHaveLength(2); // both boundaries
+            expect(filter).toMatchObject({
+                AND: [
+                    living,
+                    // Two cohorts; the second has both boundaries
+                    { OR: [expect.anything(), { AND: [expect.anything(), expect.anything()] }] },
+                ],
+            });
         });
 
         it('should match the deceased by date of death alone', () => {

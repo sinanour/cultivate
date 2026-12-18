@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { logger } from '../../utils/logger';
 
 export interface RawQueryResult {
     activityTypeId?: string | null;
@@ -30,7 +31,7 @@ export class QueryExecutor {
 
     async executeEngagementQuery(
         sql: string,
-        parameters: Record<string, any>
+        parameters: Record<string, unknown>
     ): Promise<RawQueryResult[]> {
         const maxRetries = 3;
         let lastError: Error | null = null;
@@ -39,7 +40,7 @@ export class QueryExecutor {
             try {
                 // Replace parameter placeholders with Prisma.sql template
                 let query = sql;
-                const paramValues: any[] = [];
+                const paramValues: unknown[] = [];
 
                 // Replace @paramName with $1, $2, etc.
                 let paramIndex = 1;
@@ -67,7 +68,7 @@ export class QueryExecutor {
 
                 // Convert BigInt values to numbers for JSON serialization
                 const convertedResults = results.map(row => {
-                    const converted: any = {};
+                    const converted: Record<string, unknown> = {};
                     for (const [key, value] of Object.entries(row)) {
                         if (typeof value === 'bigint') {
                             converted[key] = Number(value);
@@ -81,7 +82,7 @@ export class QueryExecutor {
                 return convertedResults;
             } catch (error) {
                 lastError = error as Error;
-                console.error(`Query execution attempt ${attempt} failed:`, error);
+                logger.error(`Query execution attempt ${attempt} failed:`, error);
 
                 if (attempt < maxRetries) {
                     // Wait before retry (exponential backoff)
@@ -91,7 +92,7 @@ export class QueryExecutor {
         }
 
         // All retries failed
-        console.error('Query execution failed after all retries:', lastError);
+        logger.error('Query execution failed after all retries:', lastError);
         throw new Error(`Database query failed: ${lastError?.message}`);
     }
 
@@ -184,12 +185,12 @@ export class QueryExecutor {
      */
     async executeCountQuery(
         sql: string,
-        parameters: Record<string, any>
+        parameters: Record<string, unknown>
     ): Promise<number> {
         try {
             // Replace parameter placeholders
             let query = sql;
-            const paramValues: any[] = [];
+            const paramValues: unknown[] = [];
 
             let paramIndex = 1;
             for (const [key, value] of Object.entries(parameters)) {
@@ -206,7 +207,7 @@ export class QueryExecutor {
             // Convert BigInt to number
             return Number(result[0]?.total || 0);
         } catch (error) {
-            console.error('COUNT query failed:', error);
+            logger.error('COUNT query failed:', error);
             throw new Error(`Failed to execute COUNT query: ${(error as Error).message}`);
         }
     }
@@ -217,7 +218,7 @@ export class QueryExecutor {
     async executeEngagementQueryWithCount(
         mainSql: string,
         countSql: string,
-        parameters: Record<string, any>
+        parameters: Record<string, unknown>
     ): Promise<{ results: RawQueryResult[]; totalCount: number }> {
         // Execute both queries in parallel
         const [results, totalCount] = await Promise.all([

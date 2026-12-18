@@ -1,12 +1,14 @@
 import { SyncService } from '../../services/sync.service';
 import { PrismaClient } from '@prisma/client';
+import { stub } from '../utils/stub';
 
 jest.mock('@prisma/client');
 
 describe('SyncService', () => {
     let service: SyncService;
     let mockPrisma: jest.Mocked<PrismaClient>;
-    let mockTransaction: any;
+    /** The transaction client: a model's methods are mocks. */
+    let mockTransaction: Record<string, Record<string, jest.Mock>>;
 
     beforeEach(() => {
         mockTransaction = {
@@ -24,11 +26,11 @@ describe('SyncService', () => {
             },
         };
 
-        mockPrisma = {
+        mockPrisma = stub({
             $transaction: jest.fn().mockImplementation(async (callback) => {
                 return await callback(mockTransaction);
             }),
-        } as any;
+        });
 
         service = new SyncService(mockPrisma);
         jest.clearAllMocks();

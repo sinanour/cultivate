@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, GeographicArea } from '@prisma/client';
 import { MapDataService } from '../../services/map-data.service';
 import { GeographicAreaRepository } from '../../repositories/geographic-area.repository';
 import { GeographicAuthorizationService } from '../../services/geographic-authorization.service';
@@ -141,7 +141,7 @@ describe('Map Data Large Geographic Hierarchy', () => {
         createdIds.areas.push(rootArea.id);
 
         // Create level 1 areas (10 provinces)
-        const level1Areas: any[] = [];
+        const level1Areas: GeographicArea[] = [];
         for (let i = 0; i < 10; i++) {
             const area = await prisma.geographicArea.create({
                 data: {
@@ -155,7 +155,7 @@ describe('Map Data Large Geographic Hierarchy', () => {
         }
 
         // Create level 2 areas (10 cities per province = 100 cities)
-        const level2Areas: any[] = [];
+        const level2Areas: GeographicArea[] = [];
         for (const province of level1Areas) {
             for (let i = 0; i < 10; i++) {
                 const area = await prisma.geographicArea.create({
@@ -171,7 +171,7 @@ describe('Map Data Large Geographic Hierarchy', () => {
         }
 
         // Create level 3 areas (10 neighbourhoods per city = 1000 neighbourhoods)
-        const level3Areas: any[] = [];
+        const level3Areas: GeographicArea[] = [];
         for (const city of level2Areas) {
             for (let i = 0; i < 10; i++) {
                 const area = await prisma.geographicArea.create({

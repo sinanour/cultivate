@@ -59,7 +59,7 @@ The Web Frontend package provides a responsive React-based web application that 
 - **Token_Invalidation**: A security mechanism that revokes all authorization tokens issued before a specific timestamp, forcing users to re-authenticate across all devices
 - **Multi_Device_Logout**: A user action that invalidates all authorization tokens for a user across all devices, requiring re-authentication on all sessions
 - **Age_Cohort**: A derived field calculated from a participant's date of birth and date of death that categorizes participants into age groups (Child, Junior Youth, Youth, Young Adult, Adult, Unknown) or as Deceased for demographic analysis and filtering
-- **Fractional_Activity_Count**: A calculated metric used when grouping activities by age cohort, where each activity is divided proportionally among age cohorts based on the distribution of participants' ages at a specific evaluation date (e.g., an activity with 1 Youth and 3 Junior Youth participants contributes 0.25 activities to Youth and 0.75 activities to Junior Youth)
+- **Independent_Series**: A time series in a breakdown whose values are counted on their own, without being apportioned among the other groups. An activity with Youth and Junior Youth participants counts as one activity in the Youth series and one in the Junior Youth series, so independent series of unique counts can add up to more than the total
 - **Historical_Age_Cohort_Evaluation**: The process of calculating a participant's age cohort at a specific point in time (evaluation date) rather than using their current age, ensuring accurate age-based analytics for activities spanning multiple years where participants may transition between age cohorts
 
 ## Requirements
@@ -1123,6 +1123,12 @@ The Web Frontend package provides a responsive React-based web application that 
 62. THE Web_App SHALL display a separate time-series chart showing unique participant counts for each time period
 63. THE Web_App SHALL display a separate time-series chart showing unique activity counts for each time period
 64. THE Web_App SHALL display a separate time-series chart showing total participation (non-unique participant-activity associations) for each time period
+64a. THE Web_App SHALL draw the Unique Participants and Unique Activities charts as line charts, with every series drawn as an Independent_Series and none stacked on another, because unique counts are not additive across groups
+64b. THE Web_App SHALL always draw a total line in the Unique Participants chart ("Total Unique Participants") and in the Unique Activities chart ("Total Unique Activities"), taken from the API's aggregate timeSeries, whatever view mode is selected
+64c. WHEN a breakdown ("Activity Type", "Activity Category" or "Age Cohort") is selected, THE Web_App SHALL draw the total line alongside one line per group, in a neutral color that is not used by any group
+64d. THE Web_App SHALL show the total line in the interactive legend as an item that cannot be toggled off, while the group lines remain toggleable; hiding every group line SHALL leave the total line visible
+64e. THE Web_App SHALL draw the Total Participation chart as a stacked area chart, because participation is additive: the groups stack up to the total
+64f. WHEN only one time period is returned, THE Web_App SHALL draw the line charts as side-by-side (not stacked) bars and the Total Participation chart as stacked bars, as a single point cannot be drawn as a line or area
 65. THE Web_App SHALL provide an info icon next to the "Unique Participants Over Time" chart title
 66. WHEN the info icon next to the Unique Participants chart is clicked, THE Web_App SHALL display a popover explaining "Unique Participants: The count of distinct individuals involved in activities. The same person involved in multiple activities is counted only once."
 67. THE Web_App SHALL provide an info icon next to the "Total Participation Over Time" chart title
@@ -1134,20 +1140,20 @@ The Web Frontend package provides a responsive React-based web application that 
 
 71. THE Web_App SHALL provide a segmented control to view growth metrics with four options: "All", "Activity Type", "Activity Category", and "Age Cohort"
 72. THE Segmented_Control SHALL default to "All" as the selected option
-73. WHEN "All" is selected in the segmented control, THE Web_App SHALL display a single aggregate time-series line for total unique participants, a single aggregate time-series line for total unique activities, and a single aggregate time-series line for total participation across all activity types, categories, and age cohorts in all three charts
-74. WHEN "All" is selected in the segmented control, THE Web_App SHALL display overall participation growth numbers (percentage change) representing totals across all activity types, categories, and age cohorts
+73. WHEN "All" is selected in the segmented control, THE Web_App SHALL display only the total line for unique participants, only the total line for unique activities, and a single aggregate area for total participation across all activity types, categories, and age cohorts
+74. WHEN "All" is selected in the segmented control, THE Web_App SHALL display overall participation growth numbers (change from the first to the last period of the aggregate timeSeries) representing totals across all activity types, categories, and age cohorts
 75. WHEN "All" is selected in the segmented control, THE Web_App SHALL display overall activity growth numbers (percentage change) representing totals across all activity types, categories, and age cohorts
 76. WHEN "All" is selected in the segmented control, THE Web_App SHALL display overall participant growth numbers (percentage change) representing totals across all activity types, categories, and age cohorts
-77. WHEN "Activity Type", "Activity Category", or "Age Cohort" is selected in the segmented control, THE Web_App SHALL NOT display overall growth numbers, showing only the grouped breakdown data
-78. WHEN "Activity Type" is selected in the segmented control, THE Web_App SHALL display multiple time-series lines in all three charts, one line for each activity type showing unique participants, unique activities, and total participation for that type
-79. WHEN "Activity Category" is selected in the segmented control, THE Web_App SHALL display multiple time-series lines in all three charts, one line for each activity category showing unique participants, unique activities, and total participation for that category
-80. WHEN "Age Cohort" is selected in the segmented control, THE Web_App SHALL display multiple time-series lines in all three charts, one line for each age cohort showing unique participants, unique activities (fractional), and total participation for that cohort
-81. WHEN displaying growth metrics by age cohort, THE Web_App SHALL display six time-series lines representing: "Child", "Junior Youth", "Youth", "Young Adult", "Adult", and "Unknown"
-82. WHEN displaying unique activity counts by age cohort, THE Web_App SHALL display fractional activity values (e.g., 0.25, 0.75, 1.5) on the chart Y-axis
+77. WHEN "Activity Type", "Activity Category", or "Age Cohort" is selected in the segmented control, THE Web_App SHALL also display the overall growth numbers, computed from the aggregate timeSeries rather than summed across groups (unique counts are not additive across groups)
+78. WHEN "Activity Type" is selected in the segmented control, THE Web_App SHALL display the total line plus one independent line per activity type in the Unique Participants and Unique Activities charts, and one stacked area per activity type in the Total Participation chart
+79. WHEN "Activity Category" is selected in the segmented control, THE Web_App SHALL display the total line plus one independent line per activity category in the Unique Participants and Unique Activities charts, and one stacked area per activity category in the Total Participation chart
+80. WHEN "Age Cohort" is selected in the segmented control, THE Web_App SHALL display the total line plus one independent line per age cohort in the Unique Participants and Unique Activities charts, and one stacked area per age cohort in the Total Participation chart
+81. WHEN displaying growth metrics by age cohort, THE Web_App SHALL display one series per age cohort: "Child", "Junior Youth", "Youth", "Young Adult", "Adult", and "Unknown"
+82. WHEN displaying unique activity counts by age cohort, THE Web_App SHALL display whole number values on the chart Y-axis and in the details popover, as each cohort's line counts the activities that have at least one participant in that cohort
 83. WHEN displaying unique participant counts by age cohort, THE Web_App SHALL display whole number values on the chart Y-axis
 84. WHEN displaying total participation counts by age cohort, THE Web_App SHALL display whole number values on the chart Y-axis
-85. THE Web_App SHALL provide a tooltip or info icon explaining that activity counts by age cohort are fractional based on participant age distribution
-86. WHEN a user hovers over a fractional activity data point on the chart, THE Web_App SHALL display the exact fractional value with appropriate precision (e.g., "0.25 activities")
+85. THE Web_App SHALL NOT apportion activities among groups, and SHALL NOT show any explanation of fractional or apportioned activity counts
+86. WHEN a user hovers over a period on the Unique Participants or Unique Activities chart, THE Web_App SHALL display the value of the total line and of each visible group line for that period
 87. WHEN displaying multiple lines for activity types, categories, or age cohorts, THE Web_App SHALL use a consistent color scheme across all three charts (Unique Participants, Unique Activities, and Total Participation), so that the same activity type, category, or age cohort has the same color on all charts
 88. THE Web_App SHALL display a legend on all three charts showing the color mapping for each activity type, category, or age cohort when multiple lines are displayed
 89. WHEN the view mode changes between "All", "Activity Type", "Activity Category", and "Age Cohort", THE Growth_Dashboard SHALL update all three charts without requiring a page refresh
@@ -2071,8 +2077,9 @@ The Web Frontend package provides a responsive React-based web application that 
    - Activities chart on Engagement Dashboard (when displaying multiple activity types or categories)
    - Activity Category Pie Chart on Engagement Dashboard
    - Activity Lifecycle Events chart (when displaying multiple activity types or categories)
-   - Growth Dashboard Unique Participants chart (when displaying multiple activity types or categories)
-   - Growth Dashboard Unique Activities chart (when displaying multiple activity types or categories)
+   - Growth Dashboard Unique Participants chart (when displaying a breakdown; its total line is shown but cannot be toggled)
+   - Growth Dashboard Unique Activities chart (when displaying a breakdown; its total line is shown but cannot be toggled)
+   - Growth Dashboard Total Participation chart (when displaying a breakdown)
    - Geographic breakdown chart on Engagement Dashboard
    - Role distribution chart on Engagement Dashboard
    - Any other charts that display multiple data series

@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { useBlocker } from 'react-router-dom';
 
 interface UseFormNavigationGuardOptions<T> {
@@ -32,8 +32,6 @@ export function useFormNavigationGuard<T extends Record<string, any>>({
     enabled = true,
 }: UseFormNavigationGuardOptions<T>): UseFormNavigationGuardReturn {
     const [baselineValues, setBaselineValues] = useState<T>(initialValues);
-    const [showConfirmation, setShowConfirmation] = useState(false);
-    const [pendingNavigation, setPendingNavigation] = useState<(() => void) | null>(null);
 
     // Deep equality comparison for form values
     const isDirty = useCallback(() => {
@@ -49,27 +47,18 @@ export function useFormNavigationGuard<T extends Record<string, any>>({
             enabled && dirty && currentLocation.pathname !== nextLocation.pathname
     );
 
-    // Show confirmation dialog when navigation is blocked
-    useEffect(() => {
-        if (blocker.state === 'blocked') {
-            setShowConfirmation(true);
-            setPendingNavigation(() => blocker.proceed);
-        }
-    }, [blocker.state, blocker.proceed]);
+    // Ask for confirmation while navigation is blocked; proceeding or staying unblocks it
+    const showConfirmation = blocker.state === 'blocked';
 
     // Confirm navigation - allow it to proceed
     const confirmNavigation = useCallback(() => {
-        setShowConfirmation(false);
-        if (pendingNavigation) {
-            pendingNavigation();
-            setPendingNavigation(null);
+        if (blocker.state === 'blocked') {
+            blocker.proceed();
         }
-    }, [pendingNavigation]);
+    }, [blocker]);
 
     // Cancel navigation - stay on current page
     const cancelNavigation = useCallback(() => {
-        setShowConfirmation(false);
-        setPendingNavigation(null);
         if (blocker.state === 'blocked') {
             blocker.reset();
         }

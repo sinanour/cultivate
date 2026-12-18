@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useBlocker } from 'react-router-dom';
 import Form from '@cloudscape-design/components/form';
@@ -52,7 +52,6 @@ export function ProfileForm({ user, onSuccess, onCancel }: ProfileFormProps) {
   const [newPasswordError, setNewPasswordError] = useState('');
   const [confirmPasswordError, setConfirmPasswordError] = useState('');
 
-  const [showNavigationConfirmation, setShowNavigationConfirmation] = useState(false);
   const [showLogoutConfirmation, setShowLogoutConfirmation] = useState(false);
 
   // Track initial values for dirty state detection
@@ -75,11 +74,8 @@ export function ProfileForm({ user, onSuccess, onCancel }: ProfileFormProps) {
     return isDirty && currentLocation.pathname !== nextLocation.pathname;
   });
 
-  useEffect(() => {
-    if (blocker.state === 'blocked') {
-      setShowNavigationConfirmation(true);
-    }
-  }, [blocker.state]);
+  // Ask for confirmation while navigation is blocked; proceeding or staying unblocks it
+  const showNavigationConfirmation = blocker.state === 'blocked';
 
   const updateMutation = useMutation({
     mutationFn: async ({ account, theme }: ProfileUpdate): Promise<User> => {
@@ -208,14 +204,12 @@ export function ProfileForm({ user, onSuccess, onCancel }: ProfileFormProps) {
   };
 
   const handleConfirmNavigation = () => {
-    setShowNavigationConfirmation(false);
     if (blocker.state === 'blocked') {
       blocker.proceed();
     }
   };
 
   const handleCancelNavigation = () => {
-    setShowNavigationConfirmation(false);
     if (blocker.state === 'blocked') {
       blocker.reset();
     }

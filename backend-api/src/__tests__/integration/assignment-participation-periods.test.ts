@@ -135,6 +135,28 @@ describe('Assignment participation periods in analytics', () => {
             expect(metrics.participantsAtStart).toBe(2);
             expect(metrics.participantsAtEnd).toBe(2);
         });
+
+        it('rolls activities up to every ancestor area in the geographic breakdown', async () => {
+            const metrics = await analyticsService.getEngagementMetrics({
+                activityTypeIds: [activityTypeId],
+                geographicAreaIds: [parentAreaId],
+            });
+
+            // The venue is in the child area; the parent area includes it too.
+            const byArea = new Map(metrics.geographicBreakdown.map((b) => [b.geographicAreaId, b]));
+            expect(byArea.get(parentAreaId)).toMatchObject({
+                activityCount: 1,
+                participantCount: 4,
+                participationCount: 5,
+                hasChildren: true,
+            });
+            expect(byArea.get(childAreaId)).toMatchObject({
+                activityCount: 1,
+                participantCount: 4,
+                participationCount: 5,
+                hasChildren: false,
+            });
+        });
     });
 
     describe('engagement snapshots (optimized SQL service)', () => {

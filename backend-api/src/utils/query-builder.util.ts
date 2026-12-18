@@ -5,7 +5,15 @@ import { isHighCardinalityField, isArrayField } from './field-classification.uti
  */
 
 export interface FlexibleFilter {
-    [fieldName: string]: any;
+    [fieldName: string]: unknown;
+}
+
+/** A where clause built at runtime from field names, before it is given the Prisma type of its entity. */
+export type DynamicWhere = Record<string, unknown>;
+
+/** A select clause built at runtime from field names: a field, or a relation with its own select. */
+export interface DynamicSelect {
+    [field: string]: true | { select: DynamicSelect };
 }
 
 /**
@@ -14,18 +22,19 @@ export interface FlexibleFilter {
  * @param entityType - The entity type (participant, venue, activity, geographicArea)
  * @param filter - The filter object with field names as keys
  * @param existingWhere - Existing where clause to merge with (for legacy filters)
- * @returns Prisma where clause object
+ * @returns Prisma where clause object, typed as the caller's entity where input (W)
  */
-export function buildWhereClause(
+export function buildWhereClause<W extends object = DynamicWhere>(
     entityType: string,
     filter?: FlexibleFilter,
-    existingWhere?: any
-): any {
+    existingWhere?: W
+): W {
     if (!filter || Object.keys(filter).length === 0) {
-        return existingWhere || {};
+        return existingWhere || ({} as W);
     }
 
-    const dynamicWhere: any = {};
+    // The field names come from the request, so the clause can only be typed once it is complete
+    const dynamicWhere: DynamicWhere = {};
 
     for (const [fieldName, value] of Object.entries(filter)) {
         if (value === undefined || value === null) {
@@ -54,10 +63,10 @@ export function buildWhereClause(
     if (existingWhere && Object.keys(existingWhere).length > 0) {
         return {
             AND: [existingWhere, dynamicWhere],
-        };
+        } as unknown as W;
     }
 
-    return dynamicWhere;
+    return dynamicWhere as W;
 }
 
 /**
@@ -68,9 +77,9 @@ export function buildWhereClause(
  * @returns Merged filter object
  */
 export function mergeLegacyAndFlexibleFilters(
-    legacyFilters: Record<string, any>,
+    legacyFilters: FlexibleFilter,
     flexibleFilter?: FlexibleFilter
-): Record<string, any> {
+): FlexibleFilter {
     if (!flexibleFilter || Object.keys(flexibleFilter).length === 0) {
         return legacyFilters;
     }
@@ -90,12 +99,12 @@ export function mergeLegacyAndFlexibleFilters(
  * 
  * @param fields - Array of field names to select
  * @param validFields - Optional array of valid field names for validation
- * @returns Prisma select object or undefined (undefined = select all fields)
+ * @returns Prisma select object, typed as the caller's entity select (S), or undefined (undefined = select all fields)
  */
-export function buildSelectClause(
+export function buildSelectClause<S extends object = DynamicSelect>(
     fields?: string[],
     validFields?: string[]
-): any | undefined {
+): S | undefined {
     if (!fields || fields.length === 0) {
         return undefined; // Return all fields by default
     }
@@ -112,7 +121,7 @@ export function buildSelectClause(
         }
     }
 
-    const select: any = {};
+    const select: DynamicSelect = {};
 
     for (const field of fields) {
         if (field.includes('.')) {
@@ -121,25 +130,25 @@ export function buildSelectClause(
             const relationName = parts[0];
             const nestedFields = parts.slice(1);
 
-            if (!select[relationName]) {
-                select[relationName] = { select: {} };
-            }
+            // A relation that was also asked for as a plain field is selected with its nested fields
+            const relation = select[relationName];
+            const nested = relation === true || !relation ? (select[relationName] = { select: {} }) : relation;
 
             // Build nested select recursively
-            addNestedFieldToSelect(select[relationName].select, nestedFields);
+            addNestedFieldToSelect(nested.select, nestedFields);
         } else {
             // Direct field
             select[field] = true;
         }
     }
 
-    return select;
+    return select as S;
 }
 
 /**
  * Helper function to add nested fields to a select object recursively
  */
-function addNestedFieldToSelect(selectObj: any, fieldPath: string[]): void {
+function addNestedFieldToSelect(selectObj: DynamicSelect, fieldPath: string[]): void {
     if (fieldPath.length === 0) {
         return;
     }
@@ -151,10 +160,9 @@ function addNestedFieldToSelect(selectObj: any, fieldPath: string[]): void {
         selectObj[currentField] = true;
     } else {
         // Nested relation
-        if (!selectObj[currentField]) {
-            selectObj[currentField] = { select: {} };
-        }
-        addNestedFieldToSelect(selectObj[currentField].select, remainingPath);
+        const relation = selectObj[currentField];
+        const nested = relation === true || !relation ? (selectObj[currentField] = { select: {} }) : relation;
+        addNestedFieldToSelect(nested.select, remainingPath);
     }
 }
 

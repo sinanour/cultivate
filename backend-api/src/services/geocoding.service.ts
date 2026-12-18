@@ -10,6 +10,7 @@
 
 import axios from 'axios';
 import { AddressArea, parseAddress } from '../utils/address-parser';
+import { logger } from '../utils/logger';
 
 export interface GeocodingResult {
     latitude: number;
@@ -77,7 +78,7 @@ export class GeocodingService {
             return structuredAddress ? await this.search({ ...structuredAddress }) : [];
         } catch (error) {
             // Addresses are personal data, so they are left out of the log.
-            console.warn('Structured geocoding failed, falling back to freeform:', error instanceof Error ? error.message : error);
+            logger.warn('Structured geocoding failed, falling back to freeform:', error instanceof Error ? error.message : error);
             return [];
         }
     }

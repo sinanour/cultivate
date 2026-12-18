@@ -1,5 +1,8 @@
 import { UserRole } from '@prisma/client';
 
+/** A record of a response: redaction works on any JSON, so its fields are not known in advance. */
+type ResponseRecord = Record<string, unknown>;
+
 /**
  * Service for redacting personally identifiable information (PII) from API responses
  * based on user role. Implements defense-in-depth by applying redaction at the
@@ -13,7 +16,7 @@ export class PIIRedactionService {
      * @param role - The user's role
      * @returns Participant with PII fields redacted if role is PII_RESTRICTED
      */
-    redactParticipant(participant: any, role: UserRole): any {
+    redactParticipant(participant: ResponseRecord, role: UserRole): ResponseRecord {
         if (role !== UserRole.PII_RESTRICTED) {
             return participant;
         }
@@ -41,7 +44,7 @@ export class PIIRedactionService {
      * @param role - The user's role
      * @returns Venue with name redacted and participant associations hidden if role is PII_RESTRICTED
      */
-    redactVenue(venue: any, role: UserRole): any {
+    redactVenue(venue: ResponseRecord, role: UserRole): ResponseRecord {
         if (role !== UserRole.PII_RESTRICTED) {
             return venue;
         }
@@ -61,7 +64,7 @@ export class PIIRedactionService {
      * @param role - The user's role
      * @returns Data with PII redacted if role is PII_RESTRICTED
      */
-    redactResponse(data: any, role: UserRole): any {
+    redactResponse(data: unknown, role: UserRole): unknown {
         if (role !== UserRole.PII_RESTRICTED) {
             return data;
         }
@@ -89,7 +92,7 @@ export class PIIRedactionService {
             }
 
             // Recursively process nested objects
-            const result: any = {};
+            const result: ResponseRecord = {};
             for (const [key, value] of Object.entries(data)) {
                 result[key] = this.redactResponse(value, role);
             }
@@ -104,9 +107,9 @@ export class PIIRedactionService {
      * Type guard to check if an object is a Participant
      * Participants have email, phone, dateOfBirth, dateOfDeath, or nickname fields
      */
-    private isParticipant(obj: any): boolean {
+    private isParticipant(obj: object): obj is ResponseRecord {
         return (
-            obj &&
+            !!obj &&
             typeof obj === 'object' &&
             'id' in obj &&
             // Must have at least one participant-specific field
@@ -120,9 +123,9 @@ export class PIIRedactionService {
      * Type guard to check if an object is a Venue
      * Venues have address and geographicAreaId fields
      */
-    private isVenue(obj: any): boolean {
+    private isVenue(obj: object): obj is ResponseRecord {
         return (
-            obj &&
+            !!obj &&
             typeof obj === 'object' &&
             'id' in obj &&
             'address' in obj &&

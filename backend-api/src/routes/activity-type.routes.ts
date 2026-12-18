@@ -77,7 +77,7 @@ export class ActivityTypeRoutes {
         success: true,
         data: activityTypes,
       });
-    } catch (error) {
+    } catch {
       res.status(500).json({
         code: 'INTERNAL_ERROR',
         message: 'An error occurred while fetching activity types',

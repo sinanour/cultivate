@@ -1,20 +1,21 @@
 import { AnalyticsService } from '../../services/analytics.service';
 import { GeographicAreaRepository } from '../../repositories/geographic-area.repository';
 import { TimePeriod, GroupingDimension } from '../../utils/constants';
-import { createMockPrismaClient } from '../utils/mock-prisma';
+import { createMockPrismaClient, MockPrismaClient } from '../utils/mock-prisma';
+import { stub } from '../utils/stub';
 
 describe('AnalyticsService - Population Filter', () => {
     let analyticsService: AnalyticsService;
-    let mockPrisma: any;
+    let mockPrisma: MockPrismaClient;
     let mockGeographicAreaRepository: GeographicAreaRepository;
 
     beforeEach(() => {
         mockPrisma = createMockPrismaClient();
-        mockGeographicAreaRepository = {
+        mockGeographicAreaRepository = stub({
             findBatchDescendants: jest.fn().mockResolvedValue([]),
             findAncestors: jest.fn().mockResolvedValue([]),
             findAll: jest.fn().mockResolvedValue([]),
-        } as any;
+        });
 
         analyticsService = new AnalyticsService(mockPrisma, mockGeographicAreaRepository);
     });
@@ -107,7 +108,7 @@ describe('AnalyticsService - Population Filter', () => {
                 },
             ];
 
-            mockPrisma.activity.findMany.mockResolvedValue(mockActivities);
+            mockPrisma.activity.findMany.mockResolvedValue(stub(mockActivities));
 
             const metrics = await analyticsService.getEngagementMetrics(
                 {
@@ -161,7 +162,7 @@ describe('AnalyticsService - Population Filter', () => {
                 },
             ];
 
-            mockPrisma.activity.findMany.mockResolvedValue(mockActivities);
+            mockPrisma.activity.findMany.mockResolvedValue(stub(mockActivities));
 
             const metrics = await analyticsService.getEngagementMetrics(
                 {
@@ -233,7 +234,7 @@ describe('AnalyticsService - Population Filter', () => {
                 },
             ];
 
-            mockPrisma.activity.findMany.mockResolvedValue(mockActivities);
+            mockPrisma.activity.findMany.mockResolvedValue(stub(mockActivities));
 
             const metrics = await analyticsService.getEngagementMetrics(
                 {
@@ -319,8 +320,8 @@ describe('AnalyticsService - Population Filter', () => {
                 },
             ];
 
-            mockPrisma.activity.findFirst.mockResolvedValue({ startDate: new Date('2024-01-01') });
-            mockPrisma.activity.findMany.mockResolvedValue(mockActivities);
+            mockPrisma.activity.findFirst.mockResolvedValue(stub({ startDate: new Date('2024-01-01') }));
+            mockPrisma.activity.findMany.mockResolvedValue(stub(mockActivities));
 
             const metrics = await analyticsService.getGrowthMetrics(
                 TimePeriod.MONTH,
@@ -373,8 +374,8 @@ describe('AnalyticsService - Population Filter', () => {
                 },
             ];
 
-            mockPrisma.activity.findFirst.mockResolvedValue({ startDate: new Date('2024-01-01') });
-            mockPrisma.activity.findMany.mockResolvedValue(mockActivities);
+            mockPrisma.activity.findFirst.mockResolvedValue(stub({ startDate: new Date('2024-01-01') }));
+            mockPrisma.activity.findMany.mockResolvedValue(stub(mockActivities));
 
             const metrics = await analyticsService.getGrowthMetrics(
                 TimePeriod.MONTH,
@@ -438,8 +439,8 @@ describe('AnalyticsService - Population Filter', () => {
                 },
             ];
 
-            mockPrisma.activity.findFirst.mockResolvedValue({ startDate: new Date('2024-01-01') });
-            mockPrisma.activity.findMany.mockResolvedValue(mockActivities);
+            mockPrisma.activity.findFirst.mockResolvedValue(stub({ startDate: new Date('2024-01-01') }));
+            mockPrisma.activity.findMany.mockResolvedValue(stub(mockActivities));
 
             const metrics = await analyticsService.getGrowthMetrics(
                 TimePeriod.MONTH,

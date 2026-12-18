@@ -6,6 +6,7 @@ import { ValidationMiddleware } from '../middleware/validation.middleware';
 import { AuditLogRepository } from '../repositories/audit-log.repository';
 import { UndoAction, UndoService } from '../services/undo.service';
 import { AuthenticatedRequest } from '../types/express.types';
+import { logger } from '../utils/logger';
 
 const UndoSchema = z.object({ id: z.string().guid('Invalid ID format') });
 
@@ -42,7 +43,7 @@ export class UndoRoutes {
                 const result = await undoService.apply(userId, req.body.id, action);
                 auditLogRepository
                     .create({ userId, actionType: action.toUpperCase(), entityType: 'UNDO', entityId: req.body.id, details: { change: result.label } })
-                    .catch((error) => console.error('Failed to create audit log:', error));
+                    .catch((error) => logger.error('Failed to create audit log:', error));
                 res.status(200).json({ success: true, data: result });
             } catch (error) {
                 next(error);

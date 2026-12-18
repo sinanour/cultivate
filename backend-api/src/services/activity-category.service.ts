@@ -44,8 +44,8 @@ export class ActivityCategoryService {
 
         try {
             return await this.activityCategoryRepository.update(id, data);
-        } catch (error: any) {
-            if (error.message === 'VERSION_CONFLICT') {
+        } catch (error) {
+            if (error instanceof Error && error.message === 'VERSION_CONFLICT') {
                 throw new AppError('VERSION_CONFLICT', 'Activity category was modified by another user', 409);
             }
             throw error;

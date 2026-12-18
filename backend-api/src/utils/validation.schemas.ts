@@ -582,7 +582,7 @@ export const ActivityLifecycleQuerySchema = z.object({
 });
 
 // Map Data schemas
-const arrayPreprocessor = (val: any) => {
+const arrayPreprocessor = (val: unknown) => {
   if (val === undefined || val === null) return undefined;
   if (Array.isArray(val)) {
     return val.flatMap(v => String(v).split(',').map(s => s.trim())).filter(s => s.length > 0);

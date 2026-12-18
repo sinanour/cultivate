@@ -15,7 +15,7 @@ describe('Geographic Area Flexible Filtering Integration Tests', () => {
     let geographicAreaService: GeographicAreaService;
     let geoAuthService: GeographicAuthorizationService;
     const testSuffix = Date.now();
-    let testAreaIds: string[] = [];
+    const testAreaIds: string[] = [];
 
     beforeAll(async () => {
         prisma = getPrismaClient();
@@ -66,13 +66,13 @@ describe('Geographic Area Flexible Filtering Integration Tests', () => {
             });
 
             // Should return all areas with "vancouver" in the name (case-insensitive)
-            const vancouverAreas = areas.filter((area: any) =>
+            const vancouverAreas = areas.filter((area) =>
                 area.name.toLowerCase().includes('vancouver')
             );
             expect(vancouverAreas.length).toBeGreaterThanOrEqual(4); // Vancouver City, Vancouver Island, Downtown Vancouver, North Vancouver, West Vancouver
 
             // Should NOT return areas without "vancouver" in the name
-            const nonVancouverAreas = areas.filter((area: any) =>
+            const nonVancouverAreas = areas.filter((area) =>
                 !area.name.toLowerCase().includes('vancouver')
             );
             expect(nonVancouverAreas.length).toBe(0);
@@ -114,7 +114,7 @@ describe('Geographic Area Flexible Filtering Integration Tests', () => {
             expect(areas.length).toBeGreaterThan(0);
 
             // Check that only requested fields are present
-            const firstArea = areas[0] as any;
+            const firstArea = areas[0];
             expect(firstArea).toHaveProperty('id');
             expect(firstArea).toHaveProperty('name');
             expect(firstArea).toHaveProperty('areaType');
@@ -136,7 +136,7 @@ describe('Geographic Area Flexible Filtering Integration Tests', () => {
             });
 
             // All results should have "vancouver" in name AND be CITY type
-            areas.forEach((area: any) => {
+            areas.forEach((area) => {
                 expect(area.name.toLowerCase()).toContain('vancouver');
                 expect(area.areaType).toBe('CITY');
             });
@@ -153,7 +153,7 @@ describe('Geographic Area Flexible Filtering Integration Tests', () => {
 
             expect(areas.length).toBeGreaterThan(0);
 
-            const firstArea = areas[0] as any;
+            const firstArea = areas[0];
             expect(firstArea.name.toLowerCase()).toContain('toronto');
             expect(Object.keys(firstArea)).toEqual(['id', 'name']);
         });

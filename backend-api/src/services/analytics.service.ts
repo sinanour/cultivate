@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { GeographicArea, Prisma, PrismaClient } from '@prisma/client';
 import { GeographicAreaRepository } from '../repositories/geographic-area.repository';
 import { GeographicAuthorizationService, AccessLevel } from './geographic-authorization.service';
 import {
@@ -137,8 +137,8 @@ export interface GrowthPeriodData {
 }
 
 export interface GrowthMetrics {
-    timeSeries: GrowthPeriodData[];
-    groupedTimeSeries?: Record<string, GrowthPeriodData[]>; // When groupBy is specified
+    timeSeries: GrowthPeriodData[]; // Totals across all filtered activities, always present
+    groupedTimeSeries?: Record<string, GrowthPeriodData[]>; // When groupBy is specified; each group is independent
 }
 
 export interface ActivityLifecycleData {
@@ -166,6 +166,39 @@ export interface AnalyticsFilters {
     activityCategoryId?: string;
     activityTypeId?: string;
     venueId?: string;
+}
+
+/** An assignment, with the participant fields the population filter reads when they are loaded. */
+interface PopulationFilterable {
+    participant?: { participantPopulations?: Array<{ populationId: string }> } | null;
+}
+
+/** The assignments whose participant is in at least one of the populations, or all of them without a filter. */
+function inPopulations<A extends PopulationFilterable>(assignments: A[], populationIds: string[] | undefined): A[] {
+    if (!populationIds || populationIds.length === 0) {
+        return assignments;
+    }
+    return assignments.filter(assignment =>
+        assignment.participant?.participantPopulations?.some(pp => populationIds.includes(pp.populationId))
+    );
+}
+
+/** An activity as the growth calculations read it. */
+interface GrowthActivity {
+    id: string;
+    startDate: Date;
+    endDate: Date | null;
+    additionalParticipantCount?: number | null;
+    assignments: Array<{
+        participantId: string;
+        effectiveFrom?: Date | null;
+        effectiveTo?: Date | null;
+        participant: {
+            dateOfBirth: Date | null;
+            dateOfDeath?: Date | null;
+            participantPopulations?: Array<{ populationId: string }>;
+        };
+    }>;
 }
 
 /**
@@ -246,7 +279,7 @@ export class AnalyticsService {
         }
 
         // Build base activity filter
-        const activityWhere: any = {};
+        const activityWhere: Prisma.ActivityWhereInput = {};
 
         if (activityCategoryIds && activityCategoryIds.length > 0) {
             activityWhere.activityType = {
@@ -373,17 +406,8 @@ export class AnalyticsService {
             ).length
             : allActivities.filter(a => a.status === ActivityStatus.CANCELLED).length;
 
-        // Helper function to filter assignments by population
-        const filterAssignmentsByPopulation = (assignments: any[]) => {
-            if (!populationIds || populationIds.length === 0) {
-                return assignments;
-            }
-            return assignments.filter(assignment =>
-                assignment.participant.participantPopulations.some((pp: any) =>
-                    populationIds.includes(pp.populationId)
-                )
-            );
-        };
+        const filterAssignmentsByPopulation = <A extends PopulationFilterable>(assignments: A[]) =>
+            inPopulations(assignments, populationIds);
 
         // Calculate participant temporal metrics
         // A participant is engaged at a point in time if the activity was active at that time AND
@@ -443,7 +467,7 @@ export class AnalyticsService {
         ).size;
         const totalParticipation = allActivities.reduce((sum, a) => {
             const assignmentCount = filterAssignmentsByPopulation(a.assignments).length;
-            const additionalCount = (a as any).additionalParticipantCount ?? 0;
+            const additionalCount = (a).additionalParticipantCount ?? 0;
             return sum + assignmentCount + additionalCount;
         }, 0);
 
@@ -540,7 +564,7 @@ export class AnalyticsService {
                 if (wasActiveAtStart) {
                     // Participation: count filtered assignments (non-unique) + additionalParticipantCount
                     const assignmentCount = filterAssignmentsByPopulation(activity.assignments).filter(asn => assignmentPeriodIncludes(asn, startDate)).length;
-                    const additionalCount = (activity as any).additionalParticipantCount ?? 0;
+                    const additionalCount = (activity).additionalParticipantCount ?? 0;
                     breakdown.participationAtStart += assignmentCount + additionalCount;
                 }
             }
@@ -554,7 +578,7 @@ export class AnalyticsService {
                 if (wasActiveAtEnd) {
                     // Participation: count filtered assignments (non-unique) + additionalParticipantCount
                     const assignmentCount = filterAssignmentsByPopulation(activity.assignments).filter(asn => assignmentPeriodIncludes(asn, endDate)).length;
-                    const additionalCount = (activity as any).additionalParticipantCount ?? 0;
+                    const additionalCount = (activity).additionalParticipantCount ?? 0;
                     breakdown.participationAtEnd += assignmentCount + additionalCount;
                 }
             }
@@ -675,7 +699,7 @@ export class AnalyticsService {
 
                 if (wasActiveAtStart) {
                     const assignmentCount = filterAssignmentsByPopulation(activity.assignments).filter(asn => assignmentPeriodIncludes(asn, startDate)).length;
-                    const additionalCount = (activity as any).additionalParticipantCount ?? 0;
+                    const additionalCount = (activity).additionalParticipantCount ?? 0;
                     breakdown.participationAtStart += assignmentCount + additionalCount;
                 }
             }
@@ -686,7 +710,7 @@ export class AnalyticsService {
 
                 if (wasActiveAtEnd) {
                     const assignmentCount = filterAssignmentsByPopulation(activity.assignments).filter(asn => assignmentPeriodIncludes(asn, endDate)).length;
-                    const additionalCount = (activity as any).additionalParticipantCount ?? 0;
+                    const additionalCount = (activity).additionalParticipantCount ?? 0;
                     breakdown.participationAtEnd += assignmentCount + additionalCount;
                 }
             }
@@ -744,7 +768,7 @@ export class AnalyticsService {
         const geographicBreakdown: GeographicBreakdown[] = [];
 
         // Determine which areas to include in breakdown
-        let areasToBreakdown: any[];
+        let areasToBreakdown: GeographicArea[];
         const firstGeographicAreaId = geographicAreaIds && geographicAreaIds.length > 0 ? geographicAreaIds[0] : undefined;
         if (firstGeographicAreaId) {
             // When filtered by geographic area, show breakdown of that area and its descendants
@@ -764,19 +788,17 @@ export class AnalyticsService {
             areasToBreakdown = await this.geographicAreaRepository.findAll();
         }
 
+        const { activitiesByArea, childCounts } = areasToBreakdown.length > 0
+            ? await this.indexActivitiesByArea(allActivities)
+            : { activitiesByArea: new Map<string, typeof allActivities>(), childCounts: new Map<string, number>() };
+
         for (const area of areasToBreakdown) {
-            const areaVenueIds = await this.getVenueIdsForArea(area.id);
-            const areaActivities = allActivities.filter(a =>
-                areaVenueIds.includes(pickCurrentHistory(a.activityVenueHistory ?? [])?.venueId ?? '')
-            );
+            const areaActivities = activitiesByArea.get(area.id) ?? [];
             // When population filter is active, only count participants and participation for filtered participants
             const areaParticipantIds = new Set(
                 areaActivities.flatMap(a => filterAssignmentsByPopulation(a.assignments).map(as => as.participantId))
             );
             const areaParticipationCount = areaActivities.reduce((sum, a) => sum + filterAssignmentsByPopulation(a.assignments).length, 0);
-
-            // Check if this area has children
-            const childrenCount = await this.geographicAreaRepository.countChildReferences(area.id);
 
             geographicBreakdown.push({
                 geographicAreaId: area.id,
@@ -785,7 +807,7 @@ export class AnalyticsService {
                 activityCount: areaActivities.length,
                 participantCount: areaParticipantIds.size,
                 participationCount: areaParticipationCount,
-                hasChildren: childrenCount > 0,
+                hasChildren: (childCounts.get(area.id) ?? 0) > 0,
             });
         }
 
@@ -912,7 +934,7 @@ export class AnalyticsService {
             }
         }
 
-        const activityWhere: any = {};
+        const activityWhere: Prisma.ActivityWhereInput = {};
         if (activityCategoryIds && activityCategoryIds.length > 0) {
             activityWhere.activityType = {
                 activityCategoryId: { in: activityCategoryIds },
@@ -959,7 +981,7 @@ export class AnalyticsService {
             if (!currentVenue) continue;
 
             // Build dimension values for this activity
-            const dimensionValues: Record<string, any> = {
+            const dimensionValues: Partial<Record<GroupingDimension, { id: string; name: string }>> = {
                 [GroupingDimension.ACTIVITY_CATEGORY]: {
                     id: activity.activityType.activityCategoryId,
                     name: activity.activityType.activityCategory.name,
@@ -979,6 +1001,7 @@ export class AnalyticsService {
             };
 
             // Handle date dimension if specified
+            let dateValue: { label: string; start: Date; end: Date } | undefined;
             if (dimensions.includes(GroupingDimension.DATE) && startDate && endDate) {
                 const { dateGranularity } = filters;
                 let timePeriod: TimePeriod;
@@ -1013,14 +1036,14 @@ export class AnalyticsService {
                         if (quarterMonths.length > 0) {
                             const quarterLabel = `Q${quarterIndex + 1} ${quarterMonths[0].start.getFullYear()}`;
 
-                            dimensionValues[GroupingDimension.DATE] = {
+                            dateValue = {
                                 label: quarterLabel,
                                 start: quarterMonths[0].start,
                                 end: quarterMonths[quarterMonths.length - 1].end,
                             };
                         }
                     } else {
-                        dimensionValues[GroupingDimension.DATE] = {
+                        dateValue = {
                             label: activityPeriod.label,
                             start: activityPeriod.start,
                             end: activityPeriod.end,
@@ -1037,6 +1060,16 @@ export class AnalyticsService {
 
             let combinationKey = '';
             for (const dim of dimensions) {
+                if (dim === GroupingDimension.DATE) {
+                    if (dateValue) {
+                        combination.dimensions[DimensionKeys.DATE.name] = dateValue.label;
+                        combination.filters.startDate = dateValue.start;
+                        combination.filters.endDate = dateValue.end;
+                        combinationKey += `date:${dateValue.label}|`;
+                    }
+                    continue;
+                }
+
                 const value = dimensionValues[dim];
                 if (!value) continue;
 
@@ -1069,12 +1102,6 @@ export class AnalyticsService {
                         combinationKey += `area:${value.id}|`;
                         break;
 
-                    case GroupingDimension.DATE:
-                        combination.dimensions[DimensionKeys.DATE.name] = value.label;
-                        combination.filters.startDate = value.start;
-                        combination.filters.endDate = value.end;
-                        combinationKey += `date:${value.label}|`;
-                        break;
                 }
             }
 
@@ -1094,7 +1121,9 @@ export class AnalyticsService {
      * @param filters.groupBy - Optional grouping dimension:
      *   - GroupingDimension.ACTIVITY_TYPE: Returns separate time series for each activity type
      *   - GroupingDimension.ACTIVITY_CATEGORY: Returns separate time series for each activity category
-     *   - undefined: Returns single aggregate time series
+     *   - GroupingDimension.AGE_COHORT: Returns separate time series for each age cohort
+     *   - undefined: Returns only the aggregate time series
+     *   The aggregate time series is always returned, grouped or not.
      * @param authorizedAreaIds - Geographic areas the user is authorized to access
      * @param hasGeographicRestrictions - Whether the user has geographic restrictions
      * @returns Growth metrics with time series data
@@ -1171,8 +1200,7 @@ export class AnalyticsService {
         // This means:
         // 1. Activity started on or before the analysis end date
         // 2. Activity has no end date (ongoing) OR ended on or after the analysis start date
-        const activityWhere: any = {
-            AND: [
+        const activityConditions: Prisma.ActivityWhereInput[] = [
                 {
                     startDate: {
                         lte: end, // Started on or before analysis end
@@ -1190,12 +1218,11 @@ export class AnalyticsService {
                         },
                     ],
                 },
-            ],
-        };
+        ];
 
         // Add additional filters to the AND array
         if (activityCategoryIds && activityCategoryIds.length > 0) {
-            activityWhere.AND.push({
+            activityConditions.push({
                 activityType: {
                     activityCategoryId: { in: activityCategoryIds },
                 },
@@ -1203,20 +1230,20 @@ export class AnalyticsService {
         }
 
         if (activityTypeIds && activityTypeIds.length > 0) {
-            activityWhere.AND.push({
+            activityConditions.push({
                 activityTypeId: { in: activityTypeIds },
             });
         }
 
         if (venueIds) {
-            activityWhere.AND.push({
+            activityConditions.push({
                 venueView: { venueId: { in: venueIds } }, // the current venue, not former ones
             });
         }
 
         // Add population filtering
         if (populationIds && populationIds.length > 0) {
-            activityWhere.AND.push({
+            activityConditions.push({
                 assignments: {
                     some: {
                         participant: {
@@ -1232,7 +1259,7 @@ export class AnalyticsService {
         }
 
         const activities = await this.prisma.activity.findMany({
-            where: activityWhere,
+            where: { AND: activityConditions },
             include: {
                 activityType: {
                     include: {
@@ -1255,7 +1282,10 @@ export class AnalyticsService {
             },
         });
 
-        // If groupBy is specified, calculate grouped time series
+        // The aggregate time series is always returned: grouped series are independent of each other (an activity or
+        // participant can appear in more than one group), so the total cannot be derived from them
+        const timeSeries = this.calculateGrowthTimeSeries(periods, activities, populationIds);
+
         if (groupBy === GroupingDimension.ACTIVITY_TYPE || groupBy === GroupingDimension.ACTIVITY_CATEGORY) {
             const groupedTimeSeries: Record<string, GrowthPeriodData[]> = {};
             const groupByType = groupBy === GroupingDimension.ACTIVITY_TYPE;
@@ -1279,50 +1309,26 @@ export class AnalyticsService {
                 groupedTimeSeries[groupName] = this.calculateGrowthTimeSeries(periods, groupActivities, populationIds);
             }
 
-            return { timeSeries: [], groupedTimeSeries };
+            return { timeSeries, groupedTimeSeries };
         }
 
-        // If groupBy is AGE_COHORT, calculate grouped time series by age cohort with fractional activities
         if (groupBy === GroupingDimension.AGE_COHORT) {
             const groupedTimeSeries = this.calculateGrowthByAgeCohort(periods, activities, populationIds, timePeriod);
-            return { timeSeries: [], groupedTimeSeries };
+            return { timeSeries, groupedTimeSeries };
         }
-
-        // Calculate aggregate time series
-        const timeSeries = this.calculateGrowthTimeSeries(periods, activities, populationIds);
 
         return { timeSeries };
     }
 
     private calculateGrowthTimeSeries(
         periods: Array<{ start: Date; end: Date; label: string }>,
-        activities: Array<{
-            id: string;
-            startDate: Date;
-            endDate: Date | null;
-            status: any; // Use any to accept Prisma's ActivityStatus enum
-            assignments: Array<{
-                participantId: string;
-                effectiveFrom?: Date | null;
-                effectiveTo?: Date | null;
-                participant?: any; // Include participant when population filtering is used
-            }>;
-        }>,
+        activities: GrowthActivity[],
         populationIds?: string[]
     ): GrowthPeriodData[] {
         const timeSeries: GrowthPeriodData[] = [];
 
-        // Helper function to filter assignments by population
-        const filterAssignmentsByPopulation = (assignments: any[]) => {
-            if (!populationIds || populationIds.length === 0) {
-                return assignments;
-            }
-            return assignments.filter(assignment =>
-                assignment.participant?.participantPopulations?.some((pp: any) =>
-                    populationIds.includes(pp.populationId)
-                )
-            );
-        };
+        const filterAssignmentsByPopulation = <A extends PopulationFilterable>(assignments: A[]) =>
+            inPopulations(assignments, populationIds);
 
         for (const period of periods) {
             // Unique activities: activities that were ACTIVE during this period
@@ -1356,7 +1362,7 @@ export class AnalyticsService {
             // PLUS additionalParticipantCount from each activity
             const totalParticipation = activeActivities.reduce((sum, activity) => {
                 const assignmentCount = filterAssignmentsByPopulation(activity.assignments).filter(asn => assignmentOverlapsPeriod(asn, activity, period)).length;
-                const additionalCount = (activity as any).additionalParticipantCount ?? 0;
+                const additionalCount = (activity).additionalParticipantCount ?? 0;
                 return sum + assignmentCount + additionalCount;
             }, 0);
 
@@ -1372,7 +1378,9 @@ export class AnalyticsService {
     }
 
     /**
-     * Calculate growth metrics grouped by age cohort with fractional activity counts
+     * Calculate growth metrics grouped by age cohort. Each cohort's counts are independent: an activity counts once
+     * in every cohort that has at least one participant in it during the period, so the cohorts' unique activities
+     * can add up to more than the total.
      * @param periods - Array of time periods to analyze
      * @param activities - Filtered activities with assignments and participants
      * @param populationIds - Optional population filter
@@ -1381,26 +1389,7 @@ export class AnalyticsService {
      */
     private calculateGrowthByAgeCohort(
         periods: Array<{ start: Date; end: Date; label: string }>,
-        activities: Array<{
-            id: string;
-            startDate: Date;
-            endDate: Date | null;
-            status: any;
-            additionalParticipantCount?: number | null;
-            assignments: Array<{
-                participantId: string;
-                effectiveFrom?: Date | null;
-                effectiveTo?: Date | null;
-                participant: {
-                    dateOfBirth: Date | null;
-                    dateOfDeath?: Date | null;
-                    participantPopulations?: Array<{
-                        populationId: string;
-                        population: any;
-                    }>;
-                };
-            }>;
-        }>,
+        activities: GrowthActivity[],
         populationIds: string[] | undefined,
         timePeriod: TimePeriod
     ): Record<string, GrowthPeriodData[]> {
@@ -1415,17 +1404,8 @@ export class AnalyticsService {
             [AgeCohort.UNKNOWN]: [],
         };
 
-        // Helper function to filter assignments by population
-        const filterAssignmentsByPopulation = (assignments: any[]) => {
-            if (!populationIds || populationIds.length === 0) {
-                return assignments;
-            }
-            return assignments.filter(assignment =>
-                assignment.participant?.participantPopulations?.some((pp: any) =>
-                    populationIds.includes(pp.populationId)
-                )
-            );
-        };
+        const filterAssignmentsByPopulation = <A extends PopulationFilterable>(assignments: A[]) =>
+            inPopulations(assignments, populationIds);
 
         for (const period of periods) {
             // Determine evaluation date for this period (last day of period)
@@ -1449,7 +1429,7 @@ export class AnalyticsService {
             // Calculate metrics by age cohort
             const cohortMetrics = new Map<AgeCohort, {
                 uniqueParticipants: Set<string>;
-                fractionalActivities: number;
+                uniqueActivities: Set<string>;
                 totalParticipation: number;
             }>();
 
@@ -1457,45 +1437,20 @@ export class AnalyticsService {
             LIVING_AGE_COHORTS.forEach(cohort => {
                 cohortMetrics.set(cohort, {
                     uniqueParticipants: new Set(),
-                    fractionalActivities: 0,
+                    uniqueActivities: new Set(),
                     totalParticipation: 0,
                 });
             });
 
-            // Process each active activity
             for (const activity of activeActivities) {
-                // Filter assignments by population if needed
+                // Only participants in the population filter whose participation overlaps the period count
                 const filteredAssignments = filterAssignmentsByPopulation(activity.assignments).filter(asn => assignmentOverlapsPeriod(asn, activity, period));
 
-                if (filteredAssignments.length === 0) continue;
-
-                // Count participants by age cohort for this activity
-                const cohortCounts = new Map<AgeCohort, number>();
-                let totalParticipantsInActivity = 0;
-
                 for (const assignment of filteredAssignments) {
-                    const cohort = cohortOf(assignment);
-                    cohortCounts.set(cohort, (cohortCounts.get(cohort) || 0) + 1);
-                    totalParticipantsInActivity++;
-                }
-
-                // Calculate fractional activity contribution for each cohort
-                for (const [cohort, count] of cohortCounts.entries()) {
-                    const metrics = cohortMetrics.get(cohort)!;
-
-                    // Fractional activities: proportion of participants in this cohort
-                    const fraction = count / totalParticipantsInActivity;
-                    metrics.fractionalActivities += fraction;
-
-                    // Unique participants: add participant IDs to set
-                    filteredAssignments.forEach(assignment => {
-                        if (cohortOf(assignment) === cohort) {
-                            metrics.uniqueParticipants.add(assignment.participantId);
-                        }
-                    });
-
-                    // Total participation: count of assignments in this cohort
-                    metrics.totalParticipation += count;
+                    const metrics = cohortMetrics.get(cohortOf(assignment))!;
+                    metrics.uniqueActivities.add(activity.id);
+                    metrics.uniqueParticipants.add(assignment.participantId);
+                    metrics.totalParticipation++;
                 }
             }
 
@@ -1505,7 +1460,7 @@ export class AnalyticsService {
                 groupedTimeSeries[cohort].push({
                     date: period.label,
                     uniqueParticipants: metrics.uniqueParticipants.size,
-                    uniqueActivities: metrics.fractionalActivities,
+                    uniqueActivities: metrics.uniqueActivities.size,
                     totalParticipation: metrics.totalParticipation,
                 });
             }
@@ -1547,7 +1502,7 @@ export class AnalyticsService {
         }
 
         // Determine which areas to return based on parent parameter
-        let areasToReturn: any[];
+        let areasToReturn: GeographicArea[];
 
         if (parentGeographicAreaId) {
             // Return immediate children of the specified parent
@@ -1558,7 +1513,7 @@ export class AnalyticsService {
         } else {
             // Return all top-level areas (null parent)
             // If user has geographic restrictions, filter to only authorized top-level areas
-            const where: any = { parentGeographicAreaId: null };
+            const where: Prisma.GeographicAreaWhereInput = { parentGeographicAreaId: null };
 
             if (hasGeographicRestrictions) {
                 // Only show top-level areas that the user has access to
@@ -1573,7 +1528,7 @@ export class AnalyticsService {
 
         // Filter out denied areas if user has geographic restrictions
         if (hasGeographicRestrictions && userId && this.geographicAuthorizationService) {
-            const authorizedAreas: any[] = [];
+            const authorizedAreas: GeographicArea[] = [];
 
             for (const area of areasToReturn) {
                 // Check if user has FULL access to this area
@@ -1831,7 +1786,7 @@ export class AnalyticsService {
         }
 
         // Build base activity filter
-        const activityWhere: any = {
+        const activityWhere: Prisma.ActivityWhereInput = {
             status: {
                 not: ActivityStatus.CANCELLED, // Exclude cancelled activities
             },
@@ -1955,16 +1910,52 @@ export class AnalyticsService {
         return Array.from(groupMap.values()).sort((a, b) => a.groupName.localeCompare(b.groupName));
     }
 
-    private async getVenueIdsForArea(geographicAreaId: string): Promise<string[]> {
-        const descendants = await this.geographicAreaRepository.findBatchDescendants([geographicAreaId]);
-        const areaIds = [geographicAreaId, ...descendants];
-
-        const venues = await this.prisma.venue.findMany({
-            where: { geographicAreaId: { in: areaIds } },
-            select: { id: true },
+    /**
+     * Groups activities by the geographic area of their current venue, rolled up to every
+     * ancestor area, and counts each area's direct children. Uses a fixed number of queries.
+     */
+    private async indexActivitiesByArea<A extends { id: string; activityVenueHistory?: Array<{ venueId: string; effectiveFrom: Date | null }> }>(
+        activities: A[]
+    ): Promise<{ activitiesByArea: Map<string, A[]>; childCounts: Map<string, number> }> {
+        const areaLinks = await this.prisma.geographicArea.findMany({
+            select: { id: true, parentGeographicAreaId: true },
         });
+        const parentOf = new Map<string, string | null>();
+        const childCounts = new Map<string, number>();
+        for (const link of areaLinks) {
+            parentOf.set(link.id, link.parentGeographicAreaId);
+            if (link.parentGeographicAreaId) {
+                childCounts.set(link.parentGeographicAreaId, (childCounts.get(link.parentGeographicAreaId) ?? 0) + 1);
+            }
+        }
 
-        return venues.map((v) => v.id);
+        const currentVenueIdOf = new Map(
+            activities.map(a => [a.id, pickCurrentHistory(a.activityVenueHistory ?? [])?.venueId] as const)
+        );
+        const activityVenueIds = [...new Set([...currentVenueIdOf.values()].filter((id): id is string => !!id))];
+        const venueAreas = activityVenueIds.length > 0
+            ? await this.prisma.venue.findMany({
+                where: { id: { in: activityVenueIds } },
+                select: { id: true, geographicAreaId: true },
+            })
+            : [];
+        const areaOfVenue = new Map(venueAreas.map(v => [v.id, v.geographicAreaId]));
+
+        const activitiesByArea = new Map<string, A[]>();
+        for (const activity of activities) {
+            const venueId = currentVenueIdOf.get(activity.id);
+            const visited = new Set<string>();
+            let areaId: string | null | undefined = venueId ? areaOfVenue.get(venueId) : undefined;
+            while (areaId && !visited.has(areaId)) {
+                visited.add(areaId);
+                const list = activitiesByArea.get(areaId);
+                if (list) list.push(activity);
+                else activitiesByArea.set(areaId, [activity]);
+                areaId = parentOf.get(areaId);
+            }
+        }
+
+        return { activitiesByArea, childCounts };
     }
 
     private generateTimePeriods(

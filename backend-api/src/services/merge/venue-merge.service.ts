@@ -76,7 +76,7 @@ export class VenueMergeService implements MergeService<Venue> {
     reconciledFields: Partial<Venue>
   ): Promise<void> {
     // Remove fields that shouldn't be updated
-    const { id, createdAt, updatedAt, version, ...updateData } = reconciledFields as any;
+    const { id, createdAt, updatedAt, version, ...updateData } = reconciledFields;
 
     await tx.venue.update({
       where: { id: destinationId },

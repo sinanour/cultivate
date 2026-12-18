@@ -55,7 +55,7 @@ describe('Additional Participant Count Integration', () => {
     if (activityId) {
       try {
         await prisma.activity.delete({ where: { id: activityId } });
-      } catch (e) {
+      } catch {
         // Ignore if already deleted
       }
     }

@@ -14,8 +14,10 @@ import Spinner from '@cloudscape-design/components/spinner';
 import { AnalyticsService, type GrowthMetricsParams } from '../../services/api/analytics.service';
 import { useGlobalGeographicFilter } from '../../hooks/useGlobalGeographicFilter';
 import { useAuth } from '../../hooks/useAuth';
-import { InteractiveLegend, useInteractiveLegend, type LegendItem } from '../common/InteractiveLegend';
+import { InteractiveLegend, type LegendItem } from '../common/InteractiveLegend';
+import { useInteractiveLegend } from '../../hooks/useInteractiveLegend';
 import { TimeSeriesAreaChart } from '../common/TimeSeriesAreaChart';
+import { TimeSeriesLineChart } from '../common/TimeSeriesLineChart';
 import { 
   FilterGroupingPanel, 
   type FilterGroupingState, 
@@ -30,6 +32,7 @@ import type { ReportState } from '../../utils/saved-report.utils';
 import { PullToRefreshWrapper } from '../common/PullToRefreshWrapper';
 import { invalidatePageCaches, getDashboardQueryKeys } from '../../utils/cache-invalidation.utils';
 import { readDateRangeParams, resolveDateTimeRange, type DateRange } from '../../utils/date-range.utils';
+import { buildGrowthChartData, calculateGrowthDeltas, groupDataKey } from '../../utils/growth-chart.utils';
 
 // A trend needs a stretch of time, so the dashboard opens on the last year rather than on today alone
 const DEFAULT_DATE_RANGE: DateRange = { type: 'relative', amount: 1, unit: 'year' };
@@ -47,6 +50,15 @@ const COLOR_PALETTE = [
   '#D084D0', // Pink
   '#A4DE6C', // Lime
 ];
+
+// Colors of the single line per chart in the "All" view
+const UNIQUE_ACTIVITIES_COLOR = '#00C49F';
+const UNIQUE_PARTICIPANTS_COLOR = '#0088FE';
+// The total line drawn alongside a breakdown; neutral so it doesn't read as one of the groups
+const TOTAL_COLOR = '#5F6B7A';
+
+export const TOTAL_UNIQUE_ACTIVITIES = 'Total Unique Activities';
+export const TOTAL_UNIQUE_PARTICIPANTS = 'Total Unique Participants';
 
 // Get consistent color for a group name
 function getColorForGroup(groupName: string, allGroups: string[]): string {
@@ -102,6 +114,9 @@ export function GrowthDashboard({ runReportTrigger = 0, onLoadingChange }: Growt
 
   // Run Report pattern: track whether report has been executed
   const [hasRunReport, setHasRunReport] = useState(false);
+  // Set when Run Report asks the panel to apply its filters, so the run starts in the same update as the filters
+  // apply. Enabling the query any earlier would fetch once with the old filters and again with the new ones.
+  const runRequested = useRef(false);
 
   // Ref to trigger FilterGroupingPanel's internal update
   const triggerFilterUpdate = useRef<(() => void) | null>(null);
@@ -137,6 +152,11 @@ export function GrowthDashboard({ runReportTrigger = 0, onLoadingChange }: Growt
   // Handler for FilterGroupingPanel updates
   // This is called when Run Report button triggers it via the ref
   const handleFilterUpdate = useCallback((state: FilterGroupingState) => {
+    if (runRequested.current) {
+      runRequested.current = false;
+      setHasRunReport(true);
+    }
+
     // Always update pending state (for display in FilterGroupingPanel)
     setDateRange(state.dateRange);
     setPropertyFilterQuery(state.filterTokens);
@@ -218,10 +238,9 @@ export function GrowthDashboard({ runReportTrigger = 0, onLoadingChange }: Growt
   // Handler for Run Report button (triggered by parent via runReportTrigger prop)
   useEffect(() => {
     if (runReportTrigger > 0) {
-      // Set hasRunReport to true FIRST
-      setHasRunReport(true);
-      // Then trigger FilterGroupingPanel to call handleFilterUpdate with its current state
+      // Have FilterGroupingPanel call handleFilterUpdate with its current state, which starts the run
       if (triggerFilterUpdate.current) {
+        runRequested.current = true;
         triggerFilterUpdate.current();
       }
     }
@@ -262,36 +281,44 @@ export function GrowthDashboard({ runReportTrigger = 0, onLoadingChange }: Growt
   };
 
   // Prepare data for grouped view (before hooks)
-  const groupNames = metrics?.groupedTimeSeries ? Object.keys(metrics.groupedTimeSeries).sort() : [];
+  const groupNames = useMemo(
+    () => (metrics?.groupedTimeSeries ? Object.keys(metrics.groupedTimeSeries).sort() : []),
+    [metrics]
+  );
   const groupColors = groupNames.reduce((acc, name) => {
     acc[name] = getColorForGroup(name, groupNames);
     return acc;
   }, {} as Record<string, string>);
 
   // Prepare legend items for interactive legends (before hooks)
-  const participantLegendItems: LegendItem[] = appliedViewMode === 'all' 
-    ? []
-    : groupNames.map((name) => ({
-        name,
-        color: groupColors[name],
-        dataKey: `uniqueParticipants_${name}`,
-      }));
+  const isGrouped = appliedViewMode !== 'all';
+  const groupLegendItems = (metric: 'uniqueParticipants' | 'uniqueActivities' | 'totalParticipation'): LegendItem[] =>
+    groupNames.map((name) => ({ name, color: groupColors[name], dataKey: groupDataKey(metric, name) }));
 
-  const activityLegendItems: LegendItem[] = appliedViewMode === 'all'
-    ? []
-    : groupNames.map((name) => ({
-        name,
-        color: groupColors[name],
-        dataKey: `uniqueActivities_${name}`,
-      }));
+  // Unique counts are not additive across groups, so they are drawn as independent lines next to an always-visible total
+  const activityTotalItem: LegendItem = {
+    name: TOTAL_UNIQUE_ACTIVITIES,
+    color: isGrouped ? TOTAL_COLOR : UNIQUE_ACTIVITIES_COLOR,
+    dataKey: 'uniqueActivities',
+    locked: true,
+  };
+  const participantTotalItem: LegendItem = {
+    name: TOTAL_UNIQUE_PARTICIPANTS,
+    color: isGrouped ? TOTAL_COLOR : UNIQUE_PARTICIPANTS_COLOR,
+    dataKey: 'uniqueParticipants',
+    locked: true,
+  };
 
-  const participationLegendItems: LegendItem[] = appliedViewMode === 'all'
-    ? []
-    : groupNames.map((name) => ({
-        name,
-        color: groupColors[name],
-        dataKey: `totalParticipation_${name}`,
-      }));
+  const participantLegendItems: LegendItem[] = isGrouped
+    ? [participantTotalItem, ...groupLegendItems('uniqueParticipants')]
+    : [participantTotalItem];
+
+  const activityLegendItems: LegendItem[] = isGrouped
+    ? [activityTotalItem, ...groupLegendItems('uniqueActivities')]
+    : [activityTotalItem];
+
+  // Participation is additive, so its groups stack up to the total
+  const participationLegendItems: LegendItem[] = isGrouped ? groupLegendItems('totalParticipation') : [];
 
   // Use interactive legend hooks (MUST be called before any conditional returns)
   const participantLegend = useInteractiveLegend('growth-participants', participantLegendItems);
@@ -303,64 +330,24 @@ export function GrowthDashboard({ runReportTrigger = 0, onLoadingChange }: Growt
   //   return <LoadingSpinner text="Loading growth metrics..." />;
   // }
 
-  // Check if we have data - either in timeSeries (all mode) or groupedTimeSeries (type/category mode)
-  const hasData = metrics && (
-    appliedViewMode === 'all' 
-      ? (metrics.timeSeries && metrics.timeSeries.length > 0)
-      : (metrics.groupedTimeSeries && Object.keys(metrics.groupedTimeSeries).length > 0)
+  // The totals are always returned; the grouped series accompany them when a breakdown is applied
+  const hasData = !!metrics && (
+    (metrics.timeSeries?.length ?? 0) > 0 ||
+    (isGrouped && Object.keys(metrics.groupedTimeSeries ?? {}).length > 0)
   );
 
-  const timeSeriesData = metrics?.timeSeries || [];
+  // Growth from the first period to the last, from the totals
+  const {
+    uniqueActivities: activityGrowth,
+    uniqueParticipants: participantGrowth,
+    totalParticipation: participationGrowth,
+  } = calculateGrowthDeltas(metrics?.timeSeries);
 
-  // Calculate absolute deltas from start to end of period
-  // For grouped mode, calculate total across all groups
-  let activityGrowth = 0;
-  let participantGrowth = 0;
-  let participationGrowth = 0;
-
-  if (hasData) {
-    if (viewMode === 'all' && timeSeriesData.length >= 2) {
-      activityGrowth = timeSeriesData[timeSeriesData.length - 1].uniqueActivities - timeSeriesData[0].uniqueActivities;
-      participantGrowth = timeSeriesData[timeSeriesData.length - 1].uniqueParticipants - timeSeriesData[0].uniqueParticipants;
-      participationGrowth = timeSeriesData[timeSeriesData.length - 1].totalParticipation - timeSeriesData[0].totalParticipation;
-    } else if (viewMode !== 'all' && metrics?.groupedTimeSeries) {
-      // Sum up growth across all groups
-      Object.values(metrics.groupedTimeSeries).forEach((groupData: any) => {
-        if (groupData.length >= 2) {
-          activityGrowth += groupData[groupData.length - 1].uniqueActivities - groupData[0].uniqueActivities;
-          participantGrowth += groupData[groupData.length - 1].uniqueParticipants - groupData[0].uniqueParticipants;
-          participationGrowth += groupData[groupData.length - 1].totalParticipation - groupData[0].totalParticipation;
-        }
-      });
-    }
-  }
-
-  // Merge grouped time series data into a single dataset for charts
-  const mergedTimeSeriesData = viewMode === 'all' ? timeSeriesData : (() => {
-    if (!metrics?.groupedTimeSeries) return timeSeriesData;
-
-    // Get all unique dates across all groups
-    const allDates = new Set<string>();
-    Object.values(metrics.groupedTimeSeries).forEach((series: any) => {
-      series.forEach((item: any) => allDates.add(item.date));
-    });
-
-    // Create merged data structure
-    return Array.from(allDates).sort().map(date => {
-      const dataPoint: any = { date };
-      
-      // Add data for each group
-      groupNames.forEach(groupName => {
-        const groupData = metrics.groupedTimeSeries![groupName] as any;
-        const item = groupData.find((d: any) => d.date === date);
-        dataPoint[`uniqueParticipants_${groupName}`] = item?.uniqueParticipants || 0;
-        dataPoint[`uniqueActivities_${groupName}`] = item?.uniqueActivities || 0;
-        dataPoint[`totalParticipation_${groupName}`] = item?.totalParticipation || 0;
-      });
-
-      return dataPoint;
-    });
-  })();
+  // One row per period holding the totals and every group's values
+  const chartData = useMemo(
+    () => buildGrowthChartData(metrics, isGrouped ? groupNames : []),
+    [metrics, isGrouped, groupNames]
+  );
 
   // Pull-to-refresh handler
   const handlePullToRefresh = useCallback(async () => {
@@ -424,8 +411,8 @@ export function GrowthDashboard({ runReportTrigger = 0, onLoadingChange }: Growt
         </SpaceBetween>
       </Container>
 
-      {/* Only display growth numbers in "All" view mode */}
-      {appliedViewMode === 'all' && hasRunReport && hasData && (
+      {/* Growth numbers come from the totals, which are returned in every view mode */}
+      {hasRunReport && hasData && (
         <ColumnLayout columns={3} variant="text-grid">
           <Container>
             <Box variant="awsui-key-label">Activity Growth</Box>
@@ -482,33 +469,13 @@ export function GrowthDashboard({ runReportTrigger = 0, onLoadingChange }: Growt
 
       {/* Unique Activities Over Time Chart */}
         <Container header={
-          <Header
-            variant="h3">
-            <SpaceBetween size="xs" direction="horizontal">
-              {renderHeaderWithLoading('Unique Activities Over Time')}
-              {appliedViewMode === 'ageCohort' && (
-                <Popover
-                  dismissButton={false}
-                  position="top"
-                  size="medium"
-                  triggerType="custom"
-                  content={
-                    <Box variant="p">
-                      <strong>Fractional Activity Counts:</strong> When grouped by age cohort, activity counts are fractional.
-                      Each activity is divided proportionally based on the age distribution of its participants at each time period.
-                      For example, an activity with 1 Youth and 3 Junior Youth participants contributes 0.25 activities to Youth and 0.75 activities to Junior Youth.
-                    </Box>
-                  }
-                >
-                  <Icon name="status-info" variant="link" />
-                </Popover>
-              )}
-            </SpaceBetween>
+          <Header variant="h3">
+            {renderHeaderWithLoading('Unique Activities Over Time')}
           </Header>
         }>
         {renderWithLoadingState(
           <>
-            {appliedViewMode !== 'all' && activityLegendItems.length > 0 && (
+            {isGrouped && (
               <InteractiveLegend
                 chartId="growth-activities"
                 series={activityLegendItems}
@@ -516,15 +483,11 @@ export function GrowthDashboard({ runReportTrigger = 0, onLoadingChange }: Growt
               />
             )}
             {hasData ? (
-              <TimeSeriesAreaChart
-                data={mergedTimeSeriesData}
-                series={appliedViewMode === 'all'
-                  ? [{ name: 'Unique Activities', color: '#00C49F', dataKey: 'uniqueActivities' }]
-                  : activityLegend.getVisibleSeries()}
+              <TimeSeriesLineChart
+                data={chartData}
+                series={activityLegend.getVisibleSeries()}
                 yTitle="Unique Activities"
                 ariaLabel="Unique Activities Over Time"
-                yTickFormatter={appliedViewMode === 'ageCohort' ? (value) => value.toFixed(2) : undefined}
-                valueFormatter={appliedViewMode === 'ageCohort' ? (value) => `${value.toFixed(2)} activities` : undefined}
               />
         ) : (
           <Box textAlign="center" padding="l">
@@ -544,7 +507,7 @@ export function GrowthDashboard({ runReportTrigger = 0, onLoadingChange }: Growt
         }>
         {renderWithLoadingState(
           <>
-            {appliedViewMode !== 'all' && participantLegendItems.length > 0 && (
+            {isGrouped && (
               <InteractiveLegend
                 chartId="growth-participants"
                 series={participantLegendItems}
@@ -552,11 +515,9 @@ export function GrowthDashboard({ runReportTrigger = 0, onLoadingChange }: Growt
               />
             )}
             {hasData ? (
-              <TimeSeriesAreaChart
-                data={mergedTimeSeriesData}
-                series={appliedViewMode === 'all'
-                  ? [{ name: 'Unique Participants', color: '#0088FE', dataKey: 'uniqueParticipants' }]
-                  : participantLegend.getVisibleSeries()}
+              <TimeSeriesLineChart
+                data={chartData}
+                series={participantLegend.getVisibleSeries()}
                 yTitle="Unique Participants"
                 ariaLabel="Unique Participants Over Time"
               />
@@ -578,7 +539,7 @@ export function GrowthDashboard({ runReportTrigger = 0, onLoadingChange }: Growt
         }>
         {renderWithLoadingState(
           <>
-            {appliedViewMode !== 'all' && participationLegendItems.length > 0 && (
+            {isGrouped && participationLegendItems.length > 0 && (
               <InteractiveLegend
                 chartId="growth-participation"
                 series={participationLegendItems}
@@ -587,8 +548,8 @@ export function GrowthDashboard({ runReportTrigger = 0, onLoadingChange }: Growt
             )}
             {hasData ? (
               <TimeSeriesAreaChart
-                data={mergedTimeSeriesData}
-                series={appliedViewMode === 'all'
+                data={chartData}
+                series={!isGrouped
                   ? [{ name: 'Total Participation', color: '#FFBB28', dataKey: 'totalParticipation' }]
                   : participationLegend.getVisibleSeries()}
                 yTitle="Total Participation"

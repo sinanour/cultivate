@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, type FormEvent } from 'react';
+import { useState, useMemo, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBlocker } from 'react-router-dom';
 import Form from '@cloudscape-design/components/form';
@@ -83,8 +83,6 @@ export function UserFormWithAuthorization({ user, onSuccess, onCancel }: UserFor
   const [bypassNavigationGuard, setBypassNavigationGuard] = useState(false);
 
   // Navigation guard confirmation state
-  const [showNavigationConfirmation, setShowNavigationConfirmation] = useState(false);
-  const [pendingNavigation, setPendingNavigation] = useState<(() => void) | null>(null);
 
   const isEditMode = !!user;
 
@@ -94,13 +92,6 @@ export function UserFormWithAuthorization({ user, onSuccess, onCancel }: UserFor
     queryFn: () => geographicAuthorizationService.getAuthorizationRules(user!.id),
     enabled: isEditMode,
   });
-
-  // Initialize local rules from fetched rules when they load
-  useEffect(() => {
-    if (isEditMode && existingRules.length > 0 && localAuthRules.length === 0) {
-      setLocalAuthRules(existingRules);
-    }
-  }, [isEditMode, existingRules, localAuthRules.length]);
 
   // Fetch effective authorized areas for display (not used for dirty detection, just display)
   const { data: authorizedAreas = [] } = useQuery({
@@ -140,25 +131,16 @@ export function UserFormWithAuthorization({ user, onSuccess, onCancel }: UserFor
       isDirty && currentLocation.pathname !== nextLocation.pathname
   );
 
-  // Show confirmation dialog when navigation is blocked
-  useEffect(() => {
-    if (blocker.state === 'blocked') {
-      setShowNavigationConfirmation(true);
-      setPendingNavigation(() => blocker.proceed);
-    }
-  }, [blocker.state, blocker.proceed]);
+  // Ask for confirmation while navigation is blocked; proceeding or staying unblocks it
+  const showNavigationConfirmation = blocker.state === 'blocked';
 
   const handleConfirmNavigation = () => {
-    setShowNavigationConfirmation(false);
-    if (pendingNavigation) {
-      pendingNavigation();
-      setPendingNavigation(null);
+    if (blocker.state === 'blocked') {
+      blocker.proceed();
     }
   };
 
   const handleCancelNavigation = () => {
-    setShowNavigationConfirmation(false);
-    setPendingNavigation(null);
     if (blocker.state === 'blocked') {
       blocker.reset();
     }
@@ -170,8 +152,12 @@ export function UserFormWithAuthorization({ user, onSuccess, onCancel }: UserFor
     onCancel();
   };
 
-  // Update form state when user prop changes
-  useEffect(() => {
+  // Reset the form when switching users or when the user's rules load (or change in number). This happens while
+  // rendering, so the previous user's values never show.
+  const formSource = `${user?.id ?? ''}\u0000${existingRules.length}`;
+  const [shownFormSource, setShownFormSource] = useState<string | null>(null);
+  if (formSource !== shownFormSource) {
+    setShownFormSource(formSource);
     // Reset bypass flag when switching modes or when user data loads
     setBypassNavigationGuard(false);
     
@@ -209,7 +195,7 @@ export function UserFormWithAuthorization({ user, onSuccess, onCancel }: UserFor
     setEmailError('');
     setPasswordError('');
     setError('');
-  }, [user?.id, existingRules.length]); // Only depend on user ID and rules length, not the entire arrays
+  }
 
   const roleOptions = [
     { label: 'Administrator', value: 'ADMINISTRATOR' },

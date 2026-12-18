@@ -303,7 +303,7 @@ export class MergeRoutes {
   /**
    * Handle merge errors and return appropriate response
    */
-  private handleMergeError(error: any, res: Response) {
+  private handleMergeError(error: unknown, res: Response) {
     if (error instanceof AppError) {
       const response: MergeErrorResponse = {
         success: false,
@@ -315,7 +315,7 @@ export class MergeRoutes {
       const response: MergeErrorResponse = {
         success: false,
         error: 'Merge operation failed',
-        details: error.message,
+        details: error instanceof Error ? error.message : String(error),
       };
       res.status(500).json(response);
     }

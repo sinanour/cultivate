@@ -62,7 +62,7 @@ export class RoleRoutes {
         try {
             const roles = await this.roleService.getAllRoles();
             res.status(200).json({ success: true, data: roles });
-        } catch (error) {
+        } catch {
             res.status(500).json({
                 code: 'INTERNAL_ERROR',
                 message: 'An error occurred while fetching roles',

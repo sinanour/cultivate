@@ -1,4 +1,10 @@
-import { PrismaClient, GeographicArea, AreaType } from '@prisma/client';
+import { PrismaClient, GeographicArea, AreaType, Prisma } from '@prisma/client';
+
+/** An area with its parent, as most queries return it */
+export type GeographicAreaWithParent = Prisma.GeographicAreaGetPayload<{ include: { parent: true } }>;
+
+/** An area of a depth-limited tree: with its child count, and its children while within the depth */
+export type GeographicAreaNode = GeographicAreaWithParent & { childCount: number; children?: GeographicAreaNode[] };
 
 export interface CreateGeographicAreaData {
   name: string;
@@ -16,7 +22,7 @@ export interface UpdateGeographicAreaData {
 export class GeographicAreaRepository {
   constructor(private prisma: PrismaClient) { }
 
-  async findAll(): Promise<GeographicArea[]> {
+  async findAll(): Promise<GeographicAreaWithParent[]> {
     return this.prisma.geographicArea.findMany({
       orderBy: { name: 'asc' },
       include: {
@@ -25,7 +31,7 @@ export class GeographicAreaRepository {
     });
   }
 
-  async findAllPaginated(page: number, limit: number, where?: any): Promise<{ data: GeographicArea[]; total: number }> {
+  async findAllPaginated(page: number, limit: number, where?: Prisma.GeographicAreaWhereInput): Promise<{ data: GeographicArea[]; total: number }> {
     const skip = (page - 1) * limit;
 
     const [data, total] = await Promise.all([
@@ -44,7 +50,7 @@ export class GeographicAreaRepository {
     return { data, total };
   }
 
-  async findById(id: string): Promise<GeographicArea | null> {
+  async findById(id: string): Promise<(GeographicAreaWithParent & { childCount: number }) | null> {
     const area = await this.prisma.geographicArea.findUnique({
       where: { id },
       include: {
@@ -59,7 +65,7 @@ export class GeographicAreaRepository {
     return {
       ...area,
       childCount,
-    } as any;
+    };
   }
 
   async create(data: CreateGeographicAreaData): Promise<GeographicArea> {
@@ -122,7 +128,7 @@ export class GeographicAreaRepository {
       }))
     );
 
-    return childrenWithCount as any;
+    return childrenWithCount;
   }
 
   async countChildren(id: string): Promise<number> {
@@ -131,7 +137,7 @@ export class GeographicAreaRepository {
     });
   }
 
-  async findWithDepth(parentId: string | null, depth: number): Promise<GeographicArea[]> {
+  async findWithDepth(parentId: string | null, depth: number): Promise<GeographicAreaNode[]> {
     // Fetch areas at this level
     const areas = await this.prisma.geographicArea.findMany({
       where: { parentGeographicAreaId: parentId },
@@ -160,10 +166,10 @@ export class GeographicAreaRepository {
           };
         })
       );
-      return areasWithChildren as any;
+      return areasWithChildren;
     }
 
-    return areasWithCount as any;
+    return areasWithCount;
   }
 
   /**

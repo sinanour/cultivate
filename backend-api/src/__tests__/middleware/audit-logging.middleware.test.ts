@@ -4,6 +4,7 @@ import { AuditLogRepository } from '../../repositories/audit-log.repository';
 import { AuthenticatedRequest } from '../../types/express.types';
 import { createMockTokenPayload } from '../helpers/token-payload.helper';
 import { UserRole } from '@prisma/client';
+import { stub } from '../utils/stub';
 
 jest.mock('../../repositories/audit-log.repository');
 
@@ -15,7 +16,7 @@ describe('AuditLoggingMiddleware', () => {
     let mockNext: NextFunction;
 
     beforeEach(() => {
-        mockAuditRepo = new AuditLogRepository(null as any) as jest.Mocked<AuditLogRepository>;
+        mockAuditRepo = new AuditLogRepository(stub()) as jest.Mocked<AuditLogRepository>;
         middleware = new AuditLoggingMiddleware(mockAuditRepo);
 
         mockRequest = {

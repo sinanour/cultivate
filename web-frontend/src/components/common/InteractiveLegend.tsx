@@ -5,6 +5,8 @@ export interface LegendItem {
   name: string;
   color: string;
   dataKey?: string;
+  /** Always shown and cannot be toggled off, e.g. a total that the other series break down. */
+  locked?: boolean;
 }
 
 export interface InteractiveLegendProps {
@@ -19,8 +21,40 @@ export interface LegendItemProps {
   onClick: () => void;
 }
 
+const LegendSwatch: React.FC<{ color: string }> = ({ color }) => (
+  <div
+    style={{
+      width: '12px',
+      height: '12px',
+      backgroundColor: color,
+      marginRight: '8px',
+      borderRadius: '2px',
+    }}
+  />
+);
+
+const LockedLegendItem: React.FC<{ item: LegendItem }> = ({ item }) => (
+  <div
+    data-testid="locked-legend-item"
+    style={{
+      display: 'inline-flex',
+      alignItems: 'center',
+      marginRight: '16px',
+      marginBottom: '8px',
+      padding: '4px 8px',
+    }}
+  >
+    <LegendSwatch color={item.color} />
+    <span style={{ fontSize: '14px', fontWeight: 'bold', userSelect: 'none' }}>{item.name}</span>
+  </div>
+);
+
 const LegendItemComponent: React.FC<LegendItemProps> = ({ item, isVisible, onClick }) => {
   const [isHovered, setIsHovered] = useState(false);
+
+  if (item.locked) {
+    return <LockedLegendItem item={item} />;
+  }
 
   return (
     <div
@@ -58,15 +92,7 @@ const LegendItemComponent: React.FC<LegendItemProps> = ({ item, isVisible, onCli
         e.currentTarget.style.boxShadow = 'none';
       }}
     >
-      <div
-        style={{
-          width: '12px',
-          height: '12px',
-          backgroundColor: item.color,
-          marginRight: '8px',
-          borderRadius: '2px',
-        }}
-      />
+      <LegendSwatch color={item.color} />
       <span style={{ fontSize: '14px', userSelect: 'none' }}>{item.name}</span>
     </div>
   );
@@ -93,8 +119,12 @@ export const InteractiveLegend: React.FC<InteractiveLegendProps> = ({
   }, [visibilityState, onVisibilityChange]);
 
   const toggleSeries = useCallback((seriesName: string) => {
+    if (series.some((item) => item.name === seriesName && item.locked)) {
+      return;
+    }
     setVisibilityState((prev) => {
-      const newState = { ...prev, [seriesName]: !prev[seriesName] };
+      // A series added after the legend mounted has no entry yet, and is visible
+      const newState = { ...prev, [seriesName]: prev[seriesName] === false };
       
       // Ensure at least one series remains visible
       const visibleCount = Object.values(newState).filter((v) => v === true).length;
@@ -105,7 +135,7 @@ export const InteractiveLegend: React.FC<InteractiveLegendProps> = ({
       
       return newState;
     });
-  }, []);
+  }, [series]);
 
   return (
     <div
@@ -139,43 +169,10 @@ export const InteractiveLegend: React.FC<InteractiveLegendProps> = ({
         }}
       >
         {Object.entries(visibilityState)
-          .filter(([_, visible]) => !visible)
+          .filter(([, visible]) => !visible)
           .map(([name]) => `${name} series hidden`)
           .join(', ')}
       </div>
     </div>
   );
-};
-
-// Hook to use the interactive legend with visibility state
-export const useInteractiveLegend = (_chartId: string, series: LegendItem[]) => {
-  const [visibilityState, setVisibilityState] = useState<Record<string, boolean>>(() => {
-    // Initialize with all series visible (matching InteractiveLegend component's initial state)
-    return series.reduce((acc, item) => {
-      acc[item.name] = true;
-      return acc;
-    }, {} as Record<string, boolean>);
-  });
-
-  const handleVisibilityChange = useCallback((newState: Record<string, boolean>) => {
-    setVisibilityState(newState);
-  }, []);
-
-  const getVisibleSeries = useCallback(() => {
-    return series.filter((item) => visibilityState[item.name] !== false);
-  }, [series, visibilityState]);
-
-  const isSeriesVisible = useCallback(
-    (seriesName: string) => {
-      return visibilityState[seriesName] !== false;
-    },
-    [visibilityState]
-  );
-
-  return {
-    visibilityState,
-    handleVisibilityChange,
-    getVisibleSeries,
-    isSeriesVisible,
-  };
 };

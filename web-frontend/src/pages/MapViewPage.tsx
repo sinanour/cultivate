@@ -222,15 +222,6 @@ export default function MapViewPage() {
     { value: 'venues', label: 'Venues' },
   ];
 
-  // The filters apply as soon as they change in the FilterGroupingPanel
-  const handleFilterChange = (state: FilterGroupingState) => {
-    setPropertyFilterQuery(state.filterTokens);
-    setDateRange(state.dateRange);
-    if (typeof state.grouping === 'string') {
-      handleModeChange(state.grouping as MapMode);
-    }
-  };
-
   // Handler for when initial URL filters are resolved
   const handleInitialResolutionComplete = useCallback(() => {
     setFiltersReady(true);
@@ -242,6 +233,15 @@ export default function MapViewPage() {
     // Reset cancelled state when mode changes to allow new mode to fetch data
     setMapLoadingState(prev => ({ ...prev, isCancelled: false }));
   }, []);
+
+  // The filters apply as soon as they change in the FilterGroupingPanel
+  const handleFilterChange = (state: FilterGroupingState) => {
+    setPropertyFilterQuery(state.filterTokens);
+    setDateRange(state.dateRange);
+    if (typeof state.grouping === 'string') {
+      handleModeChange(state.grouping as MapMode);
+    }
+  };
 
   // Extract population IDs from filter tokens
   const selectedPopulationIds = propertyFilterQuery.tokens

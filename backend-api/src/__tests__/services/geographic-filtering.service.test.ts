@@ -13,7 +13,8 @@ describe('GeographicFilteringService', () => {
     beforeEach(() => {
         mockPrisma = {} as PrismaClient;
         service = new GeographicFilteringService(mockPrisma);
-        mockRepository = (service as any).geographicAreaRepository;
+        // Mocked by jest.mock above
+        mockRepository = jest.mocked(service['geographicAreaRepository']);
     });
 
     afterEach(() => {

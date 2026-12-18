@@ -4,6 +4,7 @@ import { AuthMiddleware } from '../middleware/auth.middleware';
 import { AuthorizationMiddleware } from '../middleware/authorization.middleware';
 import { ValidationMiddleware } from '../middleware/validation.middleware';
 import { BatchSyncSchema } from '../utils/validation.schemas';
+import { z } from 'zod';
 import { AuthenticatedRequest } from '../types/express.types';
 
 export class SyncRoutes {
@@ -30,10 +31,11 @@ export class SyncRoutes {
 
     private async batchSync(req: AuthenticatedRequest, res: Response): Promise<void> {
         try {
-            const { operations } = req.body;
+            // Validated by BatchSyncSchema
+            const { operations } = req.body as z.output<typeof BatchSyncSchema>;
 
             // Convert timestamp strings to Date objects
-            const processedOperations = operations.map((op: any) => ({
+            const processedOperations = operations.map((op) => ({
                 ...op,
                 timestamp: new Date(op.timestamp),
             }));

@@ -68,7 +68,7 @@ export class GeocodingService {
             if (!accessToken) {
                 throw new Error('Authentication required for geocoding');
             }
-        } catch (error) {
+        } catch {
             throw new Error('Authentication required for geocoding');
         }
 

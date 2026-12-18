@@ -6,7 +6,7 @@ const repository = new GeographicAreaRepository(prisma);
 
 describe('Batch Descendants Integration Tests', () => {
     const testSuffix = Date.now();
-    let testAreaIds: string[] = [];
+    const testAreaIds: string[] = [];
 
     beforeAll(async () => {
         // Create a test hierarchy:

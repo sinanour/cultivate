@@ -31,3 +31,4 @@
  */
 
 export { TestHelpers } from './test-helpers';
+export { stub } from './stub';

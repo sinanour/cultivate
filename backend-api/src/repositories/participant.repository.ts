@@ -1,4 +1,9 @@
-import { PrismaClient, Participant } from '@prisma/client';
+import { PrismaClient, Participant, Prisma } from '@prisma/client';
+
+/** A participant with the populations a list shows. */
+export type ParticipantWithPopulationNames = Prisma.ParticipantGetPayload<{
+  include: { participantPopulations: { include: { population: { select: { id: true; name: true } } } } };
+}>;
 import { buildOrderBy, ListSort, PARTICIPANT_SORT } from '../utils/list-sort';
 
 export interface CreateParticipantData {
@@ -32,14 +37,14 @@ export class ParticipantRepository {
   async findAllPaginated(
     page: number,
     limit: number,
-    where?: any,
-    select?: any,
+    where?: Prisma.ParticipantWhereInput,
+    select?: Prisma.ParticipantSelect,
     sort?: ListSort
-  ): Promise<{ data: any[]; total: number }> {
+  ): Promise<{ data: ParticipantWithPopulationNames[]; total: number }> {
     const skip = (page - 1) * limit;
 
     // Build query with population associations included
-    const queryOptions: any = {
+    const queryOptions: Prisma.ParticipantFindManyArgs = {
       where,
       skip,
       take: limit,
@@ -66,7 +71,8 @@ export class ParticipantRepository {
       this.prisma.participant.count({ where }),
     ]);
 
-    return { data, total };
+    // Whether populations or only the selected fields are loaded is decided above, at runtime
+    return { data: data as ParticipantWithPopulationNames[], total };
   }
 
   async findById(id: string): Promise<Participant | null> {

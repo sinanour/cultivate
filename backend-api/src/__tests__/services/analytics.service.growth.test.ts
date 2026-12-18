@@ -2,6 +2,7 @@ import { AnalyticsService, TimePeriod } from '../../services/analytics.service';
 import { GeographicAreaRepository } from '../../repositories/geographic-area.repository';
 import { PrismaClient, ActivityStatus } from '@prisma/client';
 import { GroupingDimension } from '../../utils/constants';
+import { stub } from '../utils/stub';
 
 jest.mock('@prisma/client');
 jest.mock('../../repositories/geographic-area.repository');
@@ -12,16 +13,16 @@ describe('AnalyticsService - Growth Metrics Edge Cases', () => {
     let mockGeoRepo: jest.Mocked<GeographicAreaRepository>;
 
     beforeEach(() => {
-        mockPrisma = {
-            activity: {
+        mockPrisma = stub({
+            activity: stub({
                 findMany: jest.fn(),
                 findFirst: jest.fn(),
-            },
-        } as any;
+            }),
+        });
 
-        mockGeoRepo = {
+        mockGeoRepo = stub({
             findBatchDescendants: jest.fn().mockResolvedValue([]),
-        } as any;
+        });
 
         service = new AnalyticsService(mockPrisma, mockGeoRepo);
     });
@@ -204,8 +205,11 @@ describe('AnalyticsService - Growth Metrics Edge Cases', () => {
                 groupBy: GroupingDimension.ACTIVITY_TYPE,
             });
 
-            // Should return empty timeSeries and populated groupedTimeSeries
-            expect(result.timeSeries).toEqual([]);
+            // Should return the aggregate totals alongside the breakdown
+            expect(result.timeSeries).toEqual([
+                { date: '2024-01', uniqueActivities: 2, uniqueParticipants: 3, totalParticipation: 3 },
+                { date: '2024-02', uniqueActivities: 2, uniqueParticipants: 3, totalParticipation: 3 },
+            ]);
             expect(result.groupedTimeSeries).toBeDefined();
             expect(Object.keys(result.groupedTimeSeries!)).toContain('Study Circle');
             expect(Object.keys(result.groupedTimeSeries!)).toContain('Children\'s Class');
@@ -270,7 +274,7 @@ describe('AnalyticsService - Growth Metrics Edge Cases', () => {
                 groupBy: GroupingDimension.ACTIVITY_CATEGORY,
             });
 
-            expect(result.timeSeries).toEqual([]);
+            expect(result.timeSeries[0]).toEqual({ date: '2024-01', uniqueActivities: 3, uniqueParticipants: 3, totalParticipation: 3 });
             expect(result.groupedTimeSeries).toBeDefined();
             expect(Object.keys(result.groupedTimeSeries!)).toContain('Core Activities');
             expect(Object.keys(result.groupedTimeSeries!)).toContain('Social Activities');
@@ -284,6 +288,81 @@ describe('AnalyticsService - Growth Metrics Edge Cases', () => {
             const socialData = result.groupedTimeSeries!['Social Activities'];
             expect(socialData[0].uniqueActivities).toBe(1);
             expect(socialData[0].uniqueParticipants).toBe(1);
+        });
+
+        it('should count a participant once in the total even when they are in several groups', async () => {
+            const mockActivities = [
+                {
+                    id: 'a1',
+                    startDate: new Date(Date.UTC(2024, 0, 15)),
+                    endDate: null,
+                    status: ActivityStatus.ACTIVE,
+                    additionalParticipantCount: 2,
+                    activityType: { name: 'Study Circle', activityCategory: { name: 'Core Activities' } },
+                    assignments: [{ participantId: 'p1' }, { participantId: 'p2' }],
+                },
+                {
+                    id: 'a2',
+                    startDate: new Date(Date.UTC(2024, 0, 20)),
+                    endDate: null,
+                    status: ActivityStatus.ACTIVE,
+                    activityType: { name: 'Devotional', activityCategory: { name: 'Core Activities' } },
+                    assignments: [{ participantId: 'p1' }],
+                },
+            ];
+
+            mockPrisma.activity.findMany = jest.fn().mockResolvedValue(mockActivities);
+
+            const result = await service.getGrowthMetrics(TimePeriod.MONTH, {
+                startDate: new Date(Date.UTC(2024, 0, 1)),
+                endDate: new Date(Date.UTC(2024, 0, 31)),
+                groupBy: GroupingDimension.ACTIVITY_TYPE,
+            });
+
+            const studyCircle = result.groupedTimeSeries!['Study Circle'][0];
+            const devotional = result.groupedTimeSeries!['Devotional'][0];
+            const total = result.timeSeries[0];
+
+            // p1 is in both types, so the groups' unique participants add up to more than the total
+            expect(studyCircle.uniqueParticipants).toBe(2);
+            expect(devotional.uniqueParticipants).toBe(1);
+            expect(total.uniqueParticipants).toBe(2);
+
+            expect(total.uniqueActivities).toBe(2);
+            // Participation is additive: 2 + 2 additional + 1
+            expect(total.totalParticipation).toBe(studyCircle.totalParticipation + devotional.totalParticipation);
+            expect(total.totalParticipation).toBe(5);
+        });
+
+        it('should return the aggregate totals when grouping by age cohort', async () => {
+            const mockActivities = [
+                {
+                    id: 'a1',
+                    startDate: new Date(Date.UTC(2024, 0, 15)),
+                    endDate: null,
+                    status: ActivityStatus.ACTIVE,
+                    activityType: { name: 'Study Circle', activityCategory: { name: 'Core Activities' } },
+                    assignments: [
+                        { participantId: 'p1', participant: { dateOfBirth: new Date(Date.UTC(2009, 0, 1)), dateOfDeath: null } },
+                        { participantId: 'p2', participant: { dateOfBirth: new Date(Date.UTC(2012, 0, 1)), dateOfDeath: null } },
+                    ],
+                },
+            ];
+
+            mockPrisma.activity.findMany = jest.fn().mockResolvedValue(mockActivities);
+
+            const result = await service.getGrowthMetrics(TimePeriod.MONTH, {
+                startDate: new Date(Date.UTC(2024, 0, 1)),
+                endDate: new Date(Date.UTC(2024, 0, 31)),
+                groupBy: GroupingDimension.AGE_COHORT,
+            });
+
+            expect(result.timeSeries).toEqual([
+                { date: '2024-01', uniqueActivities: 1, uniqueParticipants: 2, totalParticipation: 2 },
+            ]);
+            // One activity, counted whole in each of the two cohorts it serves
+            expect(result.groupedTimeSeries!['Youth'][0].uniqueActivities).toBe(1);
+            expect(result.groupedTimeSeries!['Junior Youth'][0].uniqueActivities).toBe(1);
         });
 
         it('should return aggregate time series when groupBy is undefined', async () => {

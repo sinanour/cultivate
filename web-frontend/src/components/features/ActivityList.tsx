@@ -3,6 +3,7 @@ import React, {
   useMemo,
   useEffect,
   useCallback,
+  useRef,
 } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
@@ -237,11 +238,12 @@ export function ActivityList() {
     [columnFilterProperties],
   );
 
-  // Pre-populate cache when filter tokens are restored from URL
+  // Pre-populate cache when filter tokens are restored from URL: those are the tokens of the first render
+  const restoredTokens = useRef(propertyFilterQuery.tokens);
   useEffect(() => {
     const populateCache = async () => {
       // Check if we have any filter tokens that need cache population
-      const needsCache = propertyFilterQuery.tokens.some((t) =>
+      const needsCache = restoredTokens.current.some((t) =>
         ["activityCategory", "population"].includes(t.propertyKey || ""),
       );
 

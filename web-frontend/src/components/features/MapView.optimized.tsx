@@ -57,7 +57,7 @@ const getColoredIcon = (color: string) => {
 const createClusterCustomIcon = (cluster: any) => {
   const count = cluster.getChildCount();
   let size = 40;
-  let backgroundColor = '#00802fa0';
+  const backgroundColor = '#00802fa0';
   
   if (count >= 100) {
     size = 60;
@@ -477,8 +477,8 @@ export function MapView({
     onResumeRequestRef.current = onResumeRequest;
   }, [isCancelled, onResumeRequest]);
 
-  // Build filters
-  const filters: MapFilters = {
+  // The filters' content as a string: unchanged while the values are equal, even if the arrays are new
+  const filtersKey = JSON.stringify({
     geographicAreaIds: selectedGeographicAreaId ? [selectedGeographicAreaId] : undefined,
     activityCategoryIds: activityCategoryIds.length > 0 ? activityCategoryIds : undefined,
     activityTypeIds: activityTypeIds.length > 0 ? activityTypeIds : undefined,
@@ -489,7 +489,9 @@ export function MapView({
     startDate,
     endDate,
     status,
-  };
+  } satisfies MapFilters);
+  // A filters object that only changes when the filters do (all fields are strings, so JSON keeps them exactly)
+  const filters = useMemo((): MapFilters => JSON.parse(filtersKey), [filtersKey]);
 
   // Reset state when filters or mode change
   useEffect(() => {
@@ -506,9 +508,7 @@ export function MapView({
     viewportGenerationRef.current += 1; // Invalidate any in-flight fetches
     setHasCompletedFetch(false); // Reset fetch completion tracking
     setEmptyStateDismissed(false); // Reset dismissal state
-  }, [mode, selectedGeographicAreaId, JSON.stringify(activityCategoryIds), JSON.stringify(activityTypeIds), 
-    JSON.stringify(venueIds), JSON.stringify(populationIds), JSON.stringify(roleIds), JSON.stringify(ageCohorts),
-    startDate, endDate, status]);
+  }, [mode, filtersKey]);
 
   // Handler for viewport bounds changes
   const handleBoundsChange = useCallback((bounds: BoundingBox | undefined) => {

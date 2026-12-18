@@ -6,6 +6,7 @@ import { AuditLoggingMiddleware } from '../middleware/audit-logging.middleware';
 import { ValidationMiddleware } from '../middleware/validation.middleware';
 import { UserCreateSchema, UserUpdateSchema, UserProfileUpdateSchema, UserPreferencesUpdateSchema, UuidParamSchema } from '../utils/validation.schemas';
 import { AuthenticatedRequest } from '../types/express.types';
+import { AppError } from '../types/errors.types';
 
 export class UserRoutes {
   private router: Router;
@@ -94,7 +95,7 @@ export class UserRoutes {
     try {
       const users = await this.userService.getAllUsers();
       res.status(200).json({ success: true, data: users });
-    } catch (error) {
+    } catch {
       res.status(500).json({
         code: 'INTERNAL_ERROR',
         message: 'An error occurred while fetching users',
@@ -255,7 +256,7 @@ export class UserRoutes {
             details: {},
           });
         }
-        if ((error as any).code === 'INVALID_CURRENT_PASSWORD') {
+        if (error instanceof AppError && error.code === 'INVALID_CURRENT_PASSWORD') {
           return res.status(401).json({
             code: 'INVALID_CURRENT_PASSWORD',
             message: error.message,

@@ -1,7 +1,9 @@
-import { Request, Response, NextFunction } from 'express';
+import { Response, NextFunction } from 'express';
 import { AuthMiddleware } from '../../middleware/auth.middleware';
 import { AuthService } from '../../services/auth.service';
 import { UserRepository } from '../../repositories/user.repository';
+import { AuthenticatedRequest } from '../../types/express.types';
+import { stub } from '../utils/stub';
 
 jest.mock('../../services/auth.service');
 jest.mock('../../repositories/user.repository');
@@ -10,13 +12,13 @@ describe('AuthMiddleware', () => {
     let middleware: AuthMiddleware;
     let mockAuthService: jest.Mocked<AuthService>;
     let mockUserRepository: jest.Mocked<UserRepository>;
-    let mockRequest: Partial<Request>;
+    let mockRequest: Partial<AuthenticatedRequest>;
     let mockResponse: Partial<Response>;
     let mockNext: NextFunction;
 
     beforeEach(() => {
-        mockAuthService = new AuthService(null as any) as jest.Mocked<AuthService>;
-        mockUserRepository = new UserRepository(null as any) as jest.Mocked<UserRepository>;
+        mockAuthService = new AuthService(stub()) as jest.Mocked<AuthService>;
+        mockUserRepository = new UserRepository(stub()) as jest.Mocked<UserRepository>;
         middleware = new AuthMiddleware(mockAuthService, mockUserRepository);
 
         mockRequest = {
@@ -43,17 +45,17 @@ describe('AuthMiddleware', () => {
             mockUserRepository.findById = jest.fn().mockResolvedValue(mockUser);
 
             const handler = middleware.authenticate();
-            await handler(mockRequest as any, mockResponse as Response, mockNext);
+            await handler(stub(mockRequest), mockResponse as Response, mockNext);
 
             expect(mockAuthService.validateAccessToken).toHaveBeenCalledWith(token);
             expect(mockUserRepository.findById).toHaveBeenCalledWith('user-123');
             expect(mockNext).toHaveBeenCalled();
-            expect((mockRequest as any).user).toEqual(payload);
+            expect(mockRequest.user).toEqual(payload);
         });
 
         it('should reject request without authorization header', async () => {
             const handler = middleware.authenticate();
-            await handler(mockRequest as any, mockResponse as Response, mockNext);
+            await handler(stub(mockRequest), mockResponse as Response, mockNext);
 
             expect(mockResponse.status).toHaveBeenCalledWith(401);
             expect(mockResponse.json).toHaveBeenCalledWith(
@@ -68,7 +70,7 @@ describe('AuthMiddleware', () => {
             mockRequest.headers = { authorization: 'InvalidFormat token' };
 
             const handler = middleware.authenticate();
-            await handler(mockRequest as any, mockResponse as Response, mockNext);
+            await handler(stub(mockRequest), mockResponse as Response, mockNext);
 
             expect(mockResponse.status).toHaveBeenCalledWith(401);
             expect(mockNext).not.toHaveBeenCalled();
@@ -81,7 +83,7 @@ describe('AuthMiddleware', () => {
             });
 
             const handler = middleware.authenticate();
-            await handler(mockRequest as any, mockResponse as Response, mockNext);
+            await handler(stub(mockRequest), mockResponse as Response, mockNext);
 
             expect(mockResponse.status).toHaveBeenCalledWith(401);
             expect(mockNext).not.toHaveBeenCalled();
@@ -96,7 +98,7 @@ describe('AuthMiddleware', () => {
             mockUserRepository.findById = jest.fn().mockResolvedValue(null);
 
             const handler = middleware.authenticate();
-            await handler(mockRequest as any, mockResponse as Response, mockNext);
+            await handler(stub(mockRequest), mockResponse as Response, mockNext);
 
             expect(mockUserRepository.findById).toHaveBeenCalledWith('user-123');
             expect(mockResponse.status).toHaveBeenCalledWith(401);

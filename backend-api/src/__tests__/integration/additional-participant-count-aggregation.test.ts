@@ -4,6 +4,7 @@ import { OptimizedAnalyticsService } from '../../services/analytics/optimized-an
 import { RoleDistributionService } from '../../services/analytics/role-distribution.service';
 import { GeographicAreaRepository } from '../../repositories/geographic-area.repository';
 import { TestHelpers } from '../utils';
+import { stub } from '../utils/stub';
 
 const prisma = new PrismaClient();
 
@@ -92,7 +93,7 @@ describe('Additional participant count and population filter aggregation', () =>
 
     const engagementValue = async (filters: Record<string, unknown>, groupBy: string[] = []) => {
         const result = await optimizedService.getEngagementMetrics(
-            { activityTypeIds: [activityTypeId], groupBy: groupBy as any, ...filters },
+            { activityTypeIds: [activityTypeId], groupBy: stub(groupBy), ...filters },
             [],
             false
         );

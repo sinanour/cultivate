@@ -55,6 +55,13 @@ export default function ReconciliationPage() {
   const sourceId = searchParams.get('source') || locationState?.sourceId || '';
   const destinationId = searchParams.get('destination') || locationState?.destinationId || '';
 
+  // Without these, there is nothing to load
+  const missingParamsError = !entityType
+    ? 'Invalid entity type. Please restart the merge process from the entity detail page.'
+    : !sourceId || !destinationId
+      ? 'This page must be accessed through the merge workflow. Please return to the entity detail page and click "Merge" to start the process.'
+      : null;
+
   const [sourceEntity, setSourceEntity] = useState<ComplexEntity | null>(null);
   const [destinationEntity, setDestinationEntity] = useState<ComplexEntity | null>(null);
   const [fieldSelections, setFieldSelections] = useState<Record<string, 'source' | 'destination'>>({});
@@ -65,17 +72,7 @@ export default function ReconciliationPage() {
 
   // Fetch source and destination entities
   useEffect(() => {
-    // Validate entity type
-    if (!entityType) {
-      setError('Invalid entity type. Please restart the merge process from the entity detail page.');
-      setIsLoading(false);
-      return;
-    }
-
-    // Validate source and destination IDs
-    if (!sourceId || !destinationId) {
-      setError('This page must be accessed through the merge workflow. Please return to the entity detail page and click "Merge" to start the process.');
-      setIsLoading(false);
+    if (!entityType || missingParamsError) {
       return;
     }
 
@@ -83,8 +80,8 @@ export default function ReconciliationPage() {
       try {
         setIsLoading(true);
         const [source, destination] = await Promise.all([
-          fetchEntity(entityType, sourceId, selectedGeographicAreaId),
-          fetchEntity(entityType, destinationId, selectedGeographicAreaId),
+          fetchEntity(entityType, sourceId),
+          fetchEntity(entityType, destinationId),
         ]);
 
         setSourceEntity(source);
@@ -112,7 +109,7 @@ export default function ReconciliationPage() {
     };
 
     fetchEntities();
-  }, [sourceId, destinationId, entityType, selectedGeographicAreaId, searchParams, locationState]);
+  }, [sourceId, destinationId, entityType, missingParamsError, selectedGeographicAreaId, searchParams, locationState]);
 
   const handleCheckboxChange = (fieldName: string, selection: 'source' | 'destination') => {
     setFieldSelections(prev => {
@@ -162,7 +159,7 @@ export default function ReconciliationPage() {
     }
   };
 
-  if (isLoading) {
+  if (isLoading && !missingParamsError) {
     return (
       <ContentLayout>
         <Container>
@@ -175,12 +172,12 @@ export default function ReconciliationPage() {
     );
   }
 
-  if (error || !sourceEntity || !destinationEntity || !entityType) {
+  if (missingParamsError || error || !sourceEntity || !destinationEntity || !entityType) {
     return (
       <ContentLayout>
         <Container>
           <Alert type="error" header="Error">
-            {error || 'Failed to load entities'}
+            {missingParamsError || error || 'Failed to load entities'}
           </Alert>
           <Button onClick={() => navigate(-1)}>Go Back</Button>
         </Container>
@@ -357,8 +354,7 @@ export default function ReconciliationPage() {
  */
 async function fetchEntity(
   entityType: ComplexEntityType,
-  id: string,
-  _geographicAreaId: string | null
+  id: string
 ): Promise<ComplexEntity> {
   switch (entityType) {
     case 'participant':

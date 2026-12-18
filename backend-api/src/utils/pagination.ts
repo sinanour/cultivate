@@ -21,7 +21,7 @@ export class PaginationHelper {
     static readonly MAX_LIMIT = 100;
 
     static validateAndNormalize(params: PaginationParams): { page: number; limit: number; skip: number } {
-        let page = params.page || this.DEFAULT_PAGE;
+        const page = params.page || this.DEFAULT_PAGE;
         let limit = params.limit || this.DEFAULT_LIMIT;
 
         // Validate page

@@ -1,6 +1,7 @@
 import { AnalyticsService, TimePeriod } from '../../services/analytics.service';
 import { GeographicAreaRepository } from '../../repositories/geographic-area.repository';
 import { PrismaClient, ActivityStatus } from '@prisma/client';
+import { stub } from '../utils/stub';
 
 jest.mock('@prisma/client');
 jest.mock('../../repositories/geographic-area.repository');
@@ -11,23 +12,23 @@ describe('AnalyticsService', () => {
     let mockGeoRepo: jest.Mocked<GeographicAreaRepository>;
 
     beforeEach(() => {
-        mockPrisma = {
-            activity: {
+        mockPrisma = stub({
+            activity: stub({
                 findMany: jest.fn(),
-            },
-            participant: {
+            }),
+            participant: stub({
                 findMany: jest.fn(),
-            },
-            venue: {
+            }),
+            venue: stub({
                 findMany: jest.fn(),
-            },
-            geographicArea: {
+            }),
+            geographicArea: stub({
                 findMany: jest.fn(),
                 count: jest.fn(),
-            },
-        } as any;
+            }),
+        });
 
-        mockGeoRepo = new GeographicAreaRepository(null as any) as jest.Mocked<GeographicAreaRepository>;
+        mockGeoRepo = new GeographicAreaRepository(stub()) as jest.Mocked<GeographicAreaRepository>;
         service = new AnalyticsService(mockPrisma, mockGeoRepo);
         jest.clearAllMocks();
     });

@@ -1,18 +1,22 @@
 import { useState, useEffect } from 'react';
 
+const queryMatches = (query: string): boolean =>
+    typeof window !== 'undefined' ? window.matchMedia(query).matches : false;
+
 /**
  * Custom hook to detect media query matches
  * @param query - CSS media query string (e.g., '(max-width: 767px)')
  * @returns boolean indicating if the media query matches
  */
 export function useMediaQuery(query: string): boolean {
-    const [matches, setMatches] = useState<boolean>(() => {
-        // Initialize with current match state
-        if (typeof window !== 'undefined') {
-            return window.matchMedia(query).matches;
-        }
-        return false;
-    });
+    const [matches, setMatches] = useState<boolean>(() => queryMatches(query));
+    const [currentQuery, setCurrentQuery] = useState(query);
+
+    // A new query is re-evaluated while rendering, rather than in an effect after a render with the stale value
+    if (query !== currentQuery) {
+        setCurrentQuery(query);
+        setMatches(queryMatches(query));
+    }
 
     useEffect(() => {
         if (typeof window === 'undefined') {
@@ -20,32 +24,17 @@ export function useMediaQuery(query: string): boolean {
         }
 
         const mediaQuery = window.matchMedia(query);
-
-        // Update state if initial value was different
-        setMatches(mediaQuery.matches);
-
-        // Create event listener for changes
         const handleChange = (event: MediaQueryListEvent) => {
             setMatches(event.matches);
         };
 
-        // Add listener (use deprecated addListener for older browsers as fallback)
+        // Older Safari only has the deprecated addListener/removeListener
         if (mediaQuery.addEventListener) {
             mediaQuery.addEventListener('change', handleChange);
-        } else {
-            // @ts-ignore - fallback for older browsers
-            mediaQuery.addListener(handleChange);
+            return () => mediaQuery.removeEventListener('change', handleChange);
         }
-
-        // Cleanup
-        return () => {
-            if (mediaQuery.removeEventListener) {
-                mediaQuery.removeEventListener('change', handleChange);
-            } else {
-                // @ts-ignore - fallback for older browsers
-                mediaQuery.removeListener(handleChange);
-            }
-        };
+        mediaQuery.addListener(handleChange);
+        return () => mediaQuery.removeListener(handleChange);
     }, [query]);
 
     return matches;

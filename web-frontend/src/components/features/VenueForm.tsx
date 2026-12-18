@@ -386,7 +386,7 @@ export function VenueForm({ venue, onSuccess, onCancel }: VenueFormProps) {
     } else {
       try {
         await createMutation.mutateAsync(data);
-      } catch (err: any) {
+      } catch {
         setBypassNavigationGuard(false);
       }
     }

@@ -11,9 +11,16 @@ import {
 } from '../utils/validation.schemas';
 import { ActivityStatus } from '../utils/constants';
 import { AuthenticatedRequest } from '../types/express.types';
+import { normalizeArrayParam, stringParam } from '../utils/query-params.utils';
 
 // Extend AuthenticatedRequest to include parsed filter
 interface MapDataRequest extends AuthenticatedRequest, ParsedFilterRequest { }
+
+/** A date from filter[name] or, for backward compatibility, the top-level parameter. */
+const dateParam = (fromFilter: unknown, fromQuery: unknown): Date | undefined => {
+    const value = stringParam(fromFilter) ?? stringParam(fromQuery);
+    return value ? new Date(value) : undefined;
+};
 
 export class MapDataRoutes {
     private router: Router;
@@ -78,257 +85,206 @@ export class MapDataRoutes {
     }
 
     private async getActivityMarkers(req: MapDataRequest, res: Response) {
-        try {
-            const query = req.query as any;
-            const filter = req.parsedFilter || {};
+        const query = req.query;
+        const filter = req.parsedFilter || {};
 
-            // Helper function to normalize array parameters
-            const normalizeArray = (val: any): string[] | undefined => {
-                if (val === undefined || val === null) return undefined;
-                if (Array.isArray(val)) {
-                    return val.flatMap(v => String(v).split(',').map(s => s.trim())).filter(s => s.length > 0);
-                }
-                const values = String(val).split(',').map(s => s.trim()).filter(s => s.length > 0);
-                return values.length > 0 ? values : undefined;
-            };
 
-            // Extract pagination parameters
-            const page = query.page ? parseInt(query.page as string, 10) : 1;
-            const limit = query.limit ? parseInt(query.limit as string, 10) : 100;
+        // Extract pagination parameters
+        const page = query.page ? parseInt(query.page as string, 10) : 1;
+        const limit = query.limit ? parseInt(query.limit as string, 10) : 100;
 
-            // Extract bounding box if provided
-            const boundingBox = (query.minLat !== undefined && query.maxLat !== undefined &&
-                query.minLon !== undefined && query.maxLon !== undefined) ? {
-                minLat: parseFloat(query.minLat as string),
-                maxLat: parseFloat(query.maxLat as string),
-                minLon: parseFloat(query.minLon as string),
-                maxLon: parseFloat(query.maxLon as string),
-            } : undefined;
+        // Extract bounding box if provided
+        const boundingBox = (query.minLat !== undefined && query.maxLat !== undefined &&
+            query.minLon !== undefined && query.maxLon !== undefined) ? {
+            minLat: parseFloat(query.minLat as string),
+            maxLat: parseFloat(query.maxLat as string),
+            minLon: parseFloat(query.minLon as string),
+            maxLon: parseFloat(query.maxLon as string),
+        } : undefined;
 
-            // Convert query to filters
-            // Support both top-level parameters (backward compatibility) and filter[] syntax
-            const filters = {
-                geographicAreaIds: normalizeArray(filter.geographicAreaIds || query.geographicAreaIds),
-                activityCategoryIds: normalizeArray(filter.activityCategoryIds || query.activityCategoryIds),
-                activityTypeIds: normalizeArray(filter.activityTypeIds || query.activityTypeIds),
-                venueIds: normalizeArray(filter.venueIds || query.venueIds),
-                populationIds: normalizeArray(filter.populationIds || query.populationIds),
-                roleIds: normalizeArray(filter.roleIds || query.roleIds),
-                ageCohorts: normalizeArray(filter.ageCohorts || query.ageCohorts),
-                startDate: (filter.startDate || query.startDate) ? new Date(filter.startDate || query.startDate) : undefined,
-                endDate: (filter.endDate || query.endDate) ? new Date(filter.endDate || query.endDate) : undefined,
-                status: (filter.status || query.status) as ActivityStatus | undefined,
-            };
+        // Convert query to filters
+        // Support both top-level parameters (backward compatibility) and filter[] syntax
+        const filters = {
+            geographicAreaIds: normalizeArrayParam(filter.geographicAreaIds || query.geographicAreaIds),
+            activityCategoryIds: normalizeArrayParam(filter.activityCategoryIds || query.activityCategoryIds),
+            activityTypeIds: normalizeArrayParam(filter.activityTypeIds || query.activityTypeIds),
+            venueIds: normalizeArrayParam(filter.venueIds || query.venueIds),
+            populationIds: normalizeArrayParam(filter.populationIds || query.populationIds),
+            roleIds: normalizeArrayParam(filter.roleIds || query.roleIds),
+            ageCohorts: normalizeArrayParam(filter.ageCohorts || query.ageCohorts),
+            startDate: dateParam(filter.startDate, query.startDate),
+            endDate: dateParam(filter.endDate, query.endDate),
+            status: (filter.status || query.status) as ActivityStatus | undefined,
+        };
 
-            const result = await this.mapDataService.getActivityMarkers(
-                filters,
-                req.user!.userId,
-                boundingBox,
-                page,
-                limit
-            );
+        const result = await this.mapDataService.getActivityMarkers(
+            filters,
+            req.user!.userId,
+            boundingBox,
+            page,
+            limit
+        );
 
-            // Set cache headers
-            res.set('Cache-Control', 'public, max-age=60');
+        // Set cache headers
+        res.set('Cache-Control', 'public, max-age=60');
 
-            res.json({
-                success: true,
-                data: result.data,
-                pagination: result.pagination,
-            });
-        } catch (error) {
-            throw error;
-        }
+        res.json({
+            success: true,
+            data: result.data,
+            pagination: result.pagination,
+        });
     }
 
     private async getActivityPopupContent(req: MapDataRequest, res: Response) {
-        try {
-            const { id } = req.params;
+        const { id } = req.params;
 
-            const popupContent = await this.mapDataService.getActivityPopupContent(
-                id,
-                req.user!.userId
-            );
+        const popupContent = await this.mapDataService.getActivityPopupContent(
+            id,
+            req.user!.userId
+        );
 
-            if (!popupContent) {
-                return res.status(404).json({
-                    code: 'NOT_FOUND',
-                    message: 'Activity not found or access denied',
-                });
-            }
-
-            res.json({
-                success: true,
-                data: popupContent,
+        if (!popupContent) {
+            return res.status(404).json({
+                code: 'NOT_FOUND',
+                message: 'Activity not found or access denied',
             });
-        } catch (error) {
-            throw error;
         }
+
+        res.json({
+            success: true,
+            data: popupContent,
+        });
     }
 
     private async getParticipantHomeMarkers(req: MapDataRequest, res: Response) {
-        try {
-            const query = req.query as any;
-            const filter = req.parsedFilter || {};
+        const query = req.query;
+        const filter = req.parsedFilter || {};
 
-            // Helper function to normalize array parameters
-            const normalizeArray = (val: any): string[] | undefined => {
-                if (val === undefined || val === null) return undefined;
-                if (Array.isArray(val)) {
-                    return val.flatMap(v => String(v).split(',').map(s => s.trim())).filter(s => s.length > 0);
-                }
-                const values = String(val).split(',').map(s => s.trim()).filter(s => s.length > 0);
-                return values.length > 0 ? values : undefined;
-            };
 
-            // Extract pagination parameters
-            const page = query.page ? parseInt(query.page as string, 10) : 1;
-            const limit = query.limit ? parseInt(query.limit as string, 10) : 100;
+        // Extract pagination parameters
+        const page = query.page ? parseInt(query.page as string, 10) : 1;
+        const limit = query.limit ? parseInt(query.limit as string, 10) : 100;
 
-            // Extract bounding box if provided
-            const boundingBox = (query.minLat !== undefined && query.maxLat !== undefined &&
-                query.minLon !== undefined && query.maxLon !== undefined) ? {
-                minLat: parseFloat(query.minLat as string),
-                maxLat: parseFloat(query.maxLat as string),
-                minLon: parseFloat(query.minLon as string),
-                maxLon: parseFloat(query.maxLon as string),
-            } : undefined;
+        // Extract bounding box if provided
+        const boundingBox = (query.minLat !== undefined && query.maxLat !== undefined &&
+            query.minLon !== undefined && query.maxLon !== undefined) ? {
+            minLat: parseFloat(query.minLat as string),
+            maxLat: parseFloat(query.maxLat as string),
+            minLon: parseFloat(query.minLon as string),
+            maxLon: parseFloat(query.maxLon as string),
+        } : undefined;
 
-            // Support both top-level parameters (backward compatibility) and filter[] syntax
-            const filters = {
-                geographicAreaIds: normalizeArray(filter.geographicAreaIds || query.geographicAreaIds),
-                populationIds: normalizeArray(filter.populationIds || query.populationIds),
-                roleIds: normalizeArray(filter.roleIds || query.roleIds),
-                ageCohorts: normalizeArray(filter.ageCohorts || query.ageCohorts),
-                startDate: (filter.startDate || query.startDate) ? new Date(filter.startDate || query.startDate) : undefined,
-                endDate: (filter.endDate || query.endDate) ? new Date(filter.endDate || query.endDate) : undefined,
-            };
+        // Support both top-level parameters (backward compatibility) and filter[] syntax
+        const filters = {
+            geographicAreaIds: normalizeArrayParam(filter.geographicAreaIds || query.geographicAreaIds),
+            populationIds: normalizeArrayParam(filter.populationIds || query.populationIds),
+            roleIds: normalizeArrayParam(filter.roleIds || query.roleIds),
+            ageCohorts: normalizeArrayParam(filter.ageCohorts || query.ageCohorts),
+            startDate: dateParam(filter.startDate, query.startDate),
+            endDate: dateParam(filter.endDate, query.endDate),
+        };
 
-            const result = await this.mapDataService.getParticipantHomeMarkers(
-                filters,
-                req.user!.userId,
-                boundingBox,
-                page,
-                limit
-            );
+        const result = await this.mapDataService.getParticipantHomeMarkers(
+            filters,
+            req.user!.userId,
+            boundingBox,
+            page,
+            limit
+        );
 
-            // Set cache headers
-            res.set('Cache-Control', 'public, max-age=60');
+        // Set cache headers
+        res.set('Cache-Control', 'public, max-age=60');
 
-            res.json({
-                success: true,
-                data: result.data,
-                pagination: result.pagination,
-            });
-        } catch (error) {
-            throw error;
-        }
+        res.json({
+            success: true,
+            data: result.data,
+            pagination: result.pagination,
+        });
     }
 
     private async getParticipantHomePopupContent(req: MapDataRequest, res: Response) {
-        try {
-            const { venueId } = req.params;
+        const { venueId } = req.params;
 
-            const popupContent = await this.mapDataService.getParticipantHomePopupContent(
-                venueId,
-                req.user!.userId
-            );
+        const popupContent = await this.mapDataService.getParticipantHomePopupContent(
+            venueId,
+            req.user!.userId
+        );
 
-            if (!popupContent) {
-                return res.status(404).json({
-                    code: 'NOT_FOUND',
-                    message: 'Venue not found or access denied',
-                });
-            }
-
-            res.json({
-                success: true,
-                data: popupContent,
+        if (!popupContent) {
+            return res.status(404).json({
+                code: 'NOT_FOUND',
+                message: 'Venue not found or access denied',
             });
-        } catch (error) {
-            throw error;
         }
+
+        res.json({
+            success: true,
+            data: popupContent,
+        });
     }
 
     private async getVenueMarkers(req: MapDataRequest, res: Response) {
-        try {
-            const query = req.query as any;
-            const filter = req.parsedFilter || {};
+        const query = req.query;
+        const filter = req.parsedFilter || {};
 
-            // Helper function to normalize array parameters
-            const normalizeArray = (val: any): string[] | undefined => {
-                if (val === undefined || val === null) return undefined;
-                if (Array.isArray(val)) {
-                    return val.flatMap(v => String(v).split(',').map(s => s.trim())).filter(s => s.length > 0);
-                }
-                const values = String(val).split(',').map(s => s.trim()).filter(s => s.length > 0);
-                return values.length > 0 ? values : undefined;
-            };
 
-            // Extract pagination parameters
-            const page = query.page ? parseInt(query.page as string, 10) : 1;
-            const limit = query.limit ? parseInt(query.limit as string, 10) : 100;
+        // Extract pagination parameters
+        const page = query.page ? parseInt(query.page as string, 10) : 1;
+        const limit = query.limit ? parseInt(query.limit as string, 10) : 100;
 
-            // Extract bounding box if provided
-            const boundingBox = (query.minLat !== undefined && query.maxLat !== undefined &&
-                query.minLon !== undefined && query.maxLon !== undefined) ? {
-                minLat: parseFloat(query.minLat as string),
-                maxLat: parseFloat(query.maxLat as string),
-                minLon: parseFloat(query.minLon as string),
-                maxLon: parseFloat(query.maxLon as string),
-            } : undefined;
+        // Extract bounding box if provided
+        const boundingBox = (query.minLat !== undefined && query.maxLat !== undefined &&
+            query.minLon !== undefined && query.maxLon !== undefined) ? {
+            minLat: parseFloat(query.minLat as string),
+            maxLat: parseFloat(query.maxLat as string),
+            minLon: parseFloat(query.minLon as string),
+            maxLon: parseFloat(query.maxLon as string),
+        } : undefined;
 
-            // Support both top-level parameters (backward compatibility) and filter[] syntax
-            const filters = {
-                geographicAreaIds: normalizeArray(filter.geographicAreaIds || query.geographicAreaIds),
-                roleIds: normalizeArray(filter.roleIds || query.roleIds), // Accept but will be ignored by service
-                ageCohorts: normalizeArray(filter.ageCohorts || query.ageCohorts), // Accept but will be ignored by service
-            };
+        // Support both top-level parameters (backward compatibility) and filter[] syntax
+        const filters = {
+            geographicAreaIds: normalizeArrayParam(filter.geographicAreaIds || query.geographicAreaIds),
+            roleIds: normalizeArrayParam(filter.roleIds || query.roleIds), // Accept but will be ignored by service
+            ageCohorts: normalizeArrayParam(filter.ageCohorts || query.ageCohorts), // Accept but will be ignored by service
+        };
 
-            const result = await this.mapDataService.getVenueMarkers(
-                filters,
-                req.user!.userId,
-                boundingBox,
-                page,
-                limit
-            );
+        const result = await this.mapDataService.getVenueMarkers(
+            filters,
+            req.user!.userId,
+            boundingBox,
+            page,
+            limit
+        );
 
-            // Set cache headers
-            res.set('Cache-Control', 'public, max-age=60');
+        // Set cache headers
+        res.set('Cache-Control', 'public, max-age=60');
 
-            res.json({
-                success: true,
-                data: result.data,
-                pagination: result.pagination,
-            });
-        } catch (error) {
-            throw error;
-        }
+        res.json({
+            success: true,
+            data: result.data,
+            pagination: result.pagination,
+        });
     }
 
     private async getVenuePopupContent(req: MapDataRequest, res: Response) {
-        try {
-            const { id } = req.params;
+        const { id } = req.params;
 
-            const popupContent = await this.mapDataService.getVenuePopupContent(
-                id,
-                req.user!.userId
-            );
+        const popupContent = await this.mapDataService.getVenuePopupContent(
+            id,
+            req.user!.userId
+        );
 
-            if (!popupContent) {
-                return res.status(404).json({
-                    code: 'NOT_FOUND',
-                    message: 'Venue not found or access denied',
-                });
-            }
-
-            res.json({
-                success: true,
-                data: popupContent,
+        if (!popupContent) {
+            return res.status(404).json({
+                code: 'NOT_FOUND',
+                message: 'Venue not found or access denied',
             });
-        } catch (error) {
-            throw error;
         }
+
+        res.json({
+            success: true,
+            data: popupContent,
+        });
     }
 
     getRouter(): Router {

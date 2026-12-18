@@ -461,7 +461,7 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
     try {
       await ActivityService.deleteActivityVenue(activity.id, venueHistoryId);
       setVenueHistory(prev => prev.filter(v => v.id !== venueHistoryId));
-    } catch (err) {
+    } catch {
       setError('Failed to remove venue association');
     }
   };
@@ -517,7 +517,7 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
         setVenueHistory(updated);
         setShowVenueForm(false);
         setEditingVenueId(null);
-      } catch (err) {
+      } catch {
         setError('Failed to update venue association');
       }
     } else if (activity) {
@@ -527,7 +527,7 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
         const updated = await ActivityService.getActivityVenues(activity.id);
         setVenueHistory(updated);
         setShowVenueForm(false);
-      } catch (err) {
+      } catch {
         setError('Failed to add venue association');
       }
     } else if (editingVenueId) {
@@ -541,7 +541,7 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
         ));
         setShowVenueForm(false);
         setEditingVenueId(null);
-      } catch (err) {
+      } catch {
         setError('Failed to fetch venue details');
       }
     } else {
@@ -559,7 +559,7 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
         };
         setVenueHistory(prev => [...prev, tempVenue]);
         setShowVenueForm(false);
-      } catch (err) {
+      } catch {
         setError('Failed to fetch venue details');
       }
     }
@@ -616,7 +616,7 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
     try {
       await AssignmentService.removeAssignmentById(activity.id, assignmentId);
       setAssignments(prev => prev.filter(a => a.id !== assignmentId));
-    } catch (err) {
+    } catch {
       setError('Failed to remove participant assignment');
     }
   };
@@ -726,7 +726,7 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
         ));
         setShowAssignmentForm(false);
         setEditingAssignmentId(null);
-      } catch (err) {
+      } catch {
         setError('Failed to fetch participant details');
       }
     } else {
@@ -755,7 +755,7 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
         };
         setAssignments(prev => [...prev, tempAssignment]);
         setShowAssignmentForm(false);
-      } catch (err) {
+      } catch {
         setError('Failed to fetch participant details');
       }
     }

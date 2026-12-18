@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
-import { AnalyticsService } from '../services/analytics.service';
+import { AnalyticsService, TimePeriod } from '../services/analytics.service';
 import { OptimizedAnalyticsService } from '../services/analytics/optimized-analytics.service';
+import { GroupingDimension as OptimizedGroupingDimension } from '../services/analytics/query-builder';
 import { RoleDistributionService } from '../services/analytics/role-distribution.service';
 import { GeographicAreaRepository } from '../repositories/geographic-area.repository';
 import { AuthMiddleware } from '../middleware/auth.middleware';
@@ -8,10 +9,12 @@ import { AuthorizationMiddleware } from '../middleware/authorization.middleware'
 import { ValidationMiddleware } from '../middleware/validation.middleware';
 import { EngagementQuerySchema, EngagementQueryOptimizedSchema, GrowthQuerySchema, ActivityLifecycleQuerySchema } from '../utils/validation.schemas';
 import { AuthenticatedRequest } from '../types/express.types';
-import { ErrorCode, HttpStatus, GroupingDimension } from '../utils/constants';
+import { AppError } from '../types/errors.types';
+import { ErrorCode, HttpStatus, GroupingDimension, DateGranularity } from '../utils/constants';
 import { PrismaClient } from '@prisma/client';
 import { extractAuthorizationContext } from '../utils/auth.utils';
 import { parsePaginationParams } from '../utils/query-params.utils';
+import { logger } from '../utils/logger';
 
 export class AnalyticsRoutes {
     private router: Router;
@@ -122,8 +125,8 @@ export class AnalyticsRoutes {
                 geographicAreaIds: geographicAreaIds as string[] | undefined,
                 venueIds: venueIds as string[] | undefined,
                 populationIds: populationIds as string[] | undefined,
-                groupBy: groupBy as any[] | undefined, // Already normalized by Zod transform
-                dateGranularity: dateGranularity as any | undefined,
+                groupBy: groupBy as GroupingDimension[] | undefined, // Already normalized by Zod transform
+                dateGranularity: dateGranularity as DateGranularity | undefined,
             };
 
             const metrics = await this.analyticsService.getEngagementMetrics(
@@ -141,7 +144,7 @@ export class AnalyticsRoutes {
                 });
                 return;
             }
-            console.error('Error in getEngagement:', error);
+            logger.error('Error in getEngagement:', error);
             res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
                 code: ErrorCode.INTERNAL_ERROR,
                 message: 'An error occurred while calculating engagement metrics',
@@ -192,14 +195,14 @@ export class AnalyticsRoutes {
             }
 
             // Parse groupBy parameter to GroupingDimension enum
-            const groupByDimensions: any[] = [];
+            const groupByDimensions: OptimizedGroupingDimension[] = [];
             if (groupBy) {
                 const groupByArray = Array.isArray(groupBy) ? groupBy : [groupBy];
                 for (const dim of groupByArray) {
-                    if (dim === 'type') groupByDimensions.push('activityType');
-                    else if (dim === 'category') groupByDimensions.push('activityCategory');
-                    else if (dim === 'geographicArea') groupByDimensions.push('geographicArea');
-                    else if (dim === 'venue') groupByDimensions.push('venue');
+                    if (dim === 'type') groupByDimensions.push(OptimizedGroupingDimension.ACTIVITY_TYPE);
+                    else if (dim === 'category') groupByDimensions.push(OptimizedGroupingDimension.ACTIVITY_CATEGORY);
+                    else if (dim === 'geographicArea') groupByDimensions.push(OptimizedGroupingDimension.GEOGRAPHIC_AREA);
+                    else if (dim === 'venue') groupByDimensions.push(OptimizedGroupingDimension.VENUE);
                 }
             }
 
@@ -225,9 +228,9 @@ export class AnalyticsRoutes {
             );
 
             res.status(HttpStatus.OK).json({ success: true, data: wireFormat });
-        } catch (error: any) {
+        } catch (error) {
             // Handle specific error codes
-            if (error.statusCode) {
+            if (error instanceof AppError) {
                 res.status(error.statusCode).json({
                     code: error.code || ErrorCode.INTERNAL_ERROR,
                     message: error.message,
@@ -236,7 +239,7 @@ export class AnalyticsRoutes {
                 return;
             }
 
-            console.error('Error in getEngagementOptimized:', error);
+            logger.error('Error in getEngagementOptimized:', error);
             res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
                 code: ErrorCode.INTERNAL_ERROR,
                 message: 'An error occurred while calculating engagement metrics',
@@ -288,7 +291,7 @@ export class AnalyticsRoutes {
             };
 
             const metrics = await this.analyticsService.getGrowthMetrics(
-                period as any,
+                period as TimePeriod, // Validated by GrowthQuerySchema
                 filters,
                 authorizedAreaIds,
                 hasGeographicRestrictions
@@ -303,7 +306,7 @@ export class AnalyticsRoutes {
                 });
                 return;
             }
-            console.error('Error in getGrowth:', error);
+            logger.error('Error in getGrowth:', error);
             res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
                 code: ErrorCode.INTERNAL_ERROR,
                 message: 'An error occurred while calculating growth metrics',
@@ -390,7 +393,7 @@ export class AnalyticsRoutes {
                 });
                 return;
             }
-            console.error('Error in getGeographic:', error);
+            logger.error('Error in getGeographic:', error);
             res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
                 code: ErrorCode.INTERNAL_ERROR,
                 message: 'An error occurred while calculating geographic breakdown',
@@ -447,7 +450,7 @@ export class AnalyticsRoutes {
                 });
                 return;
             }
-            console.error('Error in getActivityLifecycle:', error);
+            logger.error('Error in getActivityLifecycle:', error);
             res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
                 code: ErrorCode.INTERNAL_ERROR,
                 message: 'An error occurred while calculating activity lifecycle events',
@@ -502,9 +505,9 @@ export class AnalyticsRoutes {
             );
 
             res.status(HttpStatus.OK).json({ success: true, data: wireFormat });
-        } catch (error: any) {
+        } catch (error) {
             // Handle specific error codes
-            if (error.statusCode) {
+            if (error instanceof AppError) {
                 res.status(error.statusCode).json({
                     code: error.code || ErrorCode.INTERNAL_ERROR,
                     message: error.message,
@@ -513,7 +516,7 @@ export class AnalyticsRoutes {
                 return;
             }
 
-            console.error('Error in getRoleDistribution:', error);
+            logger.error('Error in getRoleDistribution:', error);
             res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
                 code: ErrorCode.INTERNAL_ERROR,
                 message: 'An error occurred while calculating role distribution',

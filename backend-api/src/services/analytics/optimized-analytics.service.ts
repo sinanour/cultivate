@@ -1,8 +1,18 @@
 import { PrismaClient } from '@prisma/client';
 import { QueryBuilder, AnalyticsFilters, GroupingDimension } from './query-builder';
-import { QueryExecutor } from './query-executor';
+import { QueryExecutor, RawQueryResult } from './query-executor';
 import { WireFormatTransformer, EngagementWireFormat } from './wire-format-transformer';
 import { GeographicAreaRepository } from '../../repositories/geographic-area.repository';
+import { logger } from '../../utils/logger';
+import { AppError } from '../../types/errors.types';
+
+/** The IDs of each grouped dimension that occur in the results, to look up their names. */
+interface DimensionIds {
+    activityTypeIds?: string[];
+    activityCategoryIds?: string[];
+    geographicAreaIds?: string[];
+    venueIds?: string[];
+}
 
 export class OptimizedAnalyticsService {
     private queryBuilder: QueryBuilder;
@@ -26,40 +36,25 @@ export class OptimizedAnalyticsService {
         try {
             // Validate pagination parameters
             if (pagination?.page !== undefined && pagination.page < 1) {
-                const error: any = new Error('Invalid pagination: page must be a positive integer');
-                error.code = 'VALIDATION_ERROR';
-                error.statusCode = 400;
-                throw error;
+                throw new AppError('VALIDATION_ERROR', 'Invalid pagination: page must be a positive integer', 400);
             }
             if (pagination?.pageSize !== undefined && (pagination.pageSize < 1 || pagination.pageSize > 1000)) {
-                const error: any = new Error('Invalid pagination: pageSize must be between 1 and 1000');
-                error.code = 'VALIDATION_ERROR';
-                error.statusCode = 400;
-                throw error;
+                throw new AppError('VALIDATION_ERROR', 'Invalid pagination: pageSize must be between 1 and 1000', 400);
             }
 
             // Validate filters
             if (filters.startDate && filters.endDate) {
                 if (filters.startDate > filters.endDate) {
-                    const error: any = new Error('Invalid date range: startDate must be before endDate');
-                    error.code = 'VALIDATION_ERROR';
-                    error.statusCode = 400;
-                    throw error;
+                    throw new AppError('VALIDATION_ERROR', 'Invalid date range: startDate must be before endDate', 400);
                 }
             }
 
             // Validate filter arrays are not empty
             if (filters.activityTypeIds && filters.activityTypeIds.length === 0) {
-                const error: any = new Error('activityTypeIds filter cannot be empty array');
-                error.code = 'VALIDATION_ERROR';
-                error.statusCode = 400;
-                throw error;
+                throw new AppError('VALIDATION_ERROR', 'activityTypeIds filter cannot be empty array', 400);
             }
             if (filters.activityCategoryIds && filters.activityCategoryIds.length === 0) {
-                const error: any = new Error('activityCategoryIds filter cannot be empty array');
-                error.code = 'VALIDATION_ERROR';
-                error.statusCode = 400;
-                throw error;
+                throw new AppError('VALIDATION_ERROR', 'activityCategoryIds filter cannot be empty array', 400);
             }
 
             // Apply geographic authorization filtering
@@ -73,10 +68,7 @@ export class OptimizedAnalyticsService {
 
                     // If no authorized areas remain, throw authorization error
                     if (effectiveFilters.geographicAreaIds.length === 0) {
-                        const error: any = new Error('Access denied to requested geographic areas');
-                        error.code = 'GEOGRAPHIC_AUTHORIZATION_DENIED';
-                        error.statusCode = 403;
-                        throw error;
+                        throw new AppError('GEOGRAPHIC_AUTHORIZATION_DENIED', 'Access denied to requested geographic areas', 403);
                     }
 
                     // Expand to include descendants (same logic as original analytics service)
@@ -151,29 +143,20 @@ export class OptimizedAnalyticsService {
 
             return wireFormat;
         } catch (error) {
-            console.error('Error in getEngagementMetrics:', error);
+            logger.error('Error in getEngagementMetrics:', error);
 
             // Re-throw with appropriate error type if not already formatted
-            if (error instanceof Error && !(error as any).statusCode) {
+            if (error instanceof Error && !(error instanceof AppError)) {
                 if (error.message.includes('Query timeout')) {
-                    const timeoutError: any = new Error('Query execution timeout');
-                    timeoutError.code = 'QUERY_TIMEOUT';
-                    timeoutError.statusCode = 504;
-                    throw timeoutError;
+                    throw new AppError('QUERY_TIMEOUT', 'Query execution timeout', 504);
                 }
 
                 if (error.message.includes('Database query failed')) {
-                    const dbError: any = new Error('Database error occurred');
-                    dbError.code = 'DATABASE_ERROR';
-                    dbError.statusCode = 500;
-                    throw dbError;
+                    throw new AppError('DATABASE_ERROR', 'Database error occurred', 500);
                 }
 
                 // Unknown error
-                const unknownError: any = new Error('Internal server error');
-                unknownError.code = 'INTERNAL_ERROR';
-                unknownError.statusCode = 500;
-                throw unknownError;
+                throw new AppError('INTERNAL_ERROR', 'Internal server error', 500);
             }
 
             // Re-throw if already formatted
@@ -182,15 +165,10 @@ export class OptimizedAnalyticsService {
     }
 
     private extractDimensionIds(
-        queryResults: any[],
+        queryResults: RawQueryResult[],
         groupBy: GroupingDimension[]
-    ): {
-        activityTypeIds?: string[];
-        activityCategoryIds?: string[];
-        geographicAreaIds?: string[];
-            venueIds?: string[];
-    } {
-        const dimensionIds: any = {};
+    ): DimensionIds {
+        const dimensionIds: DimensionIds = {};
 
         if (groupBy.includes(GroupingDimension.ACTIVITY_TYPE)) {
             const typeIds = new Set<string>();

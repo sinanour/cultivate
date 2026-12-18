@@ -4,7 +4,7 @@ import AppLayoutComponent from '@cloudscape-design/components/app-layout';
 import SideNavigation, { type SideNavigationProps } from '@cloudscape-design/components/side-navigation';
 import TopNavigation from '@cloudscape-design/components/top-navigation';
 import Spinner from '@cloudscape-design/components/spinner';
-import Icon from '@cloudscape-design/components/icon';
+import Icon, { type IconProps } from '@cloudscape-design/components/icon';
 import * as awsui from '@cloudscape-design/design-tokens';
 import { useAuth } from '../../hooks/useAuth';
 import { useConnectionStatus } from '../../hooks/useConnectionStatus';
@@ -37,102 +37,83 @@ export function AppLayout() {
     const isUrl = iconNameOrUrl.startsWith('/') || iconNameOrUrl.startsWith('http');
     return (
       <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-        {isUrl ? <Icon url={iconNameOrUrl} /> : <Icon name={iconNameOrUrl as any} />}
+        {isUrl ? <Icon url={iconNameOrUrl} /> : <Icon name={iconNameOrUrl as IconProps.Name} />}
         <span>{text}</span>
       </span>
     );
   };
 
-  // CloudScape accepts React elements in text property despite TypeScript types
+  // A navigation link whose label has an icon. CloudScape renders any React node as the text, though it types it as a
+  // string, so this is the one place that bridges the two.
+  const navLink = (text: string, iconNameOrUrl: string, href: string): SideNavigationProps.Link => ({
+    type: 'link',
+    text: createMenuItem(text, iconNameOrUrl) as unknown as string,
+    href,
+  });
+
   // Filter navigation items based on user role
-  const getBaseNavigationItems = (): SideNavigationProps['items'] => {
+  const getBaseNavigationItems = (): SideNavigationProps.Item[] => {
     const isPIIRestricted = user?.role === 'PII_RESTRICTED';
 
-    const managementItems: any[] = [
-      // @ts-ignore - CloudScape handles React elements in text property
-      { type: 'link', text: createMenuItem('Geographic Areas', 'globe'), href: '/geographic-areas' },
-    ];
+    const managementItems: SideNavigationProps.Item[] = [navLink('Geographic Areas', 'globe', '/geographic-areas')];
 
     // Add venue, participants, and activities only for non-PII_RESTRICTED users
     if (!isPIIRestricted) {
       managementItems.push(
-        // @ts-ignore - CloudScape handles React elements in text property
-        { type: 'link', text: createMenuItem('Venues', 'location-pin'), href: '/venues' },
-        // @ts-ignore - CloudScape handles React elements in text property
-        { type: 'link', text: createMenuItem('Participants', 'user-profile'), href: '/participants' },
-        // @ts-ignore - CloudScape handles React elements in text property
-        { type: 'link', text: createMenuItem('Activities', 'group'), href: '/activities' }
+        navLink('Venues', 'location-pin', '/venues'),
+        navLink('Participants', 'user-profile', '/participants'),
+        navLink('Activities', 'group', '/activities')
       );
     }
 
     if (canImport) {
-      managementItems.push({ type: 'link', text: createMenuItem('Import', 'upload'), href: '/import' });
+      managementItems.push(navLink('Import', 'upload', '/import'));
     }
 
-    const analyticsItems: any[] = [];
+    const analyticsItems: SideNavigationProps.Item[] = [];
 
     // Add map view only for non-PII_RESTRICTED users
     if (!isPIIRestricted) {
-      analyticsItems.push(
-        // @ts-ignore - CloudScape handles React elements in text property
-        { type: 'link', text: createMenuItem('Map View', 'map'), href: '/map' }
-      );
+      analyticsItems.push(navLink('Map View', 'map', '/map'));
     }
 
     // Add engagement and growth for all users
     analyticsItems.push(
-      // @ts-ignore - CloudScape handles React elements in text property
-      { type: 'link', text: createMenuItem('Engagement', 'gen-ai'), href: '/analytics/engagement' },
-      // @ts-ignore - CloudScape handles React elements in text property
-      { type: 'link', text: createMenuItem('Growth', 'expand'), href: '/analytics/growth' }
+      navLink('Engagement', 'gen-ai', '/analytics/engagement'),
+      navLink('Growth', 'expand', '/analytics/growth')
     );
 
     return [
-      // @ts-ignore - CloudScape handles React elements in text property
-      { type: 'link', text: createMenuItem('Home', '/home.svg'), href: '/' },
+      navLink('Home', '/home.svg', '/'),
       { type: 'divider' },
-      {
-        type: 'section',
-        text: 'Management',
-        items: managementItems,
-      },
+      { type: 'section', text: 'Management', items: managementItems },
       { type: 'divider' },
-      {
-        type: 'section',
-        text: 'Analytics',
-        items: analyticsItems,
-      },
-    ] as SideNavigationProps['items'];
+      { type: 'section', text: 'Analytics', items: analyticsItems },
+    ];
   };
 
   const baseNavigationItems = getBaseNavigationItems();
 
   // Add Administration section for administrators
-  const navigationItems: SideNavigationProps['items'] = user?.role === 'ADMINISTRATOR'
+  const navigationItems: SideNavigationProps.Item[] = user?.role === 'ADMINISTRATOR'
     ? [
-        // @ts-ignore - Spread operator with CloudScape navigation items
         ...baseNavigationItems,
         { type: 'divider' },
         {
           type: 'section',
           text: 'Administration',
           items: [
-            // @ts-ignore - CloudScape handles React elements in text property
-            { type: 'link', text: createMenuItem('Configuration', 'settings'), href: '/configuration' },
-            // @ts-ignore - CloudScape handles React elements in text property
-            { type: 'link', text: createMenuItem('Users', 'lock-private'), href: '/users' },
+            navLink('Configuration', 'settings', '/configuration'),
+            navLink('Users', 'lock-private', '/users'),
           ],
         },
         { type: 'divider' },
-        // @ts-ignore - CloudScape handles React elements in text property
-        { type: 'link', text: createMenuItem('About', 'status-info'), href: '/about' },
+        navLink('About', 'status-info', '/about'),
       ]
     : [
-        // @ts-ignore - Spread operator with CloudScape navigation items
         ...baseNavigationItems,
         { type: 'divider' },
-        // @ts-ignore - CloudScape handles React elements in text property
-        { type: 'link', text: createMenuItem('About', 'status-info'), href: '/about' },
+        navLink('About', 'status-info', '/about'),
       ];
 
   return (

@@ -86,7 +86,7 @@ export class ActivityCategoryRoutes {
                 success: true,
                 data: activityCategories,
             });
-        } catch (error) {
+        } catch {
             res.status(500).json({
                 code: 'INTERNAL_ERROR',
                 message: 'An error occurred while fetching activity categories',

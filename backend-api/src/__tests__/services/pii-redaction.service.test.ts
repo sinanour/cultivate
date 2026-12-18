@@ -159,11 +159,10 @@ describe('PIIRedactionService', () => {
 
             const result = service.redactResponse(participants, UserRole.PII_RESTRICTED);
 
-            expect(result).toHaveLength(2);
-            expect(result[0].name).toBeNull();
-            expect(result[1].name).toBeNull();
-            expect(result[0].id).toBe('1');
-            expect(result[1].id).toBe('2');
+            expect(result).toMatchObject([
+                { id: '1', name: null },
+                { id: '2', name: null },
+            ]);
         });
 
         it('should handle nested objects with participants and venues', () => {
@@ -186,11 +185,13 @@ describe('PIIRedactionService', () => {
 
             const result = service.redactResponse(data, UserRole.PII_RESTRICTED);
 
-            expect(result.success).toBe(true);
-            expect(result.data.participant.name).toBeNull();
-            expect(result.data.participant.id).toBe('1');
-            expect(result.data.venue.name).toBeNull();
-            expect(result.data.venue.address).toBe('123 Main St');
+            expect(result).toMatchObject({
+                success: true,
+                data: {
+                    participant: { id: '1', name: null },
+                    venue: { name: null, address: '123 Main St' },
+                },
+            });
         });
 
         it('should not redact non-PII resources', () => {
@@ -213,8 +214,9 @@ describe('PIIRedactionService', () => {
             const result = service.redactResponse(data, UserRole.PII_RESTRICTED);
 
             // Non-PII resources should not be redacted
-            expect(result.data.activityType.name).toBe('Study Circle');
-            expect(result.data.geographicArea.name).toBe('Downtown');
+            expect(result).toMatchObject({
+                data: { activityType: { name: 'Study Circle' }, geographicArea: { name: 'Downtown' } },
+            });
         });
     });
 });

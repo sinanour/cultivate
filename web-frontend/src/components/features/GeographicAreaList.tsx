@@ -303,7 +303,7 @@ export function GeographicAreaList() {
               iconName: "edit"
             }}
             items={[{ id: "remove", text: "Remove", iconName: "remove", ariaLabel: `Remove ${item.name}` }]}
-            onItemClick={({ }) => setConfirmDelete(item)}
+            onItemClick={() => setConfirmDelete(item)}
             ariaLabel={`Edit ${item.name}`}
           />
         );
@@ -427,7 +427,7 @@ export function GeographicAreaList() {
       // Fetch all matching areas in batches
       try {
         const allAreas: GeographicArea[] = [];
-        let currentBatchPage = 1;
+        const currentBatchPage = 1;
         let totalCount = 0;
 
         // Fetch first batch to get total count
@@ -487,7 +487,7 @@ export function GeographicAreaList() {
           // Fetch ancestor details in batches
           if (ancestorIds.size > 0) {
             const ancestorIdArray = Array.from(ancestorIds);
-            let ancestorBatches: GeographicArea[] = [];
+            const ancestorBatches: GeographicArea[] = [];
 
             for (let i = 0; i < ancestorIdArray.length; i += 100) {
               const batchIds = ancestorIdArray.slice(i, i + 100);
@@ -513,7 +513,7 @@ export function GeographicAreaList() {
         setIsBatchLoading(false);
       }
     },
-    [selectedGeographicAreaId, isBatchCancelled, buildHierarchy],
+    [selectedGeographicAreaId, isBatchCancelled],
   );
 
   // Handle row expansion

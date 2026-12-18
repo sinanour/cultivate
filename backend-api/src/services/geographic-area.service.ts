@@ -1,12 +1,12 @@
-import { GeographicArea, AreaType, PrismaClient } from '@prisma/client';
-import { GeographicAreaRepository } from '../repositories/geographic-area.repository';
+import { GeographicArea, AreaType, PrismaClient, Prisma } from '@prisma/client';
+import { GeographicAreaRepository, GeographicAreaNode } from '../repositories/geographic-area.repository';
 import { GeographicAuthorizationService, AccessLevel } from './geographic-authorization.service';
 import { PaginatedResponse, PaginationHelper } from '../utils/pagination';
 import { generateCSV, formatDateForCSV, parseCSV } from '../utils/csv.utils';
 import { ImportResult } from '../types/csv.types';
 import { GeographicAreaImportSchema } from '../utils/validation.schemas';
 import { AppError } from '../types/errors.types';
-import { buildWhereClause, buildSelectClause, getValidFieldNames } from '../utils/query-builder.util';
+import { buildWhereClause, buildSelectClause, getValidFieldNames, FlexibleFilter } from '../utils/query-builder.util';
 import { GeographicFilteringService } from './geographic-filtering.service';
 import { livingFilter } from '../utils/age-cohort.utils';
 
@@ -35,12 +35,15 @@ export interface FlexibleGeographicAreaQuery {
     limit?: number;
     geographicAreaId?: string;
     depth?: number;
-    filter?: Record<string, any>;
+    filter?: FlexibleFilter;
     fields?: string[];
     authorizedAreaIds?: string[];
     hasGeographicRestrictions?: boolean;
     readOnlyAreaIds?: string[];
 }
+
+/** An area of a flexibly queried tree. The fields depend on the request, so only the base area is guaranteed. */
+type FlexibleAreaNode = GeographicArea & { childCount: number; children?: FlexibleAreaNode[] };
 
 export class GeographicAreaService {
     private geographicFilteringService: GeographicFilteringService;
@@ -56,7 +59,7 @@ export class GeographicAreaService {
     /**
      * Flattens a nested geographic area structure (with children property) into a flat array
      */
-    private flattenGeographicAreas(areas: any[]): GeographicArea[] {
+    private flattenGeographicAreas(areas: GeographicAreaNode[]): GeographicArea[] {
         const result: GeographicArea[] = [];
 
         for (const area of areas) {
@@ -191,7 +194,7 @@ export class GeographicAreaService {
             return Promise.all(areas.map(async (area) => ({
                 ...area,
                 childCount: await this.geographicAreaRepository.countChildren(area.id),
-            }))) as any;
+            })));
         }
 
         // When filtering by geographic area, include the selected area, its descendants, and ancestors
@@ -233,7 +236,7 @@ export class GeographicAreaService {
         return Promise.all(allAreas.map(async (area) => ({
             ...area,
             childCount: await this.geographicAreaRepository.countChildren(area.id),
-        }))) as any;
+        })));
     }
 
     // Removed deprecated filterAreasRecursively method - use filter API instead
@@ -277,7 +280,7 @@ export class GeographicAreaService {
                 ...area,
                 childCount: await this.geographicAreaRepository.countChildren(area.id),
             })));
-            return PaginationHelper.createResponse(dataWithCount as any, validPage, validLimit, total);
+            return PaginationHelper.createResponse(dataWithCount, validPage, validLimit, total);
         }
 
         // When filtering by geographic area, include the selected area, its descendants, and ancestors
@@ -326,7 +329,7 @@ export class GeographicAreaService {
         const skip = (validPage - 1) * validLimit;
         const paginatedAreas = allAreasWithCount.slice(skip, skip + validLimit);
 
-        return PaginationHelper.createResponse(paginatedAreas as any, validPage, validLimit, total);
+        return PaginationHelper.createResponse(paginatedAreas, validPage, validLimit, total);
     }
 
     /**
@@ -345,14 +348,14 @@ export class GeographicAreaService {
         } = query;
 
         // Build flexible filter where clause
-        const flexibleWhere = filter ? buildWhereClause('geographicArea', filter) : undefined;
+        const flexibleWhere = filter ? buildWhereClause<Prisma.GeographicAreaWhereInput>('geographicArea', filter) : undefined;
 
         // Build select clause for attribute selection
-        let select: any = undefined;
+        let select: Prisma.GeographicAreaSelect | undefined = undefined;
         if (fields && fields.length > 0) {
             try {
                 const validFields = getValidFieldNames('geographicArea');
-                select = buildSelectClause(fields, validFields);
+                select = buildSelectClause<Prisma.GeographicAreaSelect>(fields, validFields);
             } catch (error) {
                 throw new AppError('INVALID_FIELDS', (error as Error).message, 400);
             }
@@ -397,7 +400,7 @@ export class GeographicAreaService {
 
                     // Apply flexible filter if provided
                     if (flexibleWhere) {
-                        const queryOptions: any = {
+                        const queryOptions: Prisma.GeographicAreaFindManyArgs = {
                             where: {
                                 AND: [
                                     { id: { in: authorizedAreas.map(a => a.id) } },
@@ -470,7 +473,7 @@ export class GeographicAreaService {
 
                     // Apply flexible filter if provided
                     if (flexibleWhere) {
-                        const queryOptions: any = {
+                        const queryOptions: Prisma.GeographicAreaFindManyArgs = {
                             where: {
                                 AND: [
                                     { id: { in: flatAreas.map(a => a.id) } },
@@ -500,7 +503,7 @@ export class GeographicAreaService {
                 // Apply flexible filter if provided
                 let filteredAreas = areas;
                 if (flexibleWhere) {
-                    const queryOptions: any = {
+                    const queryOptions: Prisma.GeographicAreaFindManyArgs = {
                         where: {
                             AND: [
                                 { id: { in: areas.map(a => a.id) } },
@@ -528,7 +531,7 @@ export class GeographicAreaService {
 
         if (!effectiveAreaIds) {
             // No geographic filter, fetch all areas with flexible filter
-            const queryOptions: any = {
+            const queryOptions: Prisma.GeographicAreaFindManyArgs = {
                 where: flexibleWhere,
                 orderBy: { name: 'asc' }
             };
@@ -541,10 +544,10 @@ export class GeographicAreaService {
 
             // Add childCount if not using custom select
             if (!select) {
-                return Promise.all(areas.map(async (area: any) => ({
+                return Promise.all(areas.map(async (area) => ({
                     ...area,
                     childCount: await this.geographicAreaRepository.countChildren(area.id),
-                }))) as any;
+                })));
             }
 
             return areas;
@@ -579,7 +582,7 @@ export class GeographicAreaService {
             ? { AND: [{ id: { in: allAreaIds } }, flexibleWhere] }
             : { id: { in: allAreaIds } };
 
-        const queryOptions: any = {
+        const queryOptions: Prisma.GeographicAreaFindManyArgs = {
             where: whereClause,
             orderBy: { name: 'asc' }
         };
@@ -594,10 +597,10 @@ export class GeographicAreaService {
 
         // Add childCount if not using custom select
         if (!select) {
-            return Promise.all(allAreas.map(async (area: any) => ({
+            return Promise.all(allAreas.map(async (area) => ({
                 ...area,
                 childCount: await this.geographicAreaRepository.countChildren(area.id),
-            }))) as any;
+            })));
         }
 
         return allAreas;
@@ -610,11 +613,11 @@ export class GeographicAreaService {
         parentId: string,
         depth: number,
         effectiveAreaIds: string[] | undefined,
-        flexibleWhere: any,
-        select: any
-    ): Promise<any[]> {
+        flexibleWhere: Prisma.GeographicAreaWhereInput | undefined,
+        select: Prisma.GeographicAreaSelect | undefined
+    ): Promise<FlexibleAreaNode[]> {
         // Build where clause for children
-        let whereClause: any = { parentGeographicAreaId: parentId };
+        let whereClause: Prisma.GeographicAreaWhereInput = { parentGeographicAreaId: parentId };
 
         // Apply geographic filtering if needed
         if (effectiveAreaIds) {
@@ -632,7 +635,7 @@ export class GeographicAreaService {
         }
 
         // Fetch children at this level
-        const queryOptions: any = {
+        const queryOptions: Prisma.GeographicAreaFindManyArgs = {
             where: whereClause,
             orderBy: { name: 'asc' }
         };
@@ -647,7 +650,7 @@ export class GeographicAreaService {
 
         // Add childCount and recursively fetch deeper children if depth > 1
         const childrenWithData = await Promise.all(
-            children.map(async (child: any) => {
+            children.map(async (child) => {
                 const childCount = await this.geographicAreaRepository.countChildren(child.id);
 
                 // If depth > 1, recursively fetch grandchildren
@@ -696,14 +699,14 @@ export class GeographicAreaService {
         const { page: validPage, limit: validLimit } = PaginationHelper.validateAndNormalize({ page, limit });
 
         // Build flexible filter where clause
-        const flexibleWhere = filter ? buildWhereClause('geographicArea', filter) : undefined;
+        const flexibleWhere = filter ? buildWhereClause<Prisma.GeographicAreaWhereInput>('geographicArea', filter) : undefined;
 
         // Build select clause for attribute selection
-        let select: any = undefined;
+        let select: Prisma.GeographicAreaSelect | undefined = undefined;
         if (fields && fields.length > 0) {
             try {
                 const validFields = getValidFieldNames('geographicArea');
-                select = buildSelectClause(fields, validFields);
+                select = buildSelectClause<Prisma.GeographicAreaSelect>(fields, validFields);
             } catch (error) {
                 throw new AppError('INVALID_FIELDS', (error as Error).message, 400);
             }
@@ -728,7 +731,7 @@ export class GeographicAreaService {
             }
 
             // Build where clause for top-level areas (or children of filtered area)
-            let whereClause: any;
+            let whereClause: Prisma.GeographicAreaWhereInput;
 
             if (geographicAreaId) {
                 // Fetching children of a specific area
@@ -762,7 +765,7 @@ export class GeographicAreaService {
             const total = await this.prisma.geographicArea.count({ where: whereClause });
 
             // Fetch paginated top-level areas
-            const queryOptions: any = {
+            const queryOptions: Prisma.GeographicAreaFindManyArgs = {
                 where: whereClause,
                 skip: (validPage - 1) * validLimit,
                 take: validLimit,
@@ -784,7 +787,7 @@ export class GeographicAreaService {
 
             // For each top-level area, recursively fetch children up to depth
             const areasWithChildren = await Promise.all(
-                topLevelAreas.map(async (area: any) => {
+                topLevelAreas.map(async (area) => {
                     const childCount = await this.geographicAreaRepository.countChildren(area.id);
 
                     // If depth > 0, fetch children recursively
@@ -824,14 +827,14 @@ export class GeographicAreaService {
 
                 // Return ancestors + filtered area (with paginated children nested)
                 return PaginationHelper.createResponse(
-                    [...authorizedAncestors, filteredAreaWithChildren] as any,
+                    [...authorizedAncestors, filteredAreaWithChildren],
                     validPage,
                     validLimit,
                     total
                 );
             }
 
-            return PaginationHelper.createResponse(areasWithChildren as any, validPage, validLimit, total);
+            return PaginationHelper.createResponse(areasWithChildren, validPage, validLimit, total);
         }
 
         // Determine effective geographic area IDs
@@ -845,7 +848,7 @@ export class GeographicAreaService {
             // No geographic filter, just apply flexible filters with pagination
             const whereClause = flexibleWhere || {};
 
-            const queryOptions: any = {
+            const queryOptions: Prisma.GeographicAreaFindManyArgs = {
                 where: whereClause,
                 skip: (validPage - 1) * validLimit,
                 take: validLimit,
@@ -863,14 +866,14 @@ export class GeographicAreaService {
 
             // Add childCount if not using custom select
             if (!select) {
-                const dataWithCount = await Promise.all(data.map(async (area: any) => ({
+                const dataWithCount = await Promise.all(data.map(async (area) => ({
                     ...area,
                     childCount: await this.geographicAreaRepository.countChildren(area.id),
                 })));
-                return PaginationHelper.createResponse(dataWithCount as any, validPage, validLimit, total);
+                return PaginationHelper.createResponse(dataWithCount, validPage, validLimit, total);
             }
 
-            return PaginationHelper.createResponse(data as any, validPage, validLimit, total);
+            return PaginationHelper.createResponse(data, validPage, validLimit, total);
         }
 
         // When filtering by geographic area, include the selected area, its descendants, and ancestors
@@ -902,7 +905,7 @@ export class GeographicAreaService {
             ? { AND: [{ id: { in: allAreaIds } }, flexibleWhere] }
             : { id: { in: allAreaIds } };
 
-        const queryOptions: any = {
+        const queryOptions: Prisma.GeographicAreaFindManyArgs = {
             where: whereClause,
             orderBy: { name: 'asc' }
         };
@@ -919,9 +922,9 @@ export class GeographicAreaService {
         ]);
 
         // Add childCount if not using custom select
-        let allAreasWithCount: any[];
+        let allAreasWithCount: GeographicArea[];
         if (!select) {
-            allAreasWithCount = await Promise.all(allAreas.map(async (area: any) => ({
+            allAreasWithCount = await Promise.all(allAreas.map(async (area) => ({
                 ...area,
                 childCount: await this.geographicAreaRepository.countChildren(area.id),
             })));
@@ -933,7 +936,7 @@ export class GeographicAreaService {
         const skip = (validPage - 1) * validLimit;
         const paginatedAreas = allAreasWithCount.slice(skip, skip + validLimit);
 
-        return PaginationHelper.createResponse(paginatedAreas as any, validPage, validLimit, total);
+        return PaginationHelper.createResponse(paginatedAreas, validPage, validLimit, total);
     }
 
     async getGeographicAreaById(id: string, userId?: string, userRole?: string): Promise<GeographicArea> {
@@ -1527,7 +1530,7 @@ export class GeographicAreaService {
             name: a.name,
             areaType: a.areaType,
             parentGeographicAreaId: a.parentGeographicAreaId || '',
-            parentGeographicAreaName: (a as any).parent?.name || '',
+            parentGeographicAreaName: (a).parent?.name || '',
             createdAt: formatDateForCSV(a.createdAt),
             updatedAt: formatDateForCSV(a.updatedAt)
         }));
@@ -1537,7 +1540,7 @@ export class GeographicAreaService {
 
     async importGeographicAreasFromCSV(fileBuffer: Buffer): Promise<ImportResult> {
         // Parse CSV
-        let records: any[];
+        let records: Record<string, string>[];
         try {
             records = parseCSV(fileBuffer);
         } catch (error) {
@@ -1586,8 +1589,8 @@ export class GeographicAreaService {
                     errorMessages.push(error.message);
                 } else if (typeof error === 'object' && error !== null && 'issues' in error) {
                     // Zod validation error
-                    const zodError = error as any;
-                    errorMessages.push(...zodError.issues.map((e: any) => e.message));
+                    const zodError = error as { issues: Array<{ message: string }> };
+                    errorMessages.push(...zodError.issues.map((e) => e.message));
                 } else {
                     errorMessages.push('Unknown error');
                 }

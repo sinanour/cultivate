@@ -11,6 +11,7 @@ import { GeographicScope } from '../services/geographic-scope.service';
 import { AuthenticatedRequest } from '../types/express.types';
 import { extractAuthorizationContext } from '../utils/auth.utils';
 import { UuidParamSchema } from '../utils/validation.schemas';
+import { logger } from '../utils/logger';
 
 /** A calendar date, YYYY-MM-DD. */
 const calendarDate = z
@@ -83,7 +84,7 @@ export class VenueMoveRoutes {
                             cancelledActivityIds: result.cancelled.map((a) => a.id),
                         },
                     })
-                    .catch((error) => console.error('Failed to create audit log:', error));
+                    .catch((error) => logger.error('Failed to create audit log:', error));
                 return result;
             })
         );

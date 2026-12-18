@@ -7,6 +7,7 @@ import { GeographicAreaRepository } from '../../repositories/geographic-area.rep
 import { GeographicAuthorizationService } from '../../services/geographic-authorization.service';
 import { PrismaClient, ActivityStatus } from '@prisma/client';
 import { createMockPrismaClient } from '../utils/mock-prisma';
+import { stub } from '../utils/stub';
 
 describe('ActivityService - Additional Participant Count', () => {
     let activityService: ActivityService;
@@ -22,10 +23,10 @@ describe('ActivityService - Additional Participant Count', () => {
         const venueRepository = new VenueRepository(mockPrisma);
         const geographicAreaRepository = new GeographicAreaRepository(mockPrisma);
         const geographicAuthorizationService = new GeographicAuthorizationService(
-            {} as any,
+            stub({}),
             geographicAreaRepository,
-            {} as any,
-            {} as any
+            stub({}),
+            stub({})
         );
 
         activityService = new ActivityService(
@@ -93,7 +94,7 @@ describe('ActivityService - Additional Participant Count', () => {
                 updatedAt: new Date(),
             };
 
-            jest.spyOn(activityRepository, 'findById').mockResolvedValue(existingActivity as any);
+            jest.spyOn(activityRepository, 'findById').mockResolvedValue(stub(existingActivity));
 
             await expect(
                 activityService.updateActivity(
@@ -120,7 +121,7 @@ describe('ActivityService - Additional Participant Count', () => {
                 updatedAt: new Date(),
             };
 
-            jest.spyOn(activityRepository, 'findById').mockResolvedValue(existingActivity as any);
+            jest.spyOn(activityRepository, 'findById').mockResolvedValue(stub(existingActivity));
 
             await expect(
                 activityService.updateActivity(

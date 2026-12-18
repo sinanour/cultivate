@@ -1,7 +1,8 @@
 /**
  * Tests for AnalyticsService - Growth Metrics by Age Cohort
  * 
- * Tests fractional activity counts and historical age cohort evaluation
+ * Tests whole-number, independent unique activity counts per cohort, the aggregate total that accompanies them,
+ * and historical age cohort evaluation
  */
 
 import { PrismaClient } from '@prisma/client';
@@ -92,39 +93,20 @@ describe('AnalyticsService - Growth Metrics by Age Cohort', () => {
         await prisma.$disconnect();
     });
 
-    describe('Fractional Activity Counts', () => {
-        it('should calculate fractional activities based on participant age distribution', async () => {
-            // Create participants with different ages
-
+    describe('Unique Activity Counts by Age Cohort', () => {
+        it('should count an activity once in every cohort that has a participant in it, as a whole number', async () => {
             // Youth: born 2010-06-15 (15 years old at 2025-12-31)
             const youth = await prisma.participant.create({
-                data: {
-                    name: 'Age Cohort Test Participant Youth',
-                    dateOfBirth: new Date('2010-06-15'),
-                },
+                data: { name: 'Age Cohort Test Participant Youth', dateOfBirth: new Date('2010-06-15') },
             });
 
-            // Junior Youth: born 2012-06-15, 2013-06-15, 2014-06-15 (13, 12, 11 years old)
-            const juniorYouth1 = await prisma.participant.create({
-                data: {
-                    name: 'Age Cohort Test Participant JY1',
-                    dateOfBirth: new Date('2012-06-15'),
-                },
-            });
-            const juniorYouth2 = await prisma.participant.create({
-                data: {
-                    name: 'Age Cohort Test Participant JY2',
-                    dateOfBirth: new Date('2013-06-15'),
-                },
-            });
-            const juniorYouth3 = await prisma.participant.create({
-                data: {
-                    name: 'Age Cohort Test Participant JY3',
-                    dateOfBirth: new Date('2014-06-15'),
-                },
-            });
+            // Junior Youth: 13, 12 and 11 years old at 2025-12-31
+            const juniorYouth = await Promise.all(['2012-06-15', '2013-06-15', '2014-06-15'].map((dob, i) =>
+                prisma.participant.create({
+                    data: { name: `Age Cohort Test Participant JY${i + 1}`, dateOfBirth: new Date(dob) },
+                })
+            ));
 
-            // Create activity with these participants
             const activity = await prisma.activity.create({
                 data: {
                     name: 'Age Cohort Test Activity',
@@ -135,17 +117,10 @@ describe('AnalyticsService - Growth Metrics by Age Cohort', () => {
                 },
             });
 
-            // Assign participants to activity
             await prisma.assignment.createMany({
-                data: [
-                    { activityId: activity.id, participantId: youth.id, roleId },
-                    { activityId: activity.id, participantId: juniorYouth1.id, roleId },
-                    { activityId: activity.id, participantId: juniorYouth2.id, roleId },
-                    { activityId: activity.id, participantId: juniorYouth3.id, roleId },
-                ],
+                data: [youth, ...juniorYouth].map(p => ({ activityId: activity.id, participantId: p.id, roleId })),
             });
 
-            // Get growth metrics grouped by age cohort
             const result = await analyticsService.getGrowthMetrics(
                 TimePeriod.YEAR,
                 {
@@ -156,41 +131,137 @@ describe('AnalyticsService - Growth Metrics by Age Cohort', () => {
                 }
             );
 
-            // Verify response structure
-            expect(result.timeSeries).toEqual([]);
-            expect(result.groupedTimeSeries).toBeDefined();
-            expect(result.groupedTimeSeries![AgeCohort.YOUTH]).toBeDefined();
-            expect(result.groupedTimeSeries![AgeCohort.JUNIOR_YOUTH]).toBeDefined();
-
-            // Get the 2025 data point
             const youthData = result.groupedTimeSeries![AgeCohort.YOUTH][0];
             const juniorYouthData = result.groupedTimeSeries![AgeCohort.JUNIOR_YOUTH][0];
 
-            // Verify fractional activity counts
-            // 1 Youth out of 4 total = 0.25 activities
-            expect(youthData.uniqueActivities).toBeCloseTo(0.25, 2);
+            // The activity counts fully for both cohorts, not split between them
+            expect(youthData.uniqueActivities).toBe(1);
+            expect(juniorYouthData.uniqueActivities).toBe(1);
+            expect(Number.isInteger(youthData.uniqueActivities)).toBe(true);
+            expect(Number.isInteger(juniorYouthData.uniqueActivities)).toBe(true);
 
-            // 3 Junior Youth out of 4 total = 0.75 activities
-            expect(juniorYouthData.uniqueActivities).toBeCloseTo(0.75, 2);
-
-            // Verify whole number participant counts
             expect(youthData.uniqueParticipants).toBe(1);
             expect(juniorYouthData.uniqueParticipants).toBe(3);
-
-            // Verify whole number participation counts
             expect(youthData.totalParticipation).toBe(1);
             expect(juniorYouthData.totalParticipation).toBe(3);
 
-            // Clean up
+            // The total is returned alongside the breakdown and counts the activity once
+            expect(result.timeSeries).toEqual([
+                { date: '2025', uniqueActivities: 1, uniqueParticipants: 4, totalParticipation: 4 },
+            ]);
+
             await prisma.assignment.deleteMany({ where: { activityId: activity.id } });
             await prisma.activity.delete({ where: { id: activity.id } });
-            await prisma.participant.deleteMany({
-                where: {
-                    id: {
-                        in: [youth.id, juniorYouth1.id, juniorYouth2.id, juniorYouth3.id],
+            await prisma.participant.deleteMany({ where: { id: { in: [youth.id, ...juniorYouth.map(p => p.id)] } } });
+        });
+
+        it('should keep cohort series independent, so they can add up to more than the total', async () => {
+            const youth = await prisma.participant.create({
+                data: { name: 'Age Cohort Test Participant Independent Youth', dateOfBirth: new Date('2010-06-15') },
+            });
+            const juniorYouth = await prisma.participant.create({
+                data: { name: 'Age Cohort Test Participant Independent JY', dateOfBirth: new Date('2013-06-15') },
+            });
+
+            const [mixed, juniorYouthOnly] = await Promise.all(['Mixed', 'JY Only'].map(label =>
+                prisma.activity.create({
+                    data: {
+                        name: `Age Cohort Test Activity ${label}`,
+                        activityTypeId,
+                        startDate: new Date('2025-01-01'),
+                        endDate: new Date('2025-12-31'),
+                        status: 'ACTIVE',
                     },
+                })
+            ));
+
+            await prisma.assignment.createMany({
+                data: [
+                    { activityId: mixed.id, participantId: youth.id, roleId },
+                    { activityId: mixed.id, participantId: juniorYouth.id, roleId },
+                    // The same junior youth is in both activities
+                    { activityId: juniorYouthOnly.id, participantId: juniorYouth.id, roleId },
+                ],
+            });
+
+            const result = await analyticsService.getGrowthMetrics(
+                TimePeriod.YEAR,
+                {
+                    startDate: new Date('2025-01-01'),
+                    endDate: new Date('2025-12-31'),
+                    groupBy: GroupingDimension.AGE_COHORT,
+                    activityTypeIds: [activityTypeId],
+                }
+            );
+
+            const youthData = result.groupedTimeSeries![AgeCohort.YOUTH][0];
+            const juniorYouthData = result.groupedTimeSeries![AgeCohort.JUNIOR_YOUTH][0];
+            const total = result.timeSeries[0];
+
+            expect(youthData.uniqueActivities).toBe(1);
+            expect(juniorYouthData.uniqueActivities).toBe(2);
+            expect(total.uniqueActivities).toBe(2);
+            expect(youthData.uniqueActivities + juniorYouthData.uniqueActivities).toBeGreaterThan(total.uniqueActivities);
+
+            // A participant in two activities is still one unique participant in their cohort
+            expect(juniorYouthData.uniqueParticipants).toBe(1);
+            expect(juniorYouthData.totalParticipation).toBe(2);
+            expect(total.uniqueParticipants).toBe(2);
+            expect(total.totalParticipation).toBe(3);
+
+            await prisma.assignment.deleteMany({ where: { activityId: { in: [mixed.id, juniorYouthOnly.id] } } });
+            await prisma.activity.deleteMany({ where: { id: { in: [mixed.id, juniorYouthOnly.id] } } });
+            await prisma.participant.deleteMany({ where: { id: { in: [youth.id, juniorYouth.id] } } });
+        });
+
+        it('should not count an activity for a cohort whose participation does not overlap the period', async () => {
+            // Youth on 2025-03-31 (born 2010-01-01); junior youth born 2013-01-01
+            const youth = await prisma.participant.create({
+                data: { name: 'Age Cohort Test Participant Overlap Youth', dateOfBirth: new Date('2010-01-01') },
+            });
+            const juniorYouth = await prisma.participant.create({
+                data: { name: 'Age Cohort Test Participant Overlap JY', dateOfBirth: new Date('2013-01-01') },
+            });
+
+            const activity = await prisma.activity.create({
+                data: {
+                    name: 'Age Cohort Test Activity Overlap',
+                    activityTypeId,
+                    startDate: new Date('2025-01-01'),
+                    endDate: new Date('2025-03-31'),
+                    status: 'ACTIVE',
                 },
             });
+
+            await prisma.assignment.createMany({
+                data: [
+                    // The youth only takes part in January
+                    { activityId: activity.id, participantId: youth.id, roleId, effectiveTo: new Date('2025-01-31') },
+                    { activityId: activity.id, participantId: juniorYouth.id, roleId },
+                ],
+            });
+
+            const result = await analyticsService.getGrowthMetrics(
+                TimePeriod.MONTH,
+                {
+                    startDate: new Date('2025-01-01'),
+                    endDate: new Date('2025-03-31'),
+                    groupBy: GroupingDimension.AGE_COHORT,
+                    activityTypeIds: [activityTypeId],
+                }
+            );
+
+            const youthSeries = result.groupedTimeSeries![AgeCohort.YOUTH];
+            const juniorYouthSeries = result.groupedTimeSeries![AgeCohort.JUNIOR_YOUTH];
+
+            expect(youthSeries.map(d => d.uniqueActivities)).toEqual([1, 0, 0]);
+            expect(juniorYouthSeries.map(d => d.uniqueActivities)).toEqual([1, 1, 1]);
+            expect(result.timeSeries.map(d => d.uniqueActivities)).toEqual([1, 1, 1]);
+            expect(result.timeSeries.map(d => d.uniqueParticipants)).toEqual([2, 1, 1]);
+
+            await prisma.assignment.deleteMany({ where: { activityId: activity.id } });
+            await prisma.activity.delete({ where: { id: activity.id } });
+            await prisma.participant.deleteMany({ where: { id: { in: [youth.id, juniorYouth.id] } } });
         });
 
         it('should include all six age cohorts in response even with zero values', async () => {
@@ -427,12 +498,16 @@ describe('AnalyticsService - Growth Metrics by Age Cohort', () => {
             // Only Youth in population should be counted
             const youthData = result.groupedTimeSeries![AgeCohort.YOUTH][0];
             expect(youthData.uniqueParticipants).toBe(1);
-            expect(youthData.uniqueActivities).toBe(1); // 100% of filtered participants are Youth
+            expect(youthData.uniqueActivities).toBe(1);
 
             // Junior Youth not in population should NOT be counted
             const juniorYouthData = result.groupedTimeSeries![AgeCohort.JUNIOR_YOUTH][0];
             expect(juniorYouthData.uniqueParticipants).toBe(0);
             expect(juniorYouthData.uniqueActivities).toBe(0);
+
+            // The total applies the same population filter
+            expect(result.timeSeries[0].uniqueActivities).toBe(1);
+            expect(result.timeSeries[0].uniqueParticipants).toBe(1);
 
             // Clean up
             await prisma.assignment.deleteMany({ where: { activityId: activity.id } });
@@ -539,6 +614,10 @@ describe('AnalyticsService - Growth Metrics by Age Cohort', () => {
                 expect(cohortData.uniqueActivities).toBe(0);
                 expect(cohortData.totalParticipation).toBe(0);
             });
+
+            // The activity still counts in the total, which is not limited to activities with participants
+            expect(result.timeSeries[0].uniqueActivities).toBe(1);
+            expect(result.timeSeries[0].uniqueParticipants).toBe(0);
 
             // Clean up
             await prisma.activityVenueHistory.deleteMany({ where: { activityId: activity.id } });

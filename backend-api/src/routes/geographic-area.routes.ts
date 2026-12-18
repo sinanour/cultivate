@@ -635,7 +635,7 @@ export class GeographicAreaRoutes {
             res.setHeader('Content-Type', 'text/csv; charset=utf-8');
             res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
             res.send(csv);
-        } catch (error) {
+        } catch {
             res.status(500).json({
                 code: 'INTERNAL_ERROR',
                 message: 'An error occurred while exporting geographic areas',

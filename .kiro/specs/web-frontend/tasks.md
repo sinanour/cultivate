@@ -1959,35 +1959,31 @@ This implementation plan covers the React-based web application built with TypeS
     - Implement view mode state management using React useState hook
     - When "All" selected:
       - Fetch aggregate growth data from API (no groupBy parameter)
-      - Display single time-series line for total unique participants in Participant Growth Chart
-      - Display single time-series line for total unique activities in Activity Growth Chart
-      - Display single time-series line for total participation in Total Participation Chart
+      - Display only the total line for unique participants in Participant Growth Chart
+      - Display only the total line for unique activities in Activity Growth Chart
+      - Display a single aggregate area for total participation in Total Participation Chart
       - Display overall participant growth numbers, activity growth numbers, and participation growth numbers representing totals across all activity types, categories, and age cohorts
     - When "Activity Type" selected:
       - Fetch growth data grouped by activity type from API (groupBy='type')
-      - Display multiple time-series lines in all three charts, one for each activity type
+      - Display the total line plus one independent line per activity type in the two unique-count charts
       - Show unique participants per type in Participant Growth Chart
       - Show unique activities per type in Activity Growth Chart
       - Show total participation per type in Total Participation Chart
-      - Do NOT display overall growth numbers, showing only the grouped breakdown data
+      - Display overall growth numbers computed from the aggregate totals
     - When "Activity Category" selected:
       - Fetch growth data grouped by activity category from API (groupBy='category')
-      - Display multiple time-series lines in all three charts, one for each activity category
+      - Display the total line plus one independent line per activity category in the two unique-count charts
       - Show unique participants per category in Participant Growth Chart
       - Show unique activities per category in Activity Growth Chart
       - Show total participation per category in Total Participation Chart
-      - Do NOT display overall growth numbers, showing only the grouped breakdown data
+      - Display overall growth numbers computed from the aggregate totals
     - When "Age Cohort" selected:
       - Fetch growth data grouped by age cohort from API (groupBy='ageCohort')
-      - Display six time-series lines in all three charts, one for each age cohort: "Child", "Junior Youth", "Youth", "Young Adult", "Adult", "Unknown"
-      - Show unique participants per cohort (whole numbers) in Participant Growth Chart with standard Y-axis
-      - Show unique activities per cohort (fractional values) in Activity Growth Chart with decimal Y-axis (e.g., 0.25, 0.75, 1.5)
-      - Show total participation per cohort (whole numbers) in Total Participation Chart with standard Y-axis
-      - Add info icon or tooltip near Activity Growth Chart explaining fractional activity counts
-      - Info text: "Activity counts are fractional when grouped by age cohort. Each activity is divided proportionally based on the age distribution of its participants at each time period."
-      - Configure recharts to display fractional values with 2 decimal places on Y-axis and in tooltips
-      - When user hovers over fractional activity data point, display exact value (e.g., "0.25 activities")
-      - Do NOT display overall growth numbers, showing only the age cohort breakdown data
+      - Display one series per age cohort: "Child", "Junior Youth", "Youth", "Young Adult", "Adult", "Unknown"
+      - Show the total line plus unique participants per cohort (whole numbers) in Participant Growth Chart
+      - Show the total line plus unique activities per cohort (whole numbers: activities with at least one participant of the cohort) in Activity Growth Chart
+      - Show total participation per cohort (whole numbers) as stacked areas in Total Participation Chart
+      - Display overall growth numbers computed from the aggregate totals
     - Implement consistent color scheme across all three charts:
       - Define color palette for activity types/categories/age cohorts
       - Apply same color to same type/category/cohort on all three charts (Participant, Activity, and Participation)
@@ -2010,12 +2006,12 @@ This implementation plan covers the React-based web application built with TypeS
       - Multiple dimensions combined with AND logic (e.g., categories AND venues AND populations)
     - Use /analytics/growth endpoint with optional startDate, endDate, period, activityCategoryIds, activityTypeIds, geographicAreaIds, venueIds, populationIds, groupBy parameters
     - Combine date range and period controls into single unified container with side-by-side layout
-    - Use separate LineChart components for each metric:
-      - Unique Participants Chart: displays unique participant counts over time
-      - Unique Activities Chart: displays unique activity counts over time
-      - Total Participation Chart: displays total participation (non-unique) counts over time
+    - Use a separate chart for each metric:
+      - Unique Participants Chart: line chart (TimeSeriesLineChart) of unique participant counts over time, always including the total line
+      - Unique Activities Chart: line chart (TimeSeriesLineChart) of unique activity counts over time, always including the total line
+      - Total Participation Chart: stacked area chart (TimeSeriesAreaChart) of total participation (non-unique) counts over time
       - Each chart has its own Y-axis scale optimized for its data range
-    - Provide info icons next to "Participant Growth" and "Participation Growth" boxes (displayed in "All" view mode)
+    - Provide info icons next to "Participant Growth" and "Participation Growth" boxes (displayed in every view mode)
     - When info icon next to Participant Growth is clicked, displays popover explaining "Unique Participants: The count of distinct individuals involved in activities. The same person involved in multiple activities is counted only once."
     - When info icon next to Participation Growth is clicked, displays popover explaining "Total Participation: The sum of all participant-activity associations. The same person involved in 3 activities contributes 3 to this count."
     - Synchronize filter and grouping parameters with URL query parameters:
@@ -2035,6 +2031,17 @@ This implementation plan covers the React-based web application built with TypeS
       - Use CSS transitions for smooth visual updates
     - _Requirements: 7.58, 7.59, 7.60, 7.61, 7.62, 7.63, 7.64, 7.65, 7.66, 7.67, 7.68, 7.69, 7.70, 7.71, 7.72, 7.73, 7.74, 7.75, 7.76, 7.77, 7.78, 7.79, 7.80, 7.81, 7.82, 7.83, 7.84, 7.85, 7.86, 7.87, 7.88, 7.89, 7.90, 7.91, 7.92, 7.93, 7.94, 7.95, 7.96, 7.97, 7.98, 7.99, 7.100, 7.101, 7.102, 7.125, 7.126, 7.127_
 
+  - [x] 14.2a Draw unique counts as independent lines with an always-visible total
+    - Add TimeSeriesLineChart (CloudScape LineChart; grouped bars for a single period)
+    - Draw the Unique Participants and Unique Activities charts with TimeSeriesLineChart, keep Total Participation as a stacked TimeSeriesAreaChart
+    - Always draw "Total Unique Participants" / "Total Unique Activities" from the aggregate timeSeries; in a breakdown, use a neutral color unused by the groups
+    - Add `locked` to LegendItem so the total is shown in the legend but cannot be toggled off
+    - Fix InteractiveLegend so a series added after the legend mounted hides on its first click
+    - Remove the fractional activity info popover and the two-decimal formatters
+    - Merge totals and groups with buildGrowthChartData and compute growth numbers from the totals with calculateGrowthDeltas
+    - Tests: growth-chart.utils.test.ts, Charts.test.tsx, InteractiveLegend.locked.test.tsx, GrowthDashboard.charts.test.tsx
+    - _Requirements: 7.64a, 7.64b, 7.64c, 7.64d, 7.64e, 7.64f, 7.73, 7.78, 7.79, 7.80, 7.82, 7.85, 7.86_
+
   - [ ]* 14.3 Write property tests for growth metrics
     - **Property 32: Time-Series Unique Count Calculation**
     - **Property 33: Growth Dashboard Segmented Control Display**
@@ -2042,11 +2049,10 @@ This implementation plan covers the React-based web application built with TypeS
     - **Property 33b: Growth Dashboard Activity Type View Mode**
     - **Property 33c: Growth Dashboard Activity Category View Mode**
     - **Property 33c1: Growth Dashboard Age Cohort View Mode**
-    - **Property 33c2: Growth Dashboard Age Cohort Fractional Activities Display**
+    - **Property 33c2: Growth Dashboard Age Cohort Whole Number Activities Display**
     - **Property 33c3: Growth Dashboard Age Cohort Whole Number Participants Display**
-    - **Property 33c4: Growth Dashboard Age Cohort Info Icon Display**
-    - **Property 33c5: Growth Dashboard Age Cohort Tooltip Precision**
     - **Property 33c6: Growth Dashboard Age Cohort Six Lines Display**
+    - **Property 33c7: Growth Dashboard Always-Visible Total Line**
     - **Property 33d: Growth Dashboard Consistent Color Scheme**
     - **Property 33e: Growth Dashboard Legend Display**
     - **Property 33f: Growth Dashboard View Mode Switching**

@@ -1,4 +1,10 @@
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
+
+/**
+ * A record from the offline client. It is passed to Prisma as the entity's input, which validates it; local IDs in its
+ * foreign keys are mapped to server IDs first.
+ */
+export type SyncData = Record<string, unknown>;
 
 export type SyncOperationType = 'CREATE' | 'UPDATE' | 'DELETE';
 
@@ -7,7 +13,7 @@ export interface SyncOperation {
     entityType: string;
     localId?: string;
     serverId?: string;
-    data?: any;
+    data?: SyncData;
     timestamp: Date;
 }
 
@@ -57,7 +63,7 @@ export class SyncService {
                     }
                 }
             });
-        } catch (error) {
+        } catch {
             // Transaction failed, all operations rolled back
             return {
                 results: results.map((r) => ({ ...r, success: false })),
@@ -69,7 +75,7 @@ export class SyncService {
     }
 
     private async processOperation(
-        tx: any,
+        tx: Prisma.TransactionClient,
         operation: SyncOperation,
         idMappings: Record<string, string>
     ): Promise<SyncOperationResult> {
@@ -106,16 +112,16 @@ export class SyncService {
     }
 
     private async syncParticipant(
-        tx: any,
+        tx: Prisma.TransactionClient,
         operation: SyncOperationType,
         localId?: string,
         serverId?: string,
-        data?: any,
+        data?: SyncData,
         timestamp?: Date
     ): Promise<SyncOperationResult> {
         switch (operation) {
             case 'CREATE': {
-                const participant = await tx.participant.create({ data });
+                const participant = await tx.participant.create({ data: data as Prisma.ParticipantUncheckedCreateInput });
                 return { success: true, localId, serverId: participant.id };
             }
 
@@ -138,7 +144,7 @@ export class SyncService {
 
                 const participant = await tx.participant.update({
                     where: { id: serverId },
-                    data,
+                    data: data as Prisma.ParticipantUncheckedUpdateInput,
                 });
                 return { success: true, serverId: participant.id };
             }
@@ -152,16 +158,16 @@ export class SyncService {
     }
 
     private async syncActivity(
-        tx: any,
+        tx: Prisma.TransactionClient,
         operation: SyncOperationType,
         localId?: string,
         serverId?: string,
-        data?: any,
+        data?: SyncData,
         timestamp?: Date
     ): Promise<SyncOperationResult> {
         switch (operation) {
             case 'CREATE': {
-                const activity = await tx.activity.create({ data });
+                const activity = await tx.activity.create({ data: data as Prisma.ActivityUncheckedCreateInput });
                 return { success: true, localId, serverId: activity.id };
             }
 
@@ -183,7 +189,7 @@ export class SyncService {
 
                 const activity = await tx.activity.update({
                     where: { id: serverId },
-                    data,
+                    data: data as Prisma.ActivityUncheckedUpdateInput,
                 });
                 return { success: true, serverId: activity.id };
             }
@@ -197,16 +203,16 @@ export class SyncService {
     }
 
     private async syncActivityType(
-        tx: any,
+        tx: Prisma.TransactionClient,
         operation: SyncOperationType,
         localId?: string,
         serverId?: string,
-        data?: any,
+        data?: SyncData,
         _timestamp?: Date
     ): Promise<SyncOperationResult> {
         switch (operation) {
             case 'CREATE': {
-                const activityType = await tx.activityType.create({ data });
+                const activityType = await tx.activityType.create({ data: data as Prisma.ActivityTypeUncheckedCreateInput });
                 return { success: true, localId, serverId: activityType.id };
             }
 
@@ -214,7 +220,7 @@ export class SyncService {
                 if (!serverId) throw new Error('Server ID required for UPDATE');
                 const activityType = await tx.activityType.update({
                     where: { id: serverId },
-                    data,
+                    data: data as Prisma.ActivityTypeUncheckedUpdateInput,
                 });
                 return { success: true, serverId: activityType.id };
             }
@@ -228,16 +234,16 @@ export class SyncService {
     }
 
     private async syncRole(
-        tx: any,
+        tx: Prisma.TransactionClient,
         operation: SyncOperationType,
         localId?: string,
         serverId?: string,
-        data?: any,
+        data?: SyncData,
         _timestamp?: Date
     ): Promise<SyncOperationResult> {
         switch (operation) {
             case 'CREATE': {
-                const role = await tx.role.create({ data });
+                const role = await tx.role.create({ data: data as Prisma.RoleUncheckedCreateInput });
                 return { success: true, localId, serverId: role.id };
             }
 
@@ -245,7 +251,7 @@ export class SyncService {
                 if (!serverId) throw new Error('Server ID required for UPDATE');
                 const role = await tx.role.update({
                     where: { id: serverId },
-                    data,
+                    data: data as Prisma.RoleUncheckedUpdateInput,
                 });
                 return { success: true, serverId: role.id };
             }
@@ -259,16 +265,16 @@ export class SyncService {
     }
 
     private async syncVenue(
-        tx: any,
+        tx: Prisma.TransactionClient,
         operation: SyncOperationType,
         localId?: string,
         serverId?: string,
-        data?: any,
+        data?: SyncData,
         timestamp?: Date
     ): Promise<SyncOperationResult> {
         switch (operation) {
             case 'CREATE': {
-                const venue = await tx.venue.create({ data });
+                const venue = await tx.venue.create({ data: data as Prisma.VenueUncheckedCreateInput });
                 return { success: true, localId, serverId: venue.id };
             }
 
@@ -290,7 +296,7 @@ export class SyncService {
 
                 const venue = await tx.venue.update({
                     where: { id: serverId },
-                    data,
+                    data: data as Prisma.VenueUncheckedUpdateInput,
                 });
                 return { success: true, serverId: venue.id };
             }
@@ -304,16 +310,16 @@ export class SyncService {
     }
 
     private async syncGeographicArea(
-        tx: any,
+        tx: Prisma.TransactionClient,
         operation: SyncOperationType,
         localId?: string,
         serverId?: string,
-        data?: any,
+        data?: SyncData,
         timestamp?: Date
     ): Promise<SyncOperationResult> {
         switch (operation) {
             case 'CREATE': {
-                const area = await tx.geographicArea.create({ data });
+                const area = await tx.geographicArea.create({ data: data as Prisma.GeographicAreaUncheckedCreateInput });
                 return { success: true, localId, serverId: area.id };
             }
 
@@ -335,7 +341,7 @@ export class SyncService {
 
                 const area = await tx.geographicArea.update({
                     where: { id: serverId },
-                    data,
+                    data: data as Prisma.GeographicAreaUncheckedUpdateInput,
                 });
                 return { success: true, serverId: area.id };
             }
@@ -349,16 +355,16 @@ export class SyncService {
     }
 
     private async syncAssignment(
-        tx: any,
+        tx: Prisma.TransactionClient,
         operation: SyncOperationType,
         localId?: string,
         serverId?: string,
-        data?: any,
+        data?: SyncData,
         _timestamp?: Date
     ): Promise<SyncOperationResult> {
         switch (operation) {
             case 'CREATE': {
-                const assignment = await tx.assignment.create({ data });
+                const assignment = await tx.assignment.create({ data: data as Prisma.AssignmentUncheckedCreateInput });
                 return { success: true, localId, serverId: assignment.id };
             }
 
@@ -366,7 +372,7 @@ export class SyncService {
                 if (!serverId) throw new Error('Server ID required for UPDATE');
                 const assignment = await tx.assignment.update({
                     where: { id: serverId },
-                    data,
+                    data: data as Prisma.AssignmentUncheckedUpdateInput,
                 });
                 return { success: true, serverId: assignment.id };
             }
@@ -379,7 +385,7 @@ export class SyncService {
         }
     }
 
-    private mapLocalIds(data: any, idMappings: Record<string, string>): any {
+    private mapLocalIds(data: SyncData | undefined, idMappings: Record<string, string>): SyncData | undefined {
         if (!data || typeof data !== 'object') {
             return data;
         }
@@ -398,8 +404,9 @@ export class SyncService {
         ];
 
         for (const field of idFields) {
-            if (mapped[field] && idMappings[mapped[field]]) {
-                mapped[field] = idMappings[mapped[field]];
+            const value = mapped[field];
+            if (typeof value === 'string' && idMappings[value]) {
+                mapped[field] = idMappings[value];
             }
         }
 

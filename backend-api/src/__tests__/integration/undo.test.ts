@@ -12,6 +12,18 @@ jest.mock('express-rate-limit', () => {
 
 const prisma = new PrismaClient();
 
+/** The parts of Express's router internals this test walks to list the API's routes. */
+interface RouteInfo {
+    path: string;
+    methods: Record<string, boolean>;
+}
+interface RouterLayer {
+    name: string;
+    regexp: RegExp;
+    handle: { stack?: RouterLayer[] };
+    route?: RouteInfo;
+}
+
 describe('Undo', () => {
     let f: ScopeFixture;
 
@@ -368,15 +380,14 @@ describe('Undo', () => {
         ];
         const uncovered: string[] = [];
         let covered = 0;
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        for (const layer of (app as any)._router.stack.filter((l: any) => l.name === 'router')) {
+        for (const layer of (app._router as { stack: RouterLayer[] }).stack.filter((l) => l.name === 'router')) {
             const mount = layer.regexp.source
                 .replace('\\/?(?=\\/|$)', '')
                 .replace(/\(\?:\\?\/?\(\[\^\\?\/\]\+\?\)\)/g, '/some-id')
                 .replace(/[\\^]/g, '')
                 .replace(/\/\/+/g, '/')
                 .replace('/api/v1', '');
-            for (const { route } of layer.handle.stack.filter((l: any) => l.route)) {
+            for (const { route } of (layer.handle.stack ?? []).filter((l): l is RouterLayer & { route: RouteInfo } => !!l.route)) {
                 for (const method of Object.keys(route.methods).filter((m) => m !== 'get')) {
                     const path = `${mount}${route.path}`.replace(/:\w+/g, 'some-id');
                     if (findUndoRoute(method.toUpperCase(), path)) covered++;

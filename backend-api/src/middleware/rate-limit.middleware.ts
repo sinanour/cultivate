@@ -1,11 +1,15 @@
+import { NextFunction, Request, Response } from 'express';
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
+import { AuthenticatedRequest } from '../types/express.types';
 
 /**
  * Counts each signed-in user separately, and everyone else by client IP (IPv6 grouped by /56 subnet).
  * The client IP is only right when Express trusts the reverse proxy: see `trust proxy` in index.ts.
  */
-export const userOrIpKey = (req: any): string =>
-    req.user?.userId ? `user:${req.user.userId}` : ipKeyGenerator(req.ip ?? '');
+export const userOrIpKey = (req: Request): string => {
+    const { user } = req as AuthenticatedRequest;
+    return user?.userId ? `user:${user.userId}` : ipKeyGenerator(req.ip ?? '');
+};
 
 /**
  * Rate limiter for authentication endpoints
@@ -82,12 +86,12 @@ export const queryRateLimiter = rateLimit({
 /**
  * Helper to add custom rate limit headers matching API contract
  */
-export const addRateLimitHeaders = (_req: any, res: any, next: any) => {
+export const addRateLimitHeaders = (_req: Request, res: Response, next: NextFunction) => {
     // The rate limit middleware already adds RateLimit-* headers
     // We need to map them to X-RateLimit-* for backward compatibility
     // Use 'header' event which fires before headers are sent
     const originalWriteHead = res.writeHead;
-    res.writeHead = function (this: any, ...args: any[]) {
+    res.writeHead = function (this: Response, ...args: Parameters<Response['writeHead']>) {
         const limit = res.getHeader('RateLimit-Limit');
         const remaining = res.getHeader('RateLimit-Remaining');
         const reset = res.getHeader('RateLimit-Reset');
@@ -97,7 +101,7 @@ export const addRateLimitHeaders = (_req: any, res: any, next: any) => {
         if (reset) res.setHeader('X-RateLimit-Reset', reset);
 
         return originalWriteHead.apply(this, args);
-    };
+    } as Response['writeHead'];
 
     next();
 };
@@ -105,7 +109,7 @@ export const addRateLimitHeaders = (_req: any, res: any, next: any) => {
 /**
  * Smart rate limiter that applies different limits based on HTTP method
  */
-export const smartRateLimiter = (req: any, res: any, next: any) => {
+export const smartRateLimiter = (req: Request, res: Response, next: NextFunction) => {
     const method = req.method.toUpperCase();
 
     if (method === 'GET' || req.url.includes('geographic-areas/batch-ancestors')) {

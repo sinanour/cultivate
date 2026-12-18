@@ -64,8 +64,8 @@ async function globalSetup() {
         console.log('✅ Schema verification passed');
 
         await prisma.$disconnect();
-    } catch (error: any) {
-        console.error('❌ Migration or schema verification failed:', error.message);
+    } catch (error) {
+        console.error('❌ Migration or schema verification failed:', error instanceof Error ? error.message : error);
         throw error;
     }
 }

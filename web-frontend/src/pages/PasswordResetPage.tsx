@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent } from 'react';
+import { useState, useEffect, useMemo, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Container from '@cloudscape-design/components/container';
 import Form from '@cloudscape-design/components/form';
@@ -12,8 +12,6 @@ import { AuthService } from '../services/auth/auth.service';
 export default function PasswordResetPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const [token, setToken] = useState('');
-  const [email, setEmail] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [newPasswordError, setNewPasswordError] = useState('');
@@ -21,24 +19,24 @@ export default function PasswordResetPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
-  // Extract token from URL and decode email
-  useEffect(() => {
-    const resetToken = searchParams.get('password_reset');
-    if (!resetToken) {
-      navigate('/login', { replace: true });
-      return;
-    }
+  const token = searchParams.get('password_reset') ?? '';
 
-    setToken(resetToken);
-
-    // Decode JWT token to extract email (client-side decode, no verification)
+  // Decode the JWT to show its email (client-side decode, no verification); null when it can't be decoded
+  const email = useMemo((): string | null => {
+    if (!token) return '';
     try {
-      const payload = JSON.parse(atob(resetToken.split('.')[1]));
-      setEmail(payload.email || '');
-    } catch (err) {
-      setError('Invalid reset token');
+      return JSON.parse(atob(token.split('.')[1])).email || '';
+    } catch {
+      return null;
     }
-  }, [searchParams, navigate]);
+  }, [token]);
+  const tokenError = email === null ? 'Invalid reset token' : '';
+
+  useEffect(() => {
+    if (!token) {
+      navigate('/login', { replace: true });
+    }
+  }, [token, navigate]);
 
   const validatePasswords = (): boolean => {
     let isValid = true;
@@ -135,14 +133,14 @@ export default function PasswordResetPage() {
                   </Button>
                 </SpaceBetween>
               }
-              errorText={error}
+              errorText={error || tokenError}
             >
               <FormField
                 label="Email"
                 stretch={true}
               >
                 <Input
-                  value={email}
+                  value={email ?? ''}
                   type="email"
                   disabled={true}
                   readOnly={true}

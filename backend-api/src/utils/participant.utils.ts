@@ -2,7 +2,7 @@
  * Utility functions for transforming participant data
  */
 
-import { calculateParticipantCohort } from './age-cohort.utils';
+import { AgeCohort, calculateParticipantCohort } from './age-cohort.utils';
 
 /** Why the dates of a participant's life are invalid, or null when they are valid. Either may be unknown. */
 export function lifeDatesError(
@@ -27,18 +27,23 @@ export interface ParticipantWithPopulations {
     participantPopulations?: Array<{
         population: PopulationData;
     }>;
-    [key: string]: any;
 }
+
+/** A participant as the API returns it: its populations flattened, and its age cohort added. */
+export type ParticipantResponse<P extends ParticipantWithPopulations> = Omit<P, 'participantPopulations'> & {
+    populations: PopulationData[];
+    ageCohort: AgeCohort;
+};
 
 /**
  * Transforms a single participant response to include flattened populations array and ageCohort
  * Converts participantPopulations relation to a simple populations array
  * Calculates ageCohort from dateOfBirth and dateOfDeath
  */
-export function transformParticipantResponse(
-    participant: ParticipantWithPopulations,
+export function transformParticipantResponse<P extends ParticipantWithPopulations>(
+    participant: P,
     referenceDate?: Date
-): any {
+): ParticipantResponse<P> {
     if (!participant) {
         return participant;
     }
@@ -55,9 +60,9 @@ export function transformParticipantResponse(
 /**
  * Transforms an array of participant responses to include flattened populations arrays and ageCohort
  */
-export function transformParticipantResponses(
-    participants: ParticipantWithPopulations[],
+export function transformParticipantResponses<P extends ParticipantWithPopulations>(
+    participants: P[],
     referenceDate?: Date
-): any[] {
+): ParticipantResponse<P>[] {
     return participants.map(p => transformParticipantResponse(p, referenceDate));
 }

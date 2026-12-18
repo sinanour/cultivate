@@ -48,7 +48,7 @@ The Backend API package provides the RESTful API service that implements all bus
 - **Token_Invalidation**: A security mechanism that revokes all authorization tokens issued before a specific timestamp, forcing users to re-authenticate
 - **Last_Invalidation_Timestamp**: A persistent field in the User model that stores the most recent time when all tokens were invalidated for that user
 - **Age_Cohort**: A derived field calculated from a participant's date of birth and date of death that categorizes participants into age groups (Child, Junior Youth, Youth, Young Adult, Adult, Unknown) or as Deceased for demographic analysis and filtering
-- **Fractional_Activity_Count**: A calculated metric used when grouping activities by age cohort, where each activity is divided proportionally among age cohorts based on the distribution of participants' ages at a specific evaluation date (e.g., an activity with 1 Youth and 3 Junior Youth participants contributes 0.25 activities to Youth and 0.75 activities to Junior Youth)
+- **Independent_Group_Count**: A unique count computed for one group of a breakdown on its own, without apportioning anything among groups. An activity with 1 Youth and 3 Junior Youth participants counts as 1 activity for Youth and 1 activity for Junior Youth, so the groups of a breakdown can add up to more than the total
 - **Historical_Age_Cohort_Evaluation**: The process of calculating a participant's age cohort at a specific point in time (evaluation date) rather than using their current age, ensuring accurate age-based analytics for activities spanning multiple years where participants may transition between age cohorts
 - **Evaluation_Date**: The reference date used for calculating age cohorts in time-series analytics, typically the last day of the time period being analyzed (e.g., last day of week, month, or year)
 
@@ -622,15 +622,16 @@ The Backend API package provides the RESTful API service that implements all bus
 26. WHEN groupBy is 'category', THE API SHALL convert the value to the internal GroupingDimension.ACTIVITY_CATEGORY enum and return separate time-series data for each activity category in the groupedTimeSeries field
 27. WHEN groupBy is 'ageCohort', THE API SHALL convert the value to the internal GroupingDimension.AGE_COHORT enum and return separate time-series data for each age cohort in the groupedTimeSeries field
 28. WHEN no groupBy parameter is provided, THE API SHALL return aggregate time-series data in the timeSeries field with groupedTimeSeries undefined
-29. WHEN groupBy is specified, THE API SHALL return an empty timeSeries array and populate the groupedTimeSeries object with activity type, category, or age cohort names as keys
+29. WHEN groupBy is specified, THE API SHALL return the aggregate time-series data in the timeSeries field, computed exactly as without groupBy, and populate the groupedTimeSeries object with activity type, category, or age cohort names as keys
+29a. THE API SHALL compute each group of groupedTimeSeries as an Independent_Group_Count; the aggregate timeSeries SHALL NOT be derived from the groups, since unique participants and unique activities are not additive across groups
 30. WHEN returning time-series data, THE API SHALL include unique participant counts, unique activity counts, and total participation counts for each time period
 31. WHEN groupBy is 'ageCohort', THE API SHALL calculate unique participant counts and total participation counts as discrete whole numbers for each age cohort
-32. WHEN groupBy is 'ageCohort', THE API SHALL calculate unique activity counts as fractional values based on the proportion of participants in each age cohort
-33. WHEN calculating fractional activity counts by age cohort, THE API SHALL evaluate each participant's age cohort historically at the evaluation date (the date of the time period being calculated)
+32. WHEN groupBy is 'ageCohort', THE API SHALL calculate a cohort's unique activity count as the whole number of distinct activities active in the period with at least one participant of that cohort whose participation overlaps the period (after the population filter)
+33. WHEN calculating unique activity counts by age cohort, THE API SHALL evaluate each participant's age cohort historically at the evaluation date (the date of the time period being calculated)
 34. WHEN a participant is associated with an activity spanning multiple time periods, THE API SHALL re-evaluate the participant's age cohort at each time period based on their dateOfBirth and the period's evaluation date
-35. WHEN an activity has 4 participants where 1 is a Youth and 3 are Junior Youth at a specific time period, THE API SHALL attribute 0.25 unique activities to the Youth cohort and 0.75 unique activities to the Junior Youth cohort for that period
-36. WHEN calculating fractional activity counts, THE API SHALL use the formula: (count of participants in cohort for activity) / (total count of participants in activity)
-37. WHEN an activity has participants with null dateOfBirth (Unknown cohort), THE API SHALL include those participants in the denominator when calculating fractional activity counts
+35. WHEN an activity has 4 participants where 1 is a Youth and 3 are Junior Youth at a specific time period, THE API SHALL count 1 unique activity for the Youth cohort and 1 unique activity for the Junior Youth cohort for that period, and 1 unique activity in the aggregate timeSeries
+36. WHEN an activity has no participant of a cohort in a period, THE API SHALL NOT count it for that cohort in that period; activities with no counted participants appear only in the aggregate timeSeries
+37. WHEN an activity has participants with null dateOfBirth, THE API SHALL count it for the Unknown cohort, as for any other cohort
 38. WHEN calculating age cohort for a participant at a specific time period, THE API SHALL use the period's evaluation date as the reference date for age calculation
 39. WHEN a time period is WEEK, THE API SHALL use the last day of the week as the evaluation date for age cohort calculation
 40. WHEN a time period is MONTH, THE API SHALL use the last day of the month as the evaluation date for age cohort calculation

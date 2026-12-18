@@ -3,6 +3,7 @@ import { AssignmentRepository } from '../../repositories/assignment.repository';
 import { ActivityRepository } from '../../repositories/activity.repository';
 import { ParticipantRepository } from '../../repositories/participant.repository';
 import { RoleRepository } from '../../repositories/role.repository';
+import { stub } from '../utils/stub';
 
 jest.mock('../../repositories/assignment.repository');
 jest.mock('../../repositories/activity.repository');
@@ -17,10 +18,10 @@ describe('AssignmentService', () => {
     let mockRoleRepo: jest.Mocked<RoleRepository>;
 
     beforeEach(() => {
-        mockAssignmentRepo = new AssignmentRepository(null as any) as jest.Mocked<AssignmentRepository>;
-        mockActivityRepo = new ActivityRepository(null as any) as jest.Mocked<ActivityRepository>;
-        mockParticipantRepo = new ParticipantRepository(null as any) as jest.Mocked<ParticipantRepository>;
-        mockRoleRepo = new RoleRepository(null as any) as jest.Mocked<RoleRepository>;
+        mockAssignmentRepo = new AssignmentRepository(stub()) as jest.Mocked<AssignmentRepository>;
+        mockActivityRepo = new ActivityRepository(stub()) as jest.Mocked<ActivityRepository>;
+        mockParticipantRepo = new ParticipantRepository(stub()) as jest.Mocked<ParticipantRepository>;
+        mockRoleRepo = new RoleRepository(stub()) as jest.Mocked<RoleRepository>;
 
         service = new AssignmentService(mockAssignmentRepo, mockActivityRepo, mockParticipantRepo, mockRoleRepo);
         jest.clearAllMocks();

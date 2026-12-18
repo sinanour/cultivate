@@ -1,6 +1,8 @@
 import { PrismaClient } from '@prisma/client';
 import { GeographicAreaRepository } from '../../repositories/geographic-area.repository';
 import { RoleDistributionQueryBuilder, RoleDistributionFilters, RawRoleDistributionResult } from './role-distribution-query-builder';
+import { logger } from '../../utils/logger';
+import { AppError } from '../../types/errors.types';
 
 export interface RoleDistributionWireFormat {
     data: Array<[number, number]>;  // [roleIndex, count]
@@ -51,20 +53,18 @@ export class RoleDistributionService {
 
             // Transform to wire format
             return this.transformToWireFormat(results, roleLookups);
-        } catch (error: any) {
-            console.error('Error fetching role distribution:', error);
+        } catch (error) {
+            logger.error('Error fetching role distribution:', error);
 
             // Re-throw authorization errors
-            if (error.code === 'GEOGRAPHIC_AUTHORIZATION_DENIED') {
+            if (error instanceof AppError && error.code === 'GEOGRAPHIC_AUTHORIZATION_DENIED') {
                 throw error;
             }
 
             // Wrap other errors
-            const wrappedError: any = new Error('Failed to fetch role distribution');
-            wrappedError.code = 'ROLE_DISTRIBUTION_ERROR';
-            wrappedError.statusCode = 500;
-            wrappedError.details = { originalError: error.message };
-            throw wrappedError;
+            throw new AppError('ROLE_DISTRIBUTION_ERROR', 'Failed to fetch role distribution', 500, {
+                originalError: error instanceof Error ? error.message : String(error),
+            });
         }
     }
 
@@ -88,10 +88,7 @@ export class RoleDistributionService {
 
                 // If no authorized areas remain, throw error
                 if (effectiveFilters.geographicAreaIds.length === 0) {
-                    const error: any = new Error('Access denied to requested geographic areas');
-                    error.code = 'GEOGRAPHIC_AUTHORIZATION_DENIED';
-                    error.statusCode = 403;
-                    throw error;
+                    throw new AppError('GEOGRAPHIC_AUTHORIZATION_DENIED', 'Access denied to requested geographic areas', 403);
                 }
 
                 // Expand to include descendants
@@ -133,11 +130,12 @@ export class RoleDistributionService {
      */
     private async executeQuery(
         sql: string,
-        parameters: any[]
+        parameters: unknown[]
     ): Promise<RawRoleDistributionResult[]> {
         try {
             // Execute query with positional parameters
-            const results = await this.prisma.$queryRawUnsafe<RawRoleDistributionResult[]>(
+            // PostgreSQL returns counts as bigint
+            const results = await this.prisma.$queryRawUnsafe<Array<{ roleId: string; assignmentCount: bigint | number }>>(
                 sql,
                 ...parameters
             );
@@ -147,10 +145,10 @@ export class RoleDistributionService {
                 roleId: row.roleId,
                 assignmentCount: typeof row.assignmentCount === 'bigint'
                     ? Number(row.assignmentCount)
-                    : row.assignmentCount as any,
+                    : row.assignmentCount,
             }));
         } catch (error) {
-            console.error('Role distribution query failed:', error);
+            logger.error('Role distribution query failed:', error);
             throw error;
         }
     }

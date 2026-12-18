@@ -1,3 +1,5 @@
+import { AuthenticatedRequest } from '../../types/express.types';
+import { NextFunction, Response } from 'express';
 import request from 'supertest';
 import express, { Application } from 'express';
 import { RoleRoutes } from '../../routes/role.routes';
@@ -8,6 +10,7 @@ import { AuditLoggingMiddleware } from '../../middleware/audit-logging.middlewar
 import { UserRepository } from '../../repositories/user.repository';
 import { createMockTokenPayload } from '../helpers/token-payload.helper';
 import { UserRole } from '@prisma/client';
+import { stub } from '../utils/stub';
 
 jest.mock('../../services/role.service');
 jest.mock('../../repositories/user.repository');
@@ -23,23 +26,23 @@ describe('RoleRoutes', () => {
         app = express();
         app.use(express.json());
 
-        mockService = new RoleService(null as any) as jest.Mocked<RoleService>;
-        const mockUserRepository = new UserRepository(null as any) as jest.Mocked<UserRepository>;
-        mockAuthMiddleware = new AuthMiddleware(null as any, mockUserRepository) as jest.Mocked<AuthMiddleware>;
+        mockService = new RoleService(stub()) as jest.Mocked<RoleService>;
+        const mockUserRepository = new UserRepository(stub()) as jest.Mocked<UserRepository>;
+        mockAuthMiddleware = new AuthMiddleware(stub(), mockUserRepository) as jest.Mocked<AuthMiddleware>;
         mockAuthzMiddleware = new AuthorizationMiddleware() as jest.Mocked<AuthorizationMiddleware>;
-        mockAuditMiddleware = new AuditLoggingMiddleware(null as any) as jest.Mocked<AuditLoggingMiddleware>;
+        mockAuditMiddleware = new AuditLoggingMiddleware(stub()) as jest.Mocked<AuditLoggingMiddleware>;
 
-        mockAuthMiddleware.authenticate = jest.fn().mockReturnValue((req: any, _res: any, next: any) => {
+        mockAuthMiddleware.authenticate = jest.fn().mockReturnValue((req: AuthenticatedRequest, _res: Response, next: NextFunction) => {
             req.user = createMockTokenPayload(UserRole.EDITOR);
             next();
         });
 
-        mockAuthzMiddleware.requireAuthenticated = jest.fn().mockReturnValue((_req: any, _res: any, next: any) => next());
-        mockAuthzMiddleware.requireEditor = jest.fn().mockReturnValue((_req: any, _res: any, next: any) => next());
-        mockAuthzMiddleware.requireAdmin = jest.fn().mockReturnValue((_req: any, _res: any, next: any) => next());
+        mockAuthzMiddleware.requireAuthenticated = jest.fn().mockReturnValue((_req: AuthenticatedRequest, _res: Response, next: NextFunction) => next());
+        mockAuthzMiddleware.requireEditor = jest.fn().mockReturnValue((_req: AuthenticatedRequest, _res: Response, next: NextFunction) => next());
+        mockAuthzMiddleware.requireAdmin = jest.fn().mockReturnValue((_req: AuthenticatedRequest, _res: Response, next: NextFunction) => next());
 
         // Mock audit logging middleware
-        mockAuditMiddleware.logEntityModification = jest.fn().mockReturnValue((_req: any, _res: any, next: any) => next());
+        mockAuditMiddleware.logEntityModification = jest.fn().mockReturnValue((_req: AuthenticatedRequest, _res: Response, next: NextFunction) => next());
 
         const routes = new RoleRoutes(mockService, mockAuthMiddleware, mockAuthzMiddleware, mockAuditMiddleware);
         app.use('/api/roles', routes.getRouter());

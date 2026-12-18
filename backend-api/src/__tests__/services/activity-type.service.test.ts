@@ -2,6 +2,7 @@ import { ActivityTypeService } from '../../services/activity-type.service';
 import { ActivityTypeRepository } from '../../repositories/activity-type.repository';
 import { ActivityCategoryRepository } from '../../repositories/activity-category.repository';
 import { createMockPrismaClient, MockPrismaClient } from '../utils/mock-prisma';
+import { stub } from '../utils/stub';
 
 describe('ActivityTypeService', () => {
     let service: ActivityTypeService;
@@ -27,7 +28,7 @@ describe('ActivityTypeService', () => {
                 { id: '1', name: "Children's Class", activityCategoryId: 'cultivate-1', isPredefined: false, createdAt: new Date(), updatedAt: new Date(), version: 1 },
                 { id: '2', name: 'Ruhi Book 01', activityCategoryId: 'cultivate-2', isPredefined: false, createdAt: new Date(), updatedAt: new Date(), version: 1 },
             ];
-            mockPrisma.activityType.findMany.mockResolvedValue(mockTypes as any);
+            mockPrisma.activityType.findMany.mockResolvedValue(mockTypes);
 
             const result = await service.getAllActivityTypes();
 
@@ -52,8 +53,8 @@ describe('ActivityTypeService', () => {
             const mockCategory = { id: 'cultivate-1', name: 'Study Circles', isPredefined: true, version: 1, createdAt: new Date(), updatedAt: new Date() };
 
             mockPrisma.activityType.findUnique.mockResolvedValue(null);
-            mockPrisma.activityCategory.findUnique.mockResolvedValue(mockCategory as any);
-            mockPrisma.activityType.create.mockResolvedValue({ ...mockType, activityCategory: mockCategory } as any);
+            mockPrisma.activityCategory.findUnique.mockResolvedValue(mockCategory);
+            mockPrisma.activityType.create.mockResolvedValue(stub({ ...mockType, activityCategory: mockCategory }));
 
             const result = await service.createActivityType(input);
 
@@ -75,7 +76,7 @@ describe('ActivityTypeService', () => {
             const input = { name: 'Ruhi Book 1', activityCategoryId: 'cultivate-1' };
             const existing = { id: '1', name: 'Ruhi Book 1', activityCategoryId: 'cultivate-1', createdAt: new Date(), updatedAt: new Date(), version: 1 };
 
-            mockPrisma.activityType.findUnique.mockResolvedValue(existing as any);
+            mockPrisma.activityType.findUnique.mockResolvedValue(stub(existing));
 
             await expect(service.createActivityType(input)).rejects.toThrow('already exists');
         });
@@ -103,9 +104,9 @@ describe('ActivityTypeService', () => {
             const existing = { id, name: 'Custom Type', activityCategoryId: 'cultivate-1', createdAt: new Date(), updatedAt: new Date(), version: 1, isPredefined: false };
             const updated = { ...existing, ...input, version: 2 };
 
-            mockPrisma.activityType.findUnique.mockResolvedValueOnce(existing as any); // First call for findById
+            mockPrisma.activityType.findUnique.mockResolvedValueOnce(existing); // First call for findById
             mockPrisma.activityType.findUnique.mockResolvedValueOnce(null); // Second call for findByName
-            mockPrisma.activityType.update.mockResolvedValue(updated as any);
+            mockPrisma.activityType.update.mockResolvedValue(updated);
 
             const result = await service.updateActivityType(id, input);
 
@@ -132,8 +133,8 @@ describe('ActivityTypeService', () => {
             const existing = { id, name: 'Old Name', activityCategoryId: 'cultivate-1', createdAt: new Date(), updatedAt: new Date(), version: 1, isPredefined: false };
             const duplicate = { id: '2', name: 'Ruhi Book 1', activityCategoryId: 'cultivate-2', createdAt: new Date(), updatedAt: new Date(), version: 1, isPredefined: false };
 
-            mockPrisma.activityType.findUnique.mockResolvedValueOnce(existing as any); // First call for findById
-            mockPrisma.activityType.findUnique.mockResolvedValueOnce(duplicate as any); // Second call for findByName
+            mockPrisma.activityType.findUnique.mockResolvedValueOnce(existing); // First call for findById
+            mockPrisma.activityType.findUnique.mockResolvedValueOnce(duplicate); // Second call for findByName
 
             await expect(service.updateActivityType(id, input)).rejects.toThrow('already exists');
         });
@@ -144,9 +145,9 @@ describe('ActivityTypeService', () => {
             const id = '1';
             const existing = { id, name: 'Custom Type', activityCategoryId: 'cultivate-1', createdAt: new Date(), updatedAt: new Date(), version: 1 };
 
-            mockPrisma.activityType.findUnique.mockResolvedValue(existing as any);
+            mockPrisma.activityType.findUnique.mockResolvedValue(stub(existing));
             mockPrisma.activity.count.mockResolvedValue(0);
-            mockPrisma.activityType.delete.mockResolvedValue(existing as any);
+            mockPrisma.activityType.delete.mockResolvedValue(stub(existing));
 
             await service.deleteActivityType(id);
 
@@ -163,7 +164,7 @@ describe('ActivityTypeService', () => {
             const id = '1';
             const existing = { id, name: 'Custom Type', activityCategoryId: 'cultivate-1', createdAt: new Date(), updatedAt: new Date(), version: 1 };
 
-            mockPrisma.activityType.findUnique.mockResolvedValue(existing as any);
+            mockPrisma.activityType.findUnique.mockResolvedValue(stub(existing));
             mockPrisma.activity.count.mockResolvedValue(5);
 
             await expect(service.deleteActivityType(id)).rejects.toThrow('reference');

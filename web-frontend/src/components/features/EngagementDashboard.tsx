@@ -24,7 +24,8 @@ import { parseEngagementWireFormat, type ParsedEngagementRow } from '../../utils
 import { parseRoleDistributionWireFormat } from '../../utils/roleDistributionParser';
 import { GroupedBarChart } from '../common/GroupedBarChart';
 import { CARTESIAN_CHART_I18N, PIE_CHART_I18N } from '../../utils/chart.constants';
-import { InteractiveLegend, useInteractiveLegend, type LegendItem } from '../common/InteractiveLegend';
+import { InteractiveLegend, type LegendItem } from '../common/InteractiveLegend';
+import { useInteractiveLegend } from '../../hooks/useInteractiveLegend';
 import { 
   FilterGroupingPanel, 
   type FilterGroupingState, 
@@ -478,24 +479,10 @@ export function EngagementDashboard({ runReportTrigger = 0, onLoadingChange }: E
     placeholderData: (previousData) => previousData, // Prevent flicker by keeping stale data visible while fetching
   });
   
-  // Track when geographic breakdown data actually changes (not just fetching)
-  // This counter increments when new data arrives, forcing chart to update
-  const [geoDataVersion, setGeoDataVersion] = useState(0);
-  const prevGeoDataRef = useRef<typeof geographicBreakdownResponse | undefined>(undefined);
-
-  useEffect(() => {
-    // Only increment version when data actually changes (not just when fetching starts)
-    if (!isGeographicBreakdownFetching && geographicBreakdownResponse !== prevGeoDataRef.current) {
-      prevGeoDataRef.current = geographicBreakdownResponse;
-      setGeoDataVersion(v => v + 1);
-    }
-  }, [geographicBreakdownResponse, isGeographicBreakdownFetching]);
-
-  // Memoize geographic breakdown data to ensure chart updates when data changes
-  // Include geoDataVersion to force update when new data arrives
+  // New data arrives as a new array, which is what updates the chart
   const geographicBreakdown = useMemo(() => {
     return geographicBreakdownResponse?.data || [];
-  }, [geographicBreakdownResponse?.data, geoDataVersion]);
+  }, [geographicBreakdownResponse?.data]);
 
   const geographicBreakdownPagination = useMemo(() => {
     return geographicBreakdownResponse?.pagination;

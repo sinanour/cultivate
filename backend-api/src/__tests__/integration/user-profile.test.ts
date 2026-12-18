@@ -45,7 +45,7 @@ describe('User Profile Management Integration Tests', () => {
       expect(profile.displayName).toBe('Test User');
       expect(profile.email).toContain('test-profile-');
       expect(profile.role).toBe(UserRole.EDITOR);
-      expect((profile as any).passwordHash).toBeUndefined();
+      expect(profile).not.toHaveProperty('passwordHash');
     });
 
     it('should throw error when user not found', async () => {
@@ -62,7 +62,7 @@ describe('User Profile Management Integration Tests', () => {
       });
 
       expect(updated.displayName).toBe('Updated Name');
-      expect((updated as any).passwordHash).toBeUndefined();
+      expect(updated).not.toHaveProperty('passwordHash');
 
       // Verify in database
       const user = await prisma.user.findUnique({ where: { id: testUserId } });
@@ -92,7 +92,7 @@ describe('User Profile Management Integration Tests', () => {
         newPassword: 'newpassword456',
       });
 
-      expect((updated as any).passwordHash).toBeUndefined();
+      expect(updated).not.toHaveProperty('passwordHash');
 
       // Verify new password works
       const user = await prisma.user.findUnique({ where: { id: testUserId } });
@@ -121,8 +121,8 @@ describe('User Profile Management Integration Tests', () => {
           currentPassword: 'wrongpassword',
           newPassword: 'newpassword456',
         });
-      } catch (error: any) {
-        expect(error.code).toBe('INVALID_CURRENT_PASSWORD');
+      } catch (error) {
+        expect(error).toMatchObject({ code: 'INVALID_CURRENT_PASSWORD' });
       }
     });
 
@@ -138,8 +138,8 @@ describe('User Profile Management Integration Tests', () => {
         await userService.updateCurrentUserProfile(testUserId, {
           newPassword: 'newpassword456',
         });
-      } catch (error: any) {
-        expect(error.code).toBe('INVALID_CURRENT_PASSWORD');
+      } catch (error) {
+        expect(error).toMatchObject({ code: 'INVALID_CURRENT_PASSWORD' });
       }
     });
 
@@ -203,7 +203,7 @@ describe('User Profile Management Integration Tests', () => {
       const updated = await userService.updateCurrentUserPreferences(testUserId, { theme: ThemePreference.DARK });
 
       expect(updated.theme).toBe(ThemePreference.DARK);
-      expect((updated as any).passwordHash).toBeUndefined();
+      expect(updated).not.toHaveProperty('passwordHash');
       const after = await prisma.user.findUniqueOrThrow({ where: { id: testUserId } });
       expect(after.theme).toBe(ThemePreference.DARK);
       expect(after.displayName).toBe(before.displayName);

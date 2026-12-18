@@ -1,5 +1,5 @@
-import { PrismaClient, VenueType } from '@prisma/client';
-import { livingFilter } from '../utils/age-cohort.utils';
+import { PrismaClient, VenueType, Prisma } from '@prisma/client';
+import { calculateReferenceDate, livingFilter } from '../utils/age-cohort.utils';
 import { assignmentPeriodIncludes, getActivityReferenceDate } from '../utils/assignment-period.utils';
 import { GeographicAuthorizationService, AccessLevel } from './geographic-authorization.service';
 import { ActivityStatus } from '../utils/constants';
@@ -9,6 +9,7 @@ import {
     ParticipantHomeMarkerRow
 } from '../utils/participant-home-marker-query-builder';
 import { GeographicFilteringService } from './geographic-filtering.service';
+import { logger } from '../utils/logger';
 
 export interface PaginationMetadata {
     page: number;
@@ -72,8 +73,8 @@ export interface VenuePopupContent {
  */
 interface ActivityMarkerRow {
     id: string;
-    latitude: any; // Prisma Decimal type
-    longitude: any; // Prisma Decimal type
+    latitude: Prisma.Decimal;
+    longitude: Prisma.Decimal;
     activityTypeId: string;
     activityCategoryId: string;
     total_count: bigint; // PostgreSQL COUNT returns bigint
@@ -167,7 +168,6 @@ export class MapDataService {
         // Calculate reference date for age cohort filtering
         // Reference date = minimum of (current date, filter endDate)
         // Note: Activity endDate is handled conservatively in the query
-        const { calculateReferenceDate } = require('../utils/age-cohort.utils');
         const referenceDate = calculateReferenceDate(
             new Date(),
             null, // Conservative: don't use activity endDate in query building
@@ -196,7 +196,7 @@ export class MapDataService {
 
         // Log performance in development
         if (process.env.NODE_ENV === 'development') {
-            console.log(`[MapData] Activity markers query completed:`, {
+            logger.info(`[MapData] Activity markers query completed:`, {
                 variant,
                 executionTime: `${executionTime}ms`,
                 rowsReturned: results.length,
@@ -361,7 +361,6 @@ export class MapDataService {
 
         // Calculate reference date for age cohort filtering and for leaving out the deceased
         // Reference date = minimum of (current date, filter endDate)
-        const { calculateReferenceDate } = require('../utils/age-cohort.utils');
         const referenceDate = calculateReferenceDate(
             new Date(),
             null, // No activity endDate for participant homes
@@ -397,7 +396,7 @@ export class MapDataService {
 
         // Log performance in development
         if (process.env.NODE_ENV === 'development') {
-            console.log(`[MapData] Participant home markers query completed:`, {
+            logger.info(`[MapData] Participant home markers query completed:`, {
                 variant: queryBuilder.getVariant(),
                 executionTime: `${executionTime}ms`,
                 venuesReturned: results.length,
@@ -546,7 +545,7 @@ export class MapDataService {
         }
 
         // Build venue where clause
-        const venueWhere: any = {
+        const venueWhere: Prisma.VenueWhereInput = {
             // Must have coordinates
             latitude: { not: null },
             longitude: { not: null },
@@ -721,7 +720,7 @@ export class MapDataService {
      * Build coordinate filter for bounding box
      * Handles international date line crossing
      */
-    private buildCoordinateFilter(boundingBox: BoundingBox): any {
+    private buildCoordinateFilter(boundingBox: BoundingBox): Prisma.VenueWhereInput {
         const { minLat, maxLat, minLon, maxLon } = boundingBox;
 
         // Check if bounding box crosses international date line

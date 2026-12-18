@@ -33,7 +33,7 @@ describe('GeocodingService', () => {
                 status: 200,
                 statusText: 'OK',
                 headers: {},
-                config: {} as any
+                config: {}
             };
 
             mockedAxios.get.mockResolvedValue(mockResponse);
@@ -72,7 +72,7 @@ describe('GeocodingService', () => {
                 status: 200,
                 statusText: 'OK',
                 headers: {},
-                config: {} as any
+                config: {}
             };
 
             mockedAxios.get.mockResolvedValue(mockResponse);
@@ -198,7 +198,7 @@ describe('GeocodingService', () => {
                 status: 200,
                 statusText: 'OK',
                 headers: {},
-                config: {} as any
+                config: {}
             };
 
             mockedAxios.get.mockResolvedValue(mockResponse);

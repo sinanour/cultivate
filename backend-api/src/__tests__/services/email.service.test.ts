@@ -5,7 +5,7 @@ jest.mock('nodemailer');
 
 describe('EmailService', () => {
     let emailService: EmailService;
-    let mockTransporter: any;
+    let mockTransporter: { sendMail: jest.Mock };
 
     beforeEach(() => {
         mockTransporter = {

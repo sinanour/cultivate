@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import Modal from '@cloudscape-design/components/modal';
 import Box from '@cloudscape-design/components/box';
 import SpaceBetween from '@cloudscape-design/components/space-between';
@@ -17,15 +17,18 @@ interface ActivityCategoryFormProps {
 }
 
 export function ActivityCategoryForm({ category, onClose, onSuccess }: ActivityCategoryFormProps) {
-    const [name, setName] = useState('');
+    const [name, setName] = useState(category?.name ?? '');
     const [nameError, setNameError] = useState('');
+    const [shownCategory, setShownCategory] = useState(category);
     const { showNotification } = useNotification();
 
-    useEffect(() => {
+    // Switching to another category fills in its name while rendering, so the old value never shows
+    if (category !== shownCategory) {
+        setShownCategory(category);
         if (category) {
             setName(category.name);
         }
-    }, [category]);
+    }
 
     const createMutation = useMutation({
         mutationFn: (data: { name: string }) => activityCategoryService.createActivityCategory(data),

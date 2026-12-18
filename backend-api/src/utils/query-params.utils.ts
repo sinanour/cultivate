@@ -2,7 +2,7 @@
  * Normalizes a query parameter that should be an array.
  * Handles single values, multiple values, and comma-separated values.
  * 
- * @param param - The query parameter value (string, string[], or undefined)
+ * @param param - The query parameter value: a string or a list of them; anything else counts as absent
  * @returns Array of strings, or undefined if param is undefined
  * 
  * @example
@@ -12,20 +12,32 @@
  * normalizeArrayParam('abc123,def456') // → ['abc123', 'def456']
  * normalizeArrayParam(['abc123', 'def456,ghi789']) // → ['abc123', 'def456', 'ghi789']
  */
-export function normalizeArrayParam(param: string | string[] | undefined): string[] | undefined {
+export function normalizeArrayParam(param: unknown): string[] | undefined {
     if (param === undefined || param === null) {
         return undefined;
     }
 
     if (Array.isArray(param)) {
         // Already an array - flatten any comma-separated values
-        const flattened = param.flatMap(p => p.split(',').map(s => s.trim())).filter(s => s.length > 0);
+        const flattened = param.flatMap(p => String(p).split(',').map(s => s.trim())).filter(s => s.length > 0);
         return flattened.length > 0 ? flattened : undefined;
+    }
+
+    if (typeof param !== 'string') {
+        return undefined;
     }
 
     // Single string - check if it's comma-separated
     const values = param.split(',').map(s => s.trim()).filter(s => s.length > 0);
     return values.length > 0 ? values : undefined;
+}
+
+/**
+ * A query or filter parameter that should be a single string, such as a date; repeated or nested values count as
+ * absent.
+ */
+export function stringParam(param: unknown): string | undefined {
+    return typeof param === 'string' && param.length > 0 ? param : undefined;
 }
 
 /**
@@ -40,14 +52,14 @@ export function normalizeArrayParam(param: string | string[] | undefined): strin
  * parseIntegerParam(undefined, 'page') // → { value: undefined }
  */
 export function parseIntegerParam(
-    value: any,
+    value: unknown,
     paramName: string
 ): { value?: number; error?: string } {
     if (value === undefined || value === null) {
         return { value: undefined };
     }
 
-    const parsed = parseInt(value as string, 10);
+    const parsed = parseInt(String(value), 10);
     if (isNaN(parsed)) {
         return { error: `${paramName} must be a valid integer` };
     }
@@ -87,7 +99,7 @@ export interface PaginationParseResult {
  * parsePaginationParams({ page: '0' }) // → { pagination: {}, errors: ['Page must be >= 1'] }
  */
 export function parsePaginationParams(
-    query: Record<string, any>
+    query: Record<string, unknown>
 ): PaginationParseResult {
     const errors: string[] = [];
     const pagination: PaginationParams = {};

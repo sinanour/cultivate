@@ -77,7 +77,7 @@ export class ParticipantMergeService implements MergeService<Participant> {
     reconciledFields: Partial<Participant>
   ): Promise<void> {
     // Remove fields that shouldn't be updated
-    const { id, createdAt, updatedAt, version, ...updateData } = reconciledFields as any;
+    const { id, createdAt, updatedAt, version, ...updateData } = reconciledFields;
 
     await tx.participant.update({
       where: { id: destinationId },

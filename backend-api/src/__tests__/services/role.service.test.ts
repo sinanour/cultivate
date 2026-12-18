@@ -1,5 +1,6 @@
 import { RoleService } from '../../services/role.service';
 import { RoleRepository } from '../../repositories/role.repository';
+import { stub } from '../utils/stub';
 
 jest.mock('../../repositories/role.repository');
 
@@ -8,7 +9,7 @@ describe('RoleService', () => {
     let mockRepository: jest.Mocked<RoleRepository>;
 
     beforeEach(() => {
-        mockRepository = new RoleRepository(null as any) as jest.Mocked<RoleRepository>;
+        mockRepository = new RoleRepository(stub()) as jest.Mocked<RoleRepository>;
         service = new RoleService(mockRepository);
         jest.clearAllMocks();
     });

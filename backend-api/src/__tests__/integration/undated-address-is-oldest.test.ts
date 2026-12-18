@@ -31,7 +31,7 @@ describe('an undated address is older than any dated one', () => {
     };
 
     it("in a venue's list of residents", async () => {
-        const residents = async (venueId: string) => (await get(`venues/${venueId}/participants`)).data.map((p: any) => p.id).sort();
+        const residents = async (venueId: string) => (await get(`venues/${venueId}/participants`)).data.map((p: { id: string }) => p.id).sort();
         expect(await residents(f.venueA)).toEqual([]);
         expect(await residents(f.venueB)).toEqual([f.pA, f.pB].sort());
     });
@@ -44,7 +44,7 @@ describe('an undated address is older than any dated one', () => {
 
     it('in the homes on the map, even when the filter leaves out the newer address', async () => {
         const homes = async (query: Record<string, string>) =>
-            (await get('map/participant-homes', query)).data.map((m: any) => [m.venueId, m.participantCount]);
+            (await get('map/participant-homes', query)).data.map((m: { venueId: string; participantCount: number }) => [m.venueId, m.participantCount]);
         expect(await homes({ geographicAreaIds: f.cityA })).toEqual([]);
         expect(await homes({ geographicAreaIds: f.cityB })).toEqual([[f.venueB, 2]]);
 

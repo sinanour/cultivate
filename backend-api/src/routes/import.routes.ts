@@ -11,6 +11,7 @@ import { AuthenticatedRequest } from '../types/express.types';
 import { ValidationError } from '../types/errors.types';
 import { extractAuthorizationContext } from '../utils/auth.utils';
 import { ImportRunRequest, ImportRunSchema } from '../utils/import.schemas';
+import { logger } from '../utils/logger';
 
 /** Largest file the parse endpoint accepts. */
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -86,7 +87,7 @@ export class ImportRoutes {
                             entityId: 'import',
                             details: { rowType: body.rowType, rows: report.summary, counts: report.counts, mapping: body.mapping, headers: body.headers },
                         })
-                        .catch((error) => console.error('Failed to create audit log:', error));
+                        .catch((error) => logger.error('Failed to create audit log:', error));
                 }
                 return report;
             })

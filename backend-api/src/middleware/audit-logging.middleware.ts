@@ -2,6 +2,7 @@ import { Response, NextFunction } from 'express';
 import * as jwt from 'jsonwebtoken';
 import { AuditLogRepository } from '../repositories/audit-log.repository';
 import { AuthenticatedRequest } from '../types/express.types';
+import { logger } from '../utils/logger';
 
 export class AuditLoggingMiddleware {
     constructor(private auditLogRepository: AuditLogRepository) { }
@@ -11,7 +12,7 @@ export class AuditLoggingMiddleware {
         return async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
             const originalSend = res.send.bind(res);
 
-            res.send = ((data: any): Response => {
+            res.send = ((data?: unknown): Response => {
                 res.send = originalSend;
 
                 if (res.statusCode >= 200 && res.statusCode < 300 && req.user) {
@@ -33,13 +34,13 @@ export class AuditLoggingMiddleware {
                                 },
                             });
                         } catch (error) {
-                            console.error('Failed to create audit log:', error);
+                            logger.error('Failed to create audit log:', error);
                         }
                     })();
                 }
 
                 return originalSend(data);
-            }) as any;
+            });
 
             next();
         };
@@ -50,7 +51,7 @@ export class AuditLoggingMiddleware {
         return async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
             const originalSend = res.send.bind(res);
 
-            res.send = ((data: any): Response => {
+            res.send = ((data?: unknown): Response => {
                 res.send = originalSend;
 
                 if (res.statusCode >= 200 && res.statusCode < 300) {
@@ -64,7 +65,7 @@ export class AuditLoggingMiddleware {
                                     const responseData = typeof data === 'string' ? JSON.parse(data) : data;
                                     userId = responseData?.data?.user?.id;
                                 } catch (parseError) {
-                                    console.warn('Failed to parse login response for audit logging:', parseError);
+                                    logger.warn('Failed to parse login response for audit logging:', parseError);
                                 }
                             } else if (eventType === 'REFRESH') {
                                 // For REFRESH, extract userId from refresh token in request body
@@ -72,11 +73,11 @@ export class AuditLoggingMiddleware {
                                     const { refreshToken } = req.body;
                                     if (refreshToken) {
                                         // Decode without verification (just to get userId for logging)
-                                        const decoded = jwt.decode(refreshToken) as any;
-                                        userId = decoded?.userId;
+                                        const decoded = jwt.decode(refreshToken);
+                                        if (decoded && typeof decoded === 'object') userId = decoded.userId;
                                     }
                                 } catch (decodeError) {
-                                    console.warn('Failed to decode refresh token for audit logging:', decodeError);
+                                    logger.warn('Failed to decode refresh token for audit logging:', decodeError);
                                 }
                             } else {
                                 // For LOGOUT, user is already authenticated
@@ -97,16 +98,16 @@ export class AuditLoggingMiddleware {
                                     },
                                 });
                             } else {
-                                console.warn(`Unable to determine userId for ${eventType} audit log`);
+                                logger.warn(`Unable to determine userId for ${eventType} audit log`);
                             }
                         } catch (error) {
-                            console.error('Failed to create audit log:', error);
+                            logger.error('Failed to create audit log:', error);
                         }
                     })();
                 }
 
                 return originalSend(data);
-            }) as any;
+            });
 
             next();
         };
@@ -117,7 +118,7 @@ export class AuditLoggingMiddleware {
         return async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
             const originalSend = res.send.bind(res);
 
-            res.send = ((data: any): Response => {
+            res.send = ((data?: unknown): Response => {
                 res.send = originalSend;
 
                 if (res.statusCode >= 200 && res.statusCode < 300 && req.user && req.body.role) {
@@ -135,13 +136,13 @@ export class AuditLoggingMiddleware {
                                 },
                             });
                         } catch (error) {
-                            console.error('Failed to create audit log:', error);
+                            logger.error('Failed to create audit log:', error);
                         }
                     })();
                 }
 
                 return originalSend(data);
-            }) as any;
+            });
 
             next();
         };

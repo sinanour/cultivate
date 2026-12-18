@@ -175,7 +175,7 @@ describe('Query Parameter Utilities', () => {
         });
 
         it('should return undefined for null input', () => {
-            expect(normalizeArrayParam(null as any)).toBeUndefined();
+            expect(normalizeArrayParam(null)).toBeUndefined();
         });
 
         it('should wrap single string in array', () => {

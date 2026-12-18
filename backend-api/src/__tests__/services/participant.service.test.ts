@@ -3,6 +3,7 @@ import { ParticipantRepository } from '../../repositories/participant.repository
 import { ParticipantAddressHistoryRepository } from '../../repositories/participant-address-history.repository';
 import { GeographicAuthorizationService } from '../../services/geographic-authorization.service';
 import { PrismaClient } from '@prisma/client';
+import { stub } from '../utils/stub';
 
 jest.mock('../../repositories/participant.repository');
 jest.mock('../../repositories/participant-address-history.repository');
@@ -17,9 +18,9 @@ describe('ParticipantService', () => {
     let mockPrisma: jest.Mocked<PrismaClient>;
 
     beforeEach(() => {
-        mockParticipantRepo = new ParticipantRepository(null as any) as jest.Mocked<ParticipantRepository>;
-        mockAddressHistoryRepo = new ParticipantAddressHistoryRepository(null as any) as jest.Mocked<ParticipantAddressHistoryRepository>;
-        mockGeographicAuthService = new GeographicAuthorizationService(null as any, null as any, null as any) as jest.Mocked<GeographicAuthorizationService>;
+        mockParticipantRepo = new ParticipantRepository(stub()) as jest.Mocked<ParticipantRepository>;
+        mockAddressHistoryRepo = new ParticipantAddressHistoryRepository(stub()) as jest.Mocked<ParticipantAddressHistoryRepository>;
+        mockGeographicAuthService = new GeographicAuthorizationService(stub(), stub(), stub()) as jest.Mocked<GeographicAuthorizationService>;
 
         const mockTx = {
             participant: {
@@ -31,18 +32,18 @@ describe('ParticipantService', () => {
             },
         };
 
-        mockPrisma = {
+        mockPrisma = stub({
             $transaction: jest.fn().mockImplementation(async (callback) => {
                 return await callback(mockTx);
             }),
-            venue: {
+            venue: stub({
                 findUnique: jest.fn(),
-            },
-        } as any;
+            }),
+        });
 
-        const mockAssignmentRepo = {} as any;
+        const mockAssignmentRepo = {};
 
-        service = new ParticipantService(mockParticipantRepo, mockAddressHistoryRepo, mockAssignmentRepo, mockPrisma, mockGeographicAuthService);
+        service = new ParticipantService(mockParticipantRepo, mockAddressHistoryRepo, stub(mockAssignmentRepo), mockPrisma, mockGeographicAuthService);
         jest.clearAllMocks();
     });
 

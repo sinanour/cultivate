@@ -315,7 +315,7 @@ describe('Activity Role and Age Cohort Filtering Integration Tests', () => {
       expect(response.body.success).toBe(true);
       expect(response.body.data).toBeInstanceOf(Array);
 
-      const activityIds = response.body.data.map((a: any) => a.id);
+      const activityIds = response.body.data.map((a: { id: string }) => a.id);
       expect(activityIds).toContain(activity1Id); // Youth Tutor
       expect(activityIds).toContain(activity3Id); // Adult Tutor
       expect(activityIds).toContain(activity5Id); // Completed Youth Tutor
@@ -330,7 +330,7 @@ describe('Activity Role and Age Cohort Filtering Integration Tests', () => {
         .expect(200);
 
       expect(response.body.success).toBe(true);
-      const activityIds = response.body.data.map((a: any) => a.id);
+      const activityIds = response.body.data.map((a: { id: string }) => a.id);
 
       // Should include activities with Tutors OR Teachers
       expect(activityIds).toContain(activity1Id); // Youth Tutor
@@ -362,7 +362,7 @@ describe('Activity Role and Age Cohort Filtering Integration Tests', () => {
         .expect(200);
 
       expect(response.body.success).toBe(true);
-      const activityIds = response.body.data.map((a: any) => a.id);
+      const activityIds = response.body.data.map((a: { id: string }) => a.id);
 
       expect(activityIds).toContain(activity1Id); // Youth Tutor
       expect(activityIds).toContain(activity5Id); // Completed Youth Tutor
@@ -378,7 +378,7 @@ describe('Activity Role and Age Cohort Filtering Integration Tests', () => {
         .expect(200);
 
       expect(response.body.success).toBe(true);
-      const activityIds = response.body.data.map((a: any) => a.id);
+      const activityIds = response.body.data.map((a: { id: string }) => a.id);
 
       // Should include activities with Youth OR Junior Youth participants
       expect(activityIds).toContain(activity1Id); // Youth Tutor
@@ -395,7 +395,7 @@ describe('Activity Role and Age Cohort Filtering Integration Tests', () => {
         .expect(200);
 
       expect(response.body.success).toBe(true);
-      const activityIds = response.body.data.map((a: any) => a.id);
+      const activityIds = response.body.data.map((a: { id: string }) => a.id);
 
       expect(activityIds).toContain(activity4Id); // Unknown Age Participant
       expect(activityIds).not.toContain(activity1Id); // Youth
@@ -412,7 +412,7 @@ describe('Activity Role and Age Cohort Filtering Integration Tests', () => {
         .expect(200);
 
       expect(response.body.success).toBe(true);
-      const activityIds = response.body.data.map((a: any) => a.id);
+      const activityIds = response.body.data.map((a: { id: string }) => a.id);
 
       // Should include activities with participants who were Youth on 2025-06-30
       expect(activityIds).toContain(activity1Id); // Youth on 2025-06-30
@@ -428,7 +428,7 @@ describe('Activity Role and Age Cohort Filtering Integration Tests', () => {
         .expect(200);
 
       expect(response.body.success).toBe(true);
-      const activityIds = response.body.data.map((a: any) => a.id);
+      const activityIds = response.body.data.map((a: { id: string }) => a.id);
 
       // Should only include activities with Youth Tutors
       expect(activityIds).toContain(activity1Id); // Youth Tutor
@@ -438,6 +438,37 @@ describe('Activity Role and Age Cohort Filtering Integration Tests', () => {
       expect(activityIds).not.toContain(activity4Id); // Unknown Age Participant
     });
 
+    it('should apply both a population and an age cohort filter', async () => {
+      // Only the youth is in the population
+      const population = await prisma.population.create({ data: { name: `Activity Filtering Population ${Date.now()}` } });
+      await prisma.participantPopulation.create({
+        data: { participantId: youthParticipant1Id, populationId: population.id },
+      });
+
+      try {
+        const juniorYouthInPopulation = await request(app)
+          .get(`/api/v1/activities?filter[populationIds]=${population.id}&filter[ageCohorts]=Junior Youth`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .expect(200);
+        const juniorYouthIds = juniorYouthInPopulation.body.data.map((a: { id: string }) => a.id);
+        // The junior youth's activity has nobody in the population, and the youth is not a junior youth
+        expect(juniorYouthIds).not.toContain(activity2Id);
+        expect(juniorYouthIds).not.toContain(activity1Id);
+
+        const youthInPopulation = await request(app)
+          .get(`/api/v1/activities?filter[populationIds]=${population.id}&filter[ageCohorts]=Youth`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .expect(200);
+        const youthIds = youthInPopulation.body.data.map((a: { id: string }) => a.id);
+        expect(youthIds).toContain(activity1Id);
+        expect(youthIds).not.toContain(activity2Id);
+        expect(youthIds).not.toContain(activity3Id);
+      } finally {
+        await prisma.participantPopulation.deleteMany({ where: { populationId: population.id } });
+        await prisma.population.delete({ where: { id: population.id } });
+      }
+    });
+
     it('should combine role, age cohort, and activity type filters with AND logic', async () => {
       const response = await request(app)
         .get(`/api/v1/activities?filter[roleIds]=${tutorRoleId}&filter[ageCohorts]=Youth&filter[activityTypeIds]=${testActivityTypeId}`)
@@ -445,7 +476,7 @@ describe('Activity Role and Age Cohort Filtering Integration Tests', () => {
         .expect(200);
 
       expect(response.body.success).toBe(true);
-      const activityIds = response.body.data.map((a: any) => a.id);
+      const activityIds = response.body.data.map((a: { id: string }) => a.id);
 
       // Should include activities matching ALL criteria
       expect(activityIds).toContain(activity1Id); // Youth Tutor of correct type
@@ -455,8 +486,9 @@ describe('Activity Role and Age Cohort Filtering Integration Tests', () => {
 
   describe('Pagination with Participant Filters', () => {
     it('should return correct total count with role filter', async () => {
+      // Scoped to this suite's geographic area: Tutor and Youth are shared, and suites running in parallel add their own matching activities
       const response = await request(app)
-        .get(`/api/v1/activities?filter[roleIds]=${tutorRoleId}&page=1&limit=10`)
+        .get(`/api/v1/activities?filter[roleIds]=${tutorRoleId}&geographicAreaId=${testGeographicAreaId}&page=1&limit=10`)
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(200);
 
@@ -469,7 +501,7 @@ describe('Activity Role and Age Cohort Filtering Integration Tests', () => {
 
     it('should return correct total count with age cohort filter', async () => {
       const response = await request(app)
-        .get('/api/v1/activities?filter[ageCohorts]=Youth&page=1&limit=10')
+        .get(`/api/v1/activities?filter[ageCohorts]=Youth&geographicAreaId=${testGeographicAreaId}&page=1&limit=10`)
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(200);
 
@@ -526,7 +558,7 @@ describe('Activity Role and Age Cohort Filtering Integration Tests', () => {
         .expect(200);
 
       expect(response.body.success).toBe(true);
-      const activityIds = response.body.data.map((a: any) => a.id);
+      const activityIds = response.body.data.map((a: { id: string }) => a.id);
 
       // Activity1 should appear only once, not twice
       const activity1Count = activityIds.filter((id: string) => id === activity1Id).length;

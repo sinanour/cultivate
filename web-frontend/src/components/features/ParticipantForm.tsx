@@ -407,7 +407,7 @@ export function ParticipantForm({ participant, onSuccess, onCancel }: Participan
     try {
       await ParticipantAddressHistoryService.deleteAddressHistory(participant.id, addressId);
       setAddressHistory(prev => prev.filter(a => a.id !== addressId));
-    } catch (err) {
+    } catch {
       setError('Failed to remove address history record');
     }
   };
@@ -469,7 +469,7 @@ export function ParticipantForm({ participant, onSuccess, onCancel }: Participan
         );
         setAddressHistory(prev => prev.map(a => a.id === editingAddress.id ? updated : a));
         setShowAddressForm(false);
-      } catch (err) {
+      } catch {
         setError('Failed to update address history record');
       }
     } else if (participant) {
@@ -481,7 +481,7 @@ export function ParticipantForm({ participant, onSuccess, onCancel }: Participan
         );
         setAddressHistory(prev => [...prev, created]);
         setShowAddressForm(false);
-      } catch (err) {
+      } catch {
         setError('Failed to create address history record');
       }
     } else {
@@ -499,7 +499,7 @@ export function ParticipantForm({ participant, onSuccess, onCancel }: Participan
         };
         setAddressHistory(prev => [...prev, tempAddress]);
         setShowAddressForm(false);
-      } catch (err) {
+      } catch {
         setError('Failed to fetch venue details');
       }
     }

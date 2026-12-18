@@ -290,7 +290,7 @@ export function GeographicAreaForm({ geographicArea, onSuccess, onCancel }: Geog
     } else {
       try {
         await createMutation.mutateAsync(data);
-      } catch (err: any) {
+      } catch {
         setBypassNavigationGuard(false);
       }
     }

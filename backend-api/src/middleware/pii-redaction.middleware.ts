@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { PIIRedactionService } from '../services/pii-redaction.service';
 import { UserRole } from '@prisma/client';
+import { AuthenticatedRequest } from '../types/express.types';
 
 /**
  * Middleware that intercepts API responses and applies PII redaction
@@ -21,9 +22,9 @@ export class PIIRedactionMiddleware {
             const redactionService = this.piiRedactionService;
 
             // Override res.json to apply redaction
-            res.json = function (data: any): Response {
+            res.json = function (data: unknown): Response {
                 // Extract user role from request (set by auth middleware)
-                const userRole = (req as any).user?.role as UserRole | undefined;
+                const userRole = (req as AuthenticatedRequest).user?.role;
 
                 // Apply redaction if user has PII_RESTRICTED role
                 if (userRole === UserRole.PII_RESTRICTED) {

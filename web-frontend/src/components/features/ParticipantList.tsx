@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback, useEffect } from "react";
+import React, { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import Box from "@cloudscape-design/components/box";
@@ -158,10 +158,11 @@ export function ParticipantList() {
     [columnFilterProperties],
   );
 
-  // Pre-populate cache when filter tokens are restored from URL
+  // Pre-populate cache when filter tokens are restored from URL: those are the tokens of the first render
+  const restoredTokens = useRef(propertyFilterQuery.tokens);
   useEffect(() => {
     const populateCache = async () => {
-      if (!propertyFilterQuery.tokens.some((t) => t.propertyKey === "role")) {
+      if (!restoredTokens.current.some((t) => t.propertyKey === "role")) {
         return;
       }
 

@@ -2,6 +2,7 @@ import { VenueService } from '../../services/venue.service';
 import { VenueRepository } from '../../repositories/venue.repository';
 import { GeographicAreaRepository } from '../../repositories/geographic-area.repository';
 import { GeographicAuthorizationService } from '../../services/geographic-authorization.service';
+import { stub } from '../utils/stub';
 
 jest.mock('../../repositories/venue.repository');
 jest.mock('../../repositories/geographic-area.repository');
@@ -14,10 +15,10 @@ describe('VenueService', () => {
     let mockGeographicAuthService: jest.Mocked<GeographicAuthorizationService>;
 
     beforeEach(() => {
-        mockVenueRepo = new VenueRepository(null as any) as jest.Mocked<VenueRepository>;
-        mockGeoRepo = new GeographicAreaRepository(null as any) as jest.Mocked<GeographicAreaRepository>;
-        mockGeographicAuthService = new GeographicAuthorizationService(null as any, null as any, null as any) as jest.Mocked<GeographicAuthorizationService>;
-        service = new VenueService(mockVenueRepo, mockGeoRepo, mockGeographicAuthService, null as any);
+        mockVenueRepo = new VenueRepository(stub()) as jest.Mocked<VenueRepository>;
+        mockGeoRepo = new GeographicAreaRepository(stub()) as jest.Mocked<GeographicAreaRepository>;
+        mockGeographicAuthService = new GeographicAuthorizationService(stub(), stub(), stub()) as jest.Mocked<GeographicAuthorizationService>;
+        service = new VenueService(mockVenueRepo, mockGeoRepo, mockGeographicAuthService, stub());
         jest.clearAllMocks();
     });
 

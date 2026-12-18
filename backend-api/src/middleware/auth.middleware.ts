@@ -43,7 +43,7 @@ export class AuthMiddleware {
                   const payload = this.authService.validateAccessToken(token);
 
                   // CRITICAL: Reject password reset tokens for regular API access
-                  if ('purpose' in payload && (payload as any).purpose === 'password_reset') {
+                  if ('purpose' in payload && (payload).purpose === 'password_reset') {
                       return res.status(403).json({
                           code: 'FORBIDDEN',
                           message: 'Password reset tokens cannot be used for API access',
@@ -83,14 +83,14 @@ export class AuthMiddleware {
                   };
 
                   next();
-              } catch (error) {
+              } catch {
                   return res.status(401).json({
                       code: 'UNAUTHORIZED',
                       message: 'Invalid or expired token',
                       details: {},
                   });
               }
-          } catch (error) {
+          } catch {
               return res.status(401).json({
                   code: 'UNAUTHORIZED',
                   message: 'Authentication failed',

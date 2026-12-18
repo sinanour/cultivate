@@ -13,12 +13,12 @@ export interface RoleDistributionFilters {
 
 export interface QueryResult {
     sql: string;
-    parameters: any[];  // Positional parameters array
+    parameters: unknown[];  // Positional parameters array
 }
 
 export interface RawRoleDistributionResult {
     roleId: string;
-    assignmentCount: bigint;
+    assignmentCount: number;
 }
 
 /**
@@ -31,7 +31,7 @@ export class RoleDistributionQueryBuilder {
      * Builds the main role distribution query with CTEs
      */
     buildRoleDistributionQuery(filters: RoleDistributionFilters): QueryResult {
-        const parameters: any[] = [];
+        const parameters: unknown[] = [];
         let paramIndex = 1;
 
         // Build filtered_activities CTE
@@ -61,7 +61,7 @@ ORDER BY rc.assignment_count DESC`;
      */
     private buildFilteredActivitiesCTE(
         filters: RoleDistributionFilters,
-        parameters: any[],
+        parameters: unknown[],
         startIndex: number
     ): { cte: string; dateRangeExprs?: { start: string; end: string } } {
         const { startDate, endDate, activityTypeIds, activityCategoryIds, geographicAreaIds, venueIds } = filters;
@@ -155,7 +155,7 @@ ORDER BY rc.assignment_count DESC`;
      */
     private buildRoleCountsCTE(
         filters: RoleDistributionFilters,
-        parameters: any[],
+        parameters: unknown[],
         startIndex: number,
         dateRangeExprs?: { start: string; end: string }
     ): string {

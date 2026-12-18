@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import {
   Modal,
   Box,
@@ -18,18 +18,17 @@ interface PopulationFormProps {
 }
 
 export function PopulationForm({ population, isCreating, onClose }: PopulationFormProps) {
-  const [name, setName] = useState('');
+  const [name, setName] = useState(population?.name ?? '');
   const [nameError, setNameError] = useState('');
+  const [shownPopulation, setShownPopulation] = useState(population);
   const queryClient = useQueryClient();
 
-  useEffect(() => {
-    if (population) {
-      setName(population.name);
-    } else {
-      setName('');
-    }
+  // Switching to another population resets the form while rendering, so the old values never show
+  if (population !== shownPopulation) {
+    setShownPopulation(population);
+    setName(population?.name ?? '');
     setNameError('');
-  }, [population]);
+  }
 
   const createMutation = useMutation({
     mutationFn: PopulationService.createPopulation,

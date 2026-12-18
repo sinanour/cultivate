@@ -1,9 +1,14 @@
+import { UserRole } from '@prisma/client';
+import { createMockTokenPayload } from '../helpers/token-payload.helper';
+import { AuthenticatedRequest } from '../../types/express.types';
+import { NextFunction, Response } from 'express';
 import request from 'supertest';
 import express, { Express } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { AnalyticsRoutes } from '../../routes/analytics.routes';
 import { AnalyticsService } from '../../services/analytics.service';
 import { GeographicAreaRepository } from '../../repositories/geographic-area.repository';
+import { stub } from '../utils/stub';
 
 describe('AnalyticsRoutes - Activity Lifecycle', () => {
     let app: Express;
@@ -22,20 +27,20 @@ describe('AnalyticsRoutes - Activity Lifecycle', () => {
 
         // Mock auth middleware
         const authMiddleware = {
-            authenticate: () => (req: any, _res: any, next: any) => {
-                req.user = { id: 'test-user-id', role: 'ADMINISTRATOR' };
+            authenticate: () => (req: AuthenticatedRequest, _res: Response, next: NextFunction) => {
+                req.user = createMockTokenPayload(UserRole.ADMINISTRATOR, { userId: 'test-user-id' });
                 next();
             },
-        } as any;
+        };
 
         const authorizationMiddleware = {
-            requireAuthenticated: () => (_req: any, _res: any, next: any) => next(),
-        } as any;
+            requireAuthenticated: () => (_req: AuthenticatedRequest, _res: Response, next: NextFunction) => next(),
+        };
 
         const analyticsRoutes = new AnalyticsRoutes(
             analyticsService,
-            authMiddleware,
-            authorizationMiddleware,
+            stub(authMiddleware),
+            stub(authorizationMiddleware),
             prisma
         );
 

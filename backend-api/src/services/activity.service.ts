@@ -1,12 +1,13 @@
-import { Activity, ActivityStatus, PrismaClient } from '@prisma/client';
-import { ActivityRepository } from '../repositories/activity.repository';
+import { stringParam } from '../utils/query-params.utils';
+import { Activity, ActivityStatus, Prisma, PrismaClient } from '@prisma/client';
+import { ActivityFilters, ActivityRepository } from '../repositories/activity.repository';
 import { ActivityTypeRepository } from '../repositories/activity-type.repository';
 import { ActivityVenueHistoryRepository } from '../repositories/activity-venue-history.repository';
 import { VenueRepository } from '../repositories/venue.repository';
 import { GeographicAuthorizationService, AccessLevel } from './geographic-authorization.service';
 import { PaginatedResponse, PaginationHelper } from '../utils/pagination';
 import { AppError } from '../types/errors.types';
-import { buildSelectClause, getValidFieldNames } from '../utils/query-builder.util';
+import { buildSelectClause, getValidFieldNames, FlexibleFilter } from '../utils/query-builder.util';
 import { ListSort } from '../utils/list-sort';
 import { ACTIVITY_FILTERS, columnFiltersOf, FilterValuesScope, suggestFilterValues } from '../utils/list-filters';
 import { GeographicFilteringService } from './geographic-filtering.service';
@@ -45,7 +46,7 @@ export interface FlexibleActivityQuery {
   populationIds?: string[];
   startDate?: string;
   endDate?: string;
-  filter?: Record<string, any>;
+  filter?: FlexibleFilter;
   /** The rows that meet the column filters, and the columns filtered by, as parseColumnFilters reads them. */
   columnFilters?: { where?: unknown; columns: string[] };
   fields?: string[];
@@ -74,9 +75,9 @@ export class ActivityService {
    * Normalize a value to an array
    * Handles comma-separated strings, single values, and arrays
    */
-  private normalizeToArray(value: string | string[] | undefined): string[] | undefined {
+  private normalizeToArray(value: unknown): string[] | undefined {
     if (!value) return undefined;
-    if (Array.isArray(value)) return value;
+    if (Array.isArray(value)) return value.map(String);
     if (typeof value === 'string') {
       return value.split(',').map(v => v.trim()).filter(v => v.length > 0);
     }
@@ -197,14 +198,14 @@ export class ActivityService {
 
     // Filters on any column, filter[<column>][<operator>]; the rest are the older filters
     const columnFilters = columnFiltersOf(query.filter, query.columnFilters, ACTIVITY_FILTERS);
-    const filter: Record<string, any> | undefined = query.filter && columnFilters.rest;
+    const filter: FlexibleFilter | undefined = query.filter && columnFilters.rest;
 
     // Build select clause for attribute selection
-    let select: any = undefined;
+    let select: Prisma.ActivitySelect | undefined = undefined;
     if (fields && fields.length > 0) {
       try {
         const validFields = getValidFieldNames('activity');
-        select = buildSelectClause(fields, validFields);
+        select = buildSelectClause<Prisma.ActivitySelect>(fields, validFields);
       } catch (error) {
         throw new AppError('INVALID_FIELDS', (error as Error).message, 400);
       }
@@ -218,10 +219,11 @@ export class ActivityService {
     );
 
     // Build filter object for repository (merge legacy and flexible filters)
-    const repositoryFilters: any = {
+    const repositoryFilters: ActivityFilters = {
       activityTypeIds: this.normalizeToArray(activityTypeIds || filter?.activityTypeIds),
       activityCategoryIds: this.normalizeToArray(activityCategoryIds || filter?.activityCategoryIds),
-      status: this.normalizeToArray(status || filter?.status),
+      // Unknown statuses match no activity
+      status: this.normalizeToArray(status || filter?.status) as ActivityStatus[] | undefined,
       populationIds: this.normalizeToArray(populationIds || filter?.populationIds),
       // Activities active at some time in this window. filter[startDate] and filter[endDate] are older names, from
       // before they could be filters on the columns of the same name, filter[startDate][<operator>].
@@ -251,7 +253,7 @@ export class ActivityService {
 
     // Add name filter if provided (high-cardinality text field)
     if (filter?.name) {
-      repositoryFilters.name = filter.name;
+      repositoryFilters.name = stringParam(filter.name);
     }
 
     // Filters on any column of the list, including the last update: filter[updatedAt][lte]=...

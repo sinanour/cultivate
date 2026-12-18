@@ -1,10 +1,12 @@
-import { Router } from 'express';
+import { Router, Response } from 'express';
 import { GeographicAuthorizationService } from '../services/geographic-authorization.service';
 import { AuthMiddleware } from '../middleware/auth.middleware';
 import { AuthorizationMiddleware } from '../middleware/authorization.middleware';
 import { AuthenticatedRequest } from '../types/express.types';
 import { z } from 'zod';
 import { AuthorizationRuleType } from '@prisma/client';
+import { logger } from '../utils/logger';
+import { sendCaughtError } from '../middleware/error-handler.middleware';
 
 const GeographicAuthorizationCreateSchema = z.object({
     geographicAreaId: z.string().guid(),
@@ -61,7 +63,7 @@ export class GeographicAuthorizationRoutes {
         );
     }
 
-    private async getAuthorizationRules(req: AuthenticatedRequest, res: any) {
+    private async getAuthorizationRules(req: AuthenticatedRequest, res: Response) {
         try {
             const { userId } = req.params;
 
@@ -71,17 +73,13 @@ export class GeographicAuthorizationRoutes {
                 success: true,
                 data: rules,
             });
-        } catch (error: any) {
-            console.error('[GeographicAuthorizationRoutes] Error getting authorization rules:', error);
-            res.status(error.statusCode || 500).json({
-                code: error.code || 'INTERNAL_ERROR',
-                message: error.message,
-                details: error.details,
-            });
+        } catch (error) {
+            logger.error('[GeographicAuthorizationRoutes] Error getting authorization rules:', error);
+            sendCaughtError(res, error);
         }
     }
 
-    private async createAuthorizationRule(req: AuthenticatedRequest, res: any) {
+    private async createAuthorizationRule(req: AuthenticatedRequest, res: Response) {
         try {
             const { userId } = req.params;
             const validation = GeographicAuthorizationCreateSchema.safeParse(req.body);
@@ -108,31 +106,23 @@ export class GeographicAuthorizationRoutes {
                 success: true,
                 data: rule,
             });
-        } catch (error: any) {
-            res.status(error.statusCode || 500).json({
-                code: error.code || 'INTERNAL_ERROR',
-                message: error.message,
-                details: error.details,
-            });
+        } catch (error) {
+            sendCaughtError(res, error);
         }
     }
 
-    private async deleteAuthorizationRule(req: AuthenticatedRequest, res: any) {
+    private async deleteAuthorizationRule(req: AuthenticatedRequest, res: Response) {
         try {
             const { authId } = req.params;
             await this.geographicAuthorizationService.deleteAuthorizationRule(authId);
 
             res.status(204).send();
-        } catch (error: any) {
-            res.status(error.statusCode || 500).json({
-                code: error.code || 'INTERNAL_ERROR',
-                message: error.message,
-                details: error.details,
-            });
+        } catch (error) {
+            sendCaughtError(res, error);
         }
     }
 
-    private async getAuthorizedAreas(req: AuthenticatedRequest, res: any) {
+    private async getAuthorizedAreas(req: AuthenticatedRequest, res: Response) {
         try {
             const { userId } = req.params;
 
@@ -142,13 +132,9 @@ export class GeographicAuthorizationRoutes {
                 success: true,
                 data: areas,
             });
-        } catch (error: any) {
-            console.error('[GeographicAuthorizationRoutes] Error getting authorized areas:', error);
-            res.status(error.statusCode || 500).json({
-                code: error.code || 'INTERNAL_ERROR',
-                message: error.message,
-                details: error.details,
-            });
+        } catch (error) {
+            logger.error('[GeographicAuthorizationRoutes] Error getting authorized areas:', error);
+            sendCaughtError(res, error);
         }
     }
 }

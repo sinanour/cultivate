@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import { MapDataService } from '../src/services/map-data.service';
+import { MapDataService, MapFilters, BoundingBox } from '../src/services/map-data.service';
 import { GeographicAreaRepository } from '../src/repositories/geographic-area.repository';
 import { GeographicAuthorizationService } from '../src/services/geographic-authorization.service';
 import { UserGeographicAuthorizationRepository } from '../src/repositories/user-geographic-authorization.repository';
@@ -142,8 +142,8 @@ async function benchmarkScenario(
   scenario: string,
   service: MapDataService,
   userId: string,
-  filters: any,
-  boundingBox: any,
+  filters: MapFilters,
+  boundingBox: BoundingBox | undefined,
   results: BenchmarkResult[]
 ) {
   const start = Date.now();

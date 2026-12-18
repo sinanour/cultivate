@@ -37,7 +37,7 @@ describe("an activity's undated venue is older than any dated one", () => {
 
     it('in the venue history of the activity', async () => {
         const history = await call('get', `activities/${f.actA}/venues`);
-        expect(history.map((h: any) => h.venueId)).toEqual([f.venueB, f.venueA]);
+        expect(history.map((h: { venueId: string }) => h.venueId)).toEqual([f.venueB, f.venueA]);
     });
 
     it('when checking access to the popup of an activity on the map', async () => {
@@ -48,7 +48,7 @@ describe("an activity's undated venue is older than any dated one", () => {
     });
 
     it('in the activities on the map, even when the newer venue is filtered out or has no coordinates', async () => {
-        const ids = async (areas: string) => (await call('get', 'map/activities', { geographicAreaIds: areas })).map((m: any) => m.id).sort();
+        const ids = async (areas: string) => (await call('get', 'map/activities', { geographicAreaIds: areas })).map((m: { id: string }) => m.id).sort();
         expect(await ids(f.cityA)).toEqual([]);
         expect(await ids(f.cityB)).toEqual([f.actA, f.actB].sort());
 
@@ -81,7 +81,7 @@ describe("an activity's undated venue is older than any dated one", () => {
     it('in engagement metrics grouped by venue', async () => {
         const venues = async (areaId: string) => {
             const { groupedResults } = await call('get', 'analytics/engagement', { ...period, geographicAreaIds: areaId, groupBy: 'venue' });
-            return (groupedResults ?? []).map((g: any) => [g.dimensions.venueId, g.metrics.activitiesAtEnd]);
+            return (groupedResults ?? []).map((g: { dimensions: { venueId: string }; metrics: { activitiesAtEnd: number } }) => [g.dimensions.venueId, g.metrics.activitiesAtEnd]);
         };
         expect(await venues(f.cityA)).toEqual([]);
         expect(await venues(f.cityB)).toEqual([[f.venueB, 2]]);
@@ -90,7 +90,7 @@ describe("an activity's undated venue is older than any dated one", () => {
     it('in growth over time', async () => {
         const most = async (areaId: string) => {
             const { timeSeries } = await call('get', 'analytics/growth', { ...period, period: 'MONTH', geographicAreaIds: areaId });
-            return Math.max(0, ...timeSeries.map((p: any) => p.uniqueActivities));
+            return Math.max(0, ...timeSeries.map((p: { uniqueActivities: number }) => p.uniqueActivities));
         };
         expect(await most(f.cityA)).toBe(0);
         expect(await most(f.cityB)).toBe(2);
@@ -99,7 +99,7 @@ describe("an activity's undated venue is older than any dated one", () => {
     it('in the activity lifecycle', async () => {
         const started = async (areaId: string) => {
             const rows = await call('get', 'analytics/activity-lifecycle', { ...period, groupBy: 'type', geographicAreaIds: areaId });
-            return rows.reduce((sum: number, r: any) => sum + r.started, 0);
+            return rows.reduce((sum: number, r: { started: number }) => sum + r.started, 0);
         };
         expect(await started(f.cityA)).toBe(0);
         expect(await started(f.cityB)).toBe(2);

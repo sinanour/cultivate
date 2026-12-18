@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { GeographicArea, PrismaClient } from '@prisma/client';
 import { GeographicAreaService } from '../../services/geographic-area.service';
 import { GeographicAreaRepository } from '../../repositories/geographic-area.repository';
 import { GeographicAuthorizationService } from '../../services/geographic-authorization.service';
@@ -284,11 +284,12 @@ describe('Geographic Area Authorization with Depth Parameter', () => {
             expect(topLevelAreaIds).toContain(countryId);
 
             // Province should be nested inside country's children, not in top-level array
-            const countryData: any = result.data.find(a => a.id === countryId);
+            // With a depth, the areas come with their children
+            const countryData = (result.data as Array<GeographicArea & { children?: GeographicArea[] }>).find(a => a.id === countryId);
             expect(countryData).toBeDefined();
-            expect(countryData.children).toBeDefined();
+            expect(countryData?.children).toBeDefined();
 
-            const childIds = countryData.children?.map((c: any) => c.id) || [];
+            const childIds = countryData?.children?.map((c) => c.id) || [];
             expect(childIds).toContain(provinceId);
 
             // Should NOT include unauthorized areas

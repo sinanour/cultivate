@@ -7,7 +7,7 @@
  */
 export interface MergeRequest {
   sourceId: string;
-  reconciledFields?: Record<string, any>;
+  reconciledFields?: Record<string, unknown>;
 }
 
 /**

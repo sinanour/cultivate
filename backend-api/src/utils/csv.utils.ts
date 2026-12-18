@@ -3,14 +3,15 @@ import { parse } from 'csv-parse/sync';
 
 export interface CSVExportOptions {
     columns: string[];
-    data: any[];
+    /** One record per row, keyed by column. */
+    data: Array<Record<string, unknown>>;
 }
 
 export interface CSVImportResult<T> {
     records: T[];
     errors: Array<{
         row: number;
-        data: any;
+        data: unknown;
         message: string;
     }>;
 }
@@ -38,7 +39,7 @@ export function generateCSV(options: CSVExportOptions): string {
 /**
  * Parse CSV string or buffer into records
  */
-export function parseCSV<T = any>(input: string | Buffer): T[] {
+export function parseCSV<T = Record<string, string>>(input: string | Buffer): T[] {
     try {
         const records = parse(input, {
             columns: true,
