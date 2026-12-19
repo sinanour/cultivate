@@ -23,6 +23,7 @@ import {
     validateAssignmentPeriod,
 } from '../../utils/assignment-period.utils';
 import styles from './ActivityDetail.module.scss';
+import { NoWrap } from '../common/NoWrap';
 
 interface ActivityBounds {
     startDate?: string | null;
@@ -181,7 +182,11 @@ export function AssignmentTable({
             width: 240,
             minWidth: 240, // room for the population picker
             cell: (item) =>
-                renderPopulationBadges(item.participant?.populations, false) ?? renderText(item, '-'),
+                item.participant?.populations?.length ? (
+                    <NoWrap>{renderPopulationBadges(item.participant.populations, false)}</NoWrap>
+                ) : (
+                    renderText(item, '-')
+                ),
             editConfig: editing ? withParticipant(participantFields.populations) : undefined,
         },
         {
@@ -256,7 +261,13 @@ export function AssignmentTable({
             minWidth: 150,
             cell: (item) => {
                 const text = formatLeftDate(item, activity);
-                return hasLeftActivity(item, activity) ? <Badge color="grey">{text}</Badge> : renderText(item, text);
+                return hasLeftActivity(item, activity) ? (
+                    <NoWrap>
+                        <Badge color="grey">{text}</Badge>
+                    </NoWrap>
+                ) : (
+                    renderText(item, text)
+                );
             },
             editConfig: editing
                 ? periodEdit('Left', 'effectiveTo', end ? `Leave empty for the activity end (${end})` : 'Leave empty if still participating')

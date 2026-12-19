@@ -17,6 +17,7 @@ import { ParticipantRoleForm } from './ParticipantRoleForm';
 import { ResponsiveButton } from '../common/ResponsiveButton';
 import { usePermissions } from '../../hooks/usePermissions';
 import { ConfirmationDialog } from '../common/ConfirmationDialog';
+import { NoWrap } from '../common/NoWrap';
 
 export function ParticipantRoleList() {
   const navigate = useNavigate();
@@ -107,9 +108,11 @@ export function ParticipantRoleList() {
             header: 'Type',
             width: 160,
             cell: (item) => (
-              <Badge color={item.isPredefined ? 'blue' : 'grey'}>
-                {item.isPredefined ? 'Predefined' : 'Custom'}
-              </Badge>
+              <NoWrap>
+                <Badge color={item.isPredefined ? 'blue' : 'grey'}>
+                  {item.isPredefined ? 'Predefined' : 'Custom'}
+                </Badge>
+              </NoWrap>
             ),
           },
           {

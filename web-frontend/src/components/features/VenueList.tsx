@@ -38,6 +38,7 @@ import { MoveVenueModal } from './MoveVenueModal';
 import { venueBulkFields, VENUE_TYPE_OPTIONS } from '../bulk-edit/bulkEditFields';
 import { customEdit, optionalText, selectEdit, textEdit, textValue } from '../bulk-edit/inlineEditors';
 import { AreaPicker } from '../bulk-edit/pickers';
+import { NoWrap } from '../common/NoWrap';
 
 const ITEMS_PER_PAGE = 100;
 
@@ -361,7 +362,11 @@ export function VenueList() {
               sortingField: 'venueType',
               width: 180,
               minWidth: 180,
-              cell: (item) => <VenueTypeBadge venueType={item.venueType} />,
+              cell: (item) => (
+                <NoWrap>
+                  <VenueTypeBadge venueType={item.venueType} />
+                </NoWrap>
+              ),
               editConfig: canEdit()
                 ? selectEdit<Venue>('Venue type', [...VENUE_TYPE_OPTIONS, { value: '', label: 'Not set' }], (v) => v.venueType)
                 : undefined,

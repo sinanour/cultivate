@@ -15,6 +15,7 @@ import { UserService } from "../../services/api/user.service";
 import { useNotification } from "../../hooks/useNotification";
 import { ResponsiveButton } from "../common/ResponsiveButton";
 import ButtonDropdown from "@cloudscape-design/components/button-dropdown";
+import { NoWrap } from "../common/NoWrap";
 
 export function UserList() {
   const [error, setError] = useState("");
@@ -136,9 +137,11 @@ export function UserList() {
               header: "Role",
               width: 180,
               cell: (item) => (
-                <Badge color={getRoleBadgeColor(item.role)}>
-                  {formatRoleDisplay(item.role)}
-                </Badge>
+                <NoWrap>
+                  <Badge color={getRoleBadgeColor(item.role)}>
+                    {formatRoleDisplay(item.role)}
+                  </Badge>
+                </NoWrap>
               ),
             },
             {

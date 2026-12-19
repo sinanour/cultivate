@@ -1,0 +1,19 @@
+.cultivate-nowrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+/* Each badge (or other item) keeps the width of its content, so its text never wraps. */
+.cultivate-nowrap > * {
+    flex-shrink: 0;
+}
+
+.cultivate-nowrap > .cultivate-nowrap-truncate {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}

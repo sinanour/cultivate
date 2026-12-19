@@ -13,6 +13,7 @@ import { activityChanges, activityEdits } from '../bulk-edit/recordColumns';
 import { saveRecord, useAssociatedEdits, type SaveCell } from '../bulk-edit/useAssociatedEdits';
 import { formatDate } from '../../utils/date.utils';
 import { formatJoinedDate, formatLeftDate, toApiDate, validateAssignmentPeriod } from '../../utils/assignment-period.utils';
+import { NoWrap } from '../common/NoWrap';
 
 const STATUS_COLORS: Record<string, 'green' | 'grey' | 'blue' | 'red'> = {
     PLANNED: 'blue',
@@ -142,7 +143,13 @@ export function ParticipantActivitiesTable({
                     width: 180, // room for the longest status badge and the edit icon
                     minWidth: 160,
                     cell: (item) =>
-                        item.activity ? <Badge color={STATUS_COLORS[item.activity.status] || 'grey'}>{item.activity.status}</Badge> : '-',
+                        item.activity ? (
+                            <NoWrap>
+                                <Badge color={STATUS_COLORS[item.activity.status] || 'grey'}>{item.activity.status}</Badge>
+                            </NoWrap>
+                        ) : (
+                            '-'
+                        ),
                     editConfig: canEdit ? withActivity(activityFields.status) : undefined,
                 },
                 {

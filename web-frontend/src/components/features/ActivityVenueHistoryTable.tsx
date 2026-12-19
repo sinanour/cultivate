@@ -1,11 +1,12 @@
 import React from "react";
-import { Badge, Box, SpaceBetween, type TableProps } from "@cloudscape-design/components";
+import { Badge, Box, type TableProps } from "@cloudscape-design/components";
 import { formatDate } from "../../utils/date.utils";
 import {
   VenueHistoryTable,
   type VenueHistoryEditing,
   type VenueHistoryRecord,
 } from "./VenueHistoryTable";
+import { NoWrap } from "../common/NoWrap";
 
 interface ActivityVenueHistoryTableProps<R extends VenueHistoryRecord> {
   venueHistory: R[];
@@ -52,16 +53,16 @@ export function ActivityVenueHistoryTable<R extends VenueHistoryRecord>({
       // "Since Activity Start", the start date and the edit icon on one line
       effectiveFromWidth={320}
       undated={
-        <SpaceBetween direction="horizontal" size="xs">
-          <Badge key="since-start" color="blue">
+        <NoWrap>
+          <Badge color="blue">
             Since Activity Start
           </Badge>
           {start && (
-            <Box key="start-date" variant="small" color="text-body-secondary">
+            <Box variant="small" color="text-body-secondary">
               ({start})
             </Box>
           )}
-        </SpaceBetween>
+        </NoWrap>
       }
       undatedHint={
         start

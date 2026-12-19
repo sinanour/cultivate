@@ -33,6 +33,7 @@ import {
   type FilterPropertyWithLoader,
 } from "../common/FilterGroupingPanel";
 import { ButtonDropdown } from "@cloudscape-design/components";
+import { NoWrap } from "../common/NoWrap";
 
 interface TableRow extends GeographicArea {
   children?: TableRow[];
@@ -266,9 +267,11 @@ export function GeographicAreaList() {
       header: "Area Type",
       width: 200,
       cell: (item) => (
-        <Badge color={getAreaTypeBadgeColor(item.areaType)}>
-          {item.areaType}
-        </Badge>
+        <NoWrap>
+          <Badge color={getAreaTypeBadgeColor(item.areaType)}>
+            {item.areaType}
+          </Badge>
+        </NoWrap>
       ),
     },
     {

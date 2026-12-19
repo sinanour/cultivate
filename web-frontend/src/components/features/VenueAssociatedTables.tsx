@@ -8,6 +8,7 @@ import { CellLink } from '../bulk-edit/CellLink';
 import { activityChanges, activityEdits, participantChanges, participantEdits } from '../bulk-edit/recordColumns';
 import { saveRecord, useAssociatedEdits } from '../bulk-edit/useAssociatedEdits';
 import { renderPopulationBadges } from '../../utils/population-badge.utils';
+import { NoWrap } from '../common/NoWrap';
 
 const activityFields = activityEdits<Activity>((a) => a);
 const participantFields = participantEdits<Participant>((p) => p);
@@ -59,7 +60,11 @@ export function VenueActivitiesTable({
                     header: 'Status',
                     width: 180,
                     minWidth: 160,
-                    cell: (item) => <Badge color={item.status === 'ACTIVE' ? 'green' : 'grey'}>{item.status}</Badge>,
+                    cell: (item) => (
+                        <NoWrap>
+                            <Badge color={item.status === 'ACTIVE' ? 'green' : 'grey'}>{item.status}</Badge>
+                        </NoWrap>
+                    ),
                     editConfig: canEdit ? activityFields.status : undefined,
                 },
             ]}
@@ -124,7 +129,8 @@ export function VenueParticipantsTable({
                     header: 'Populations',
                     width: 240,
                     minWidth: 240, // room for the population picker
-                    cell: (item) => renderPopulationBadges(item.populations, false) ?? '-',
+                    cell: (item) =>
+                        item.populations?.length ? <NoWrap>{renderPopulationBadges(item.populations, false)}</NoWrap> : '-',
                     editConfig: canEdit ? participantFields.populations : undefined,
                 },
                 {

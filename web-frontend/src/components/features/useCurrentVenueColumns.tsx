@@ -27,6 +27,7 @@ import { errorMessage } from "../bulk-edit/useBulkEdit";
 import { VenueDisplay } from "../common/VenueDisplay";
 import { VenueLocationCell, VenueLocationHeader } from "./VenueLocationCell";
 import { VenueTypeBadge } from "./VenueTypeBadge";
+import { NoWrap } from "../common/NoWrap";
 
 interface HasCurrentVenue {
   id: string;
@@ -308,7 +309,9 @@ export function useCurrentVenueColumns<T extends HasCurrentVenue>({
         minWidth: 180,
         cell: ({ currentVenue }) =>
           currentVenue ? (
-            <VenueTypeBadge venueType={currentVenue.venueType} />
+            <NoWrap>
+              <VenueTypeBadge venueType={currentVenue.venueType} />
+            </NoWrap>
           ) : (
             "-"
           ),

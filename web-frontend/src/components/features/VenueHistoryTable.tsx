@@ -13,7 +13,7 @@ import { CellLink } from '../bulk-edit/CellLink';
 import { customEdit, dateEdit, textEdit, textValue, toDay } from '../bulk-edit/inlineEditors';
 import { VenuePicker } from '../bulk-edit/pickers';
 import { saveRecord, useAssociatedEdits } from '../bulk-edit/useAssociatedEdits';
-import './VenueHistoryTable.css';
+import { NoWrap, NoWrapTruncate } from '../common/NoWrap';
 
 export interface VenueHistoryRecord {
     id: string;
@@ -124,16 +124,16 @@ export function VenueHistoryTable<R extends VenueHistoryRecord>({
                       : 'Unknown Venue';
                 // One line: a long name is cut short with an ellipsis rather than pushing the badge onto a new line.
                 return (
-                    <span className="venue-history-venue-cell">
-                        <span className="venue-history-venue-name" title={name}>
+                    <NoWrap>
+                        <NoWrapTruncate title={name}>
                             <CellLink>
                                 <Link href={`/venues/${item.venueId}`}>
                                     {item.venue ? <VenueDisplay venue={item.venue} currentUserRole={role} /> : name}
                                 </Link>
                             </CellLink>
-                        </span>
+                        </NoWrapTruncate>
                         {sorted[0] === item && <Badge color="green">Current</Badge>}
-                    </span>
+                    </NoWrap>
                 );
             },
             editConfig: editing

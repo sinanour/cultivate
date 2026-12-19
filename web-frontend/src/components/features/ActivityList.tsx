@@ -61,6 +61,7 @@ import { MergeInitiationModal } from "../merge/MergeInitiationModal";
 import { activityBulkFields, ACTIVITY_STATUS_OPTIONS } from "../bulk-edit/bulkEditFields";
 import { dateEdit, toDay } from "../bulk-edit/inlineEditors";
 import { activityChanges, activityEdits } from "../bulk-edit/recordColumns";
+import { NoWrap } from "../common/NoWrap";
 
 const edits = activityEdits<Activity>((a) => a);
 
@@ -605,7 +606,6 @@ export function ActivityList() {
                     COMPLETED: "grey",
                     CANCELLED: "red",
                   };
-                  // Always pass an array of children with unique keys to SpaceBetween
                   const children = [
                     <Badge
                       key={`status-badge-${item.id}`}
@@ -621,11 +621,7 @@ export function ActivityList() {
                       </Badge>,
                     );
                   }
-                  return (
-                    <SpaceBetween direction="horizontal" size="xs">
-                      {children}
-                    </SpaceBetween>
-                  );
+                  return <NoWrap>{children}</NoWrap>;
                 },
                 editConfig: canEdit() ? edits.status : undefined,
               },

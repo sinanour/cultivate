@@ -15,6 +15,7 @@ import { useNotification } from '../../hooks/useNotification';
 import { usePermissions } from '../../hooks/usePermissions';
 import { ConfirmationDialog } from '../common/ConfirmationDialog';
 import { ButtonDropdown } from '@cloudscape-design/components';
+import { NoWrap } from '../common/NoWrap';
 
 export function ActivityCategoryList() {
     const navigate = useNavigate();
@@ -97,11 +98,9 @@ export function ActivityCategoryList() {
                         header: 'Type',
                         width: 160,
                         cell: (item) =>
-                            item.isPredefined ? (
-                                <Badge color="blue">Predefined</Badge>
-                            ) : (
-                                <Badge>Custom</Badge>
-                            ),
+                            <NoWrap>
+                                {item.isPredefined ? <Badge color="blue">Predefined</Badge> : <Badge>Custom</Badge>}
+                            </NoWrap>,
                     },
                     {
                         id: 'actions',

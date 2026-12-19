@@ -26,6 +26,7 @@ import { PullToRefreshWrapper } from '../common/PullToRefreshWrapper';
 import { invalidatePageCaches, getDetailPageQueryKeys } from '../../utils/cache-invalidation.utils';
 import { ConfirmationDialog } from '../common/ConfirmationDialog';
 import { MergeInitiationModal } from '../merge/MergeInitiationModal';
+import { NoWrap } from '../common/NoWrap';
 
 const SUBDIVISIONS_PAGE_SIZE = 10;
 const VENUES_PAGE_SIZE = 10;
@@ -290,7 +291,11 @@ export function GeographicAreaDetail() {
             {
               id: 'type',
               header: 'Type',
-              cell: (item) => <Badge color={getAreaTypeBadgeColor(item.areaType)}>{item.areaType}</Badge>,
+              cell: (item) => (
+                <NoWrap>
+                  <Badge color={getAreaTypeBadgeColor(item.areaType)}>{item.areaType}</Badge>
+                </NoWrap>
+              ),
             },
           ]}
             items={paginatedChildren}
@@ -353,9 +358,9 @@ export function GeographicAreaDetail() {
                   const badgeLabel = item.venueType === 'PRIVATE_RESIDENCE' ? 'Private Residence' : 'Public Building';
 
                   return (
-                    <Badge color={badgeColor}>
-                      {badgeLabel}
-                    </Badge>
+                    <NoWrap>
+                      <Badge color={badgeColor}>{badgeLabel}</Badge>
+                    </NoWrap>
                   );
                 },
               },

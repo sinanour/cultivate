@@ -25,6 +25,7 @@ import { GeographicAreaService } from '../../services/api/geographic-area.servic
 import { GeographicAuthorizationForm } from './GeographicAuthorizationForm';
 import { useNotification } from '../../hooks/useNotification';
 import { ConfirmationDialog } from '../common/ConfirmationDialog';
+import { NoWrap, NoWrapTruncate } from '../common/NoWrap';
 
 interface UserFormWithAuthorizationProps {
   user: User | null;
@@ -589,10 +590,10 @@ export function UserFormWithAuthorization({ user, onSuccess, onCancel }: UserFor
                 id: 'geographicArea',
                 header: 'Geographic Area',
                 cell: (item) => (
-                  <SpaceBetween direction="horizontal" size="xs">
-                    <span>{item.geographicArea?.name || item.geographicAreaId}</span>
+                  <NoWrap>
+                    <NoWrapTruncate>{item.geographicArea?.name || item.geographicAreaId}</NoWrapTruncate>
                     {item.isPending && <Badge color="blue">Pending</Badge>}
-                  </SpaceBetween>
+                  </NoWrap>
                 ),
               },
               {

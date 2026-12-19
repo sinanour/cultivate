@@ -2,6 +2,7 @@ import React from 'react';
 import { Badge, Box, type TableProps } from '@cloudscape-design/components';
 import type { ParticipantAddressHistory } from '../../types';
 import { VenueHistoryTable, type VenueHistoryEditing } from './VenueHistoryTable';
+import { NoWrap } from '../common/NoWrap';
 
 interface AddressHistoryTableProps {
   addressHistory: ParticipantAddressHistory[];
@@ -39,7 +40,11 @@ export const AddressHistoryTable: React.FC<AddressHistoryTableProps> = ({
     onDelete={onDelete}
     actionsDisabled={actionsDisabled}
     actionsLabel="Edit address history"
-    undated={<Badge color="blue">Initial Address</Badge>}
+    undated={
+      <NoWrap>
+        <Badge color="blue">Initial Address</Badge>
+      </NoWrap>
+    }
     undatedHint="Leave empty for the initial address"
     duplicateUndated="Another record is already the initial address"
     empty={

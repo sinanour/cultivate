@@ -50,6 +50,7 @@ import { BulkEditModal } from "../bulk-edit/BulkEditModal";
 import { MergeInitiationModal } from "../merge/MergeInitiationModal";
 import { participantBulkFields } from "../bulk-edit/bulkEditFields";
 import { participantChanges, participantEdits } from "../bulk-edit/recordColumns";
+import { NoWrap } from "../common/NoWrap";
 
 const edits = participantEdits<Participant>((p) => p);
 
@@ -440,7 +441,11 @@ export function ParticipantList() {
                 width: 240,
                 minWidth: 240, // room for the population picker
                 cell: (item) =>
-                  renderPopulationBadges(item.populations, false) ?? "-",
+                  item.populations?.length ? (
+                    <NoWrap>{renderPopulationBadges(item.populations, false)}</NoWrap>
+                  ) : (
+                    "-"
+                  ),
                 editConfig: canEdit() ? edits.populations : undefined,
               },
               {

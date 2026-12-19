@@ -19,6 +19,7 @@ import { ConfirmationDialog } from '../common/ConfirmationDialog';
 import { SingleRowActions } from '../bulk-edit/SingleRowActions';
 import { useRowContextMenu } from '../bulk-edit/useRowContextMenu';
 import { MergeInitiationModal } from '../merge/MergeInitiationModal';
+import { NoWrap } from '../common/NoWrap';
 
 export function ActivityTypeList() {
   const navigate = useNavigate();
@@ -155,9 +156,11 @@ export function ActivityTypeList() {
               header: 'Type',
               width: 160,
               cell: (item) => (
-                <Badge color={item.isPredefined ? 'blue' : 'grey'}>
-                  {item.isPredefined ? 'Predefined' : 'Custom'}
-                </Badge>
+                <NoWrap>
+                  <Badge color={item.isPredefined ? 'blue' : 'grey'}>
+                    {item.isPredefined ? 'Predefined' : 'Custom'}
+                  </Badge>
+                </NoWrap>
               ),
             },
             {
