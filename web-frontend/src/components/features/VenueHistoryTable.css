@@ -1,0 +1,18 @@
+/* The Venue cell of the venue and address history tables: the name and the Current badge on one line. */
+.venue-history-venue-cell {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.venue-history-venue-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.venue-history-venue-cell > :not(.venue-history-venue-name) {
+    flex-shrink: 0;
+}

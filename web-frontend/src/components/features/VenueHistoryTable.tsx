@@ -4,7 +4,6 @@ import Badge from '@cloudscape-design/components/badge';
 import Button from '@cloudscape-design/components/button';
 import ButtonDropdown from '@cloudscape-design/components/button-dropdown';
 import Link from '@cloudscape-design/components/link';
-import SpaceBetween from '@cloudscape-design/components/space-between';
 import type { Venue } from '../../types';
 import { formatDate } from '../../utils/date.utils';
 import { toApiDate } from '../../utils/assignment-period.utils';
@@ -14,6 +13,7 @@ import { CellLink } from '../bulk-edit/CellLink';
 import { customEdit, dateEdit, textEdit, textValue, toDay } from '../bulk-edit/inlineEditors';
 import { VenuePicker } from '../bulk-edit/pickers';
 import { saveRecord, useAssociatedEdits } from '../bulk-edit/useAssociatedEdits';
+import './VenueHistoryTable.css';
 
 export interface VenueHistoryRecord {
     id: string;
@@ -114,26 +114,28 @@ export function VenueHistoryTable<R extends VenueHistoryRecord>({
             header: 'Venue',
             width: 320, // room for a venue name, the Current badge and the edit icon
             minWidth: 240, // room for the venue lookup
-            cell: (item) => (
-                <SpaceBetween direction="horizontal" size="xs">
-                    <CellLink key="link">
-                        <Link href={`/venues/${item.venueId}`}>
-                            {item.venue ? (
-                                <VenueDisplay venue={item.venue} currentUserRole={role} />
-                            ) : role === 'PII_RESTRICTED' ? (
-                                item.venueId
-                            ) : (
-                                'Unknown Venue'
-                            )}
-                        </Link>
-                    </CellLink>
-                    {sorted[0] === item && (
-                        <Badge key="current" color="green">
-                            Current
-                        </Badge>
-                    )}
-                </SpaceBetween>
-            ),
+            cell: (item) => {
+                const name = item.venue
+                    ? role === 'PII_RESTRICTED'
+                        ? item.venue.address
+                        : item.venue.name || item.venue.address
+                    : role === 'PII_RESTRICTED'
+                      ? item.venueId
+                      : 'Unknown Venue';
+                // One line: a long name is cut short with an ellipsis rather than pushing the badge onto a new line.
+                return (
+                    <span className="venue-history-venue-cell">
+                        <span className="venue-history-venue-name" title={name}>
+                            <CellLink>
+                                <Link href={`/venues/${item.venueId}`}>
+                                    {item.venue ? <VenueDisplay venue={item.venue} currentUserRole={role} /> : name}
+                                </Link>
+                            </CellLink>
+                        </span>
+                        {sorted[0] === item && <Badge color="green">Current</Badge>}
+                    </span>
+                );
+            },
             editConfig: editing
                 ? customEdit<R>(
                       'Venue',
