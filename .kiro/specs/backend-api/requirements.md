@@ -1353,6 +1353,28 @@ The Backend API package provides the RESTful API service that implements all bus
 25. THE API SHALL treat bounding box parameters as an all-or-nothing set (either all four provided or none)
 
 
+### Requirement 31: Move Everyone Out of a Venue
+
+**User Story:** As an editor, I want to move everything at a venue to another venue from a given date, as when a family moves house, so that I do not have to update each activity and participant one by one, and can end the activities that will not carry over.
+
+#### Acceptance Criteria
+
+1. THE API SHALL provide GET /api/v1/venues/:id/move-preview?effectiveFrom=YYYY-MM-DD, returning the activities and participants whose current venue is the venue and who may move on that date, those that stay, and the earliest date the move may take effect
+2. THE API SHALL provide POST /api/v1/venues/:id/move accepting destinationVenueId, effectiveFrom, an optional list of activities each with an action of move, complete or cancel, and an optional list of participant IDs
+3. THE API SHALL restrict both endpoints to editors and administrators, and SHALL require both the source and destination venues to be in the user's geographic areas
+4. WHEN an activity's action is move, THE API SHALL add a venue history record at the destination venue from the effective date and keep its earlier history
+5. WHEN an activity's action is complete, THE API SHALL set its status to COMPLETED and its end date to the effective date of the move
+6. WHEN an activity's action is cancel, THE API SHALL set its status to CANCELLED and its end date to the effective date of the move
+7. WHEN an activity whose action is cancel only starts after the effective date, THE API SHALL also set its start date to the effective date, so that its end date is not before its start date
+8. WHEN an activity whose action is complete only starts after the effective date, THE API SHALL reject the request with 400 Bad Request and suggest cancelling it instead
+9. WHEN an activity is completed or cancelled by the move, THE API SHALL leave its venue history unchanged
+10. WHEN a participant is listed, THE API SHALL add an address history record at the destination venue from the effective date and keep their earlier history
+11. WHEN the activities or participant IDs are omitted, THE API SHALL move all of them; WHEN they are given, THE API SHALL leave those not listed as they are
+12. WHEN any activity or participant that moves came to the venue on or after the effective date, THE API SHALL reject the request with 400 Bad Request giving the earliest allowed date
+13. WHEN a listed activity or participant is no longer at the venue, THE API SHALL reject the request with 409 Conflict
+14. THE API SHALL apply the move in a single transaction, changing nothing if any part fails
+15. THE API SHALL record the move in the audit log and SHALL make it undoable as one change, restoring the status, start date and end date of the activities it completed or cancelled
+
 ## Performance Optimization Cross-References
 
 The Backend API package has three performance optimization specifications that detail database-level query optimizations using raw SQL, CTEs, and advanced PostgreSQL features:

@@ -2279,6 +2279,21 @@ See `.kiro/specs/bulk-edit-and-import/design.md`, *Associated records on view an
 10. THE Web_App SHALL keep each table's row actions (Edit, Remove)
 11. WHEN the user has READ_ONLY or PII_RESTRICTED role, THE Web_App SHALL NOT make these tables editable
 
+### Requirement 34: Move Everyone Out of a Venue
+
+**User Story:** As a community organizer, I want to move everything at a venue to another venue from a given date, as when a family moves house, and to end the activities that will not carry over, so that I do not have to update each record one by one.
+
+See the backend-api requirements, *Requirement 31: Move Everyone Out of a Venue*.
+
+#### Acceptance Criteria
+
+1. WHEN the user has EDITOR or ADMINISTRATOR role, THE Web_App SHALL offer a Move action for a venue on the VenueList and VenueDetail pages that opens the MoveVenueModal
+2. THE MoveVenueModal SHALL ask for the venue to move to and the date of the move, and SHALL list the activities and participants that would move on that date, and those that stay, from the move preview endpoint
+3. THE MoveVenueModal SHALL let the user choose for each activity whether to carry it over to the new venue, mark it completed, or cancel it, and which participants move
+4. THE MoveVenueModal SHALL describe the Mark completed and Cancel choices as ending the activity on the date of the move, since either sets the activity's end date to that date
+5. WHEN an activity only starts after the date of the move, THE MoveVenueModal SHALL disable Mark completed for it, and SHALL describe Cancel as starting and ending it on the date of the move
+6. WHEN the move succeeds, THE Web_App SHALL report how many activities and participants moved, and how many activities were completed or cancelled
+
 
 ## Performance Optimization Cross-References
 

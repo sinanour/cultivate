@@ -37,7 +37,10 @@ export interface VenueMovePlan {
     earliestEffectiveFrom: string | null;
 }
 
-/** What to do with an activity held at the venue: carry it over to the new venue, or end it on the date of the move. */
+/**
+ * What to do with an activity held at the venue: carry it over to the new venue, or end it on the date of the move by
+ * completing or cancelling it. Either sets its end date to the date of the move.
+ */
 export type VenueActivityAction = 'move' | 'complete' | 'cancel';
 
 export interface VenueMoveRequest {
@@ -120,9 +123,9 @@ export class VenueMoveService {
                 await tx.activity.update({ where: { id: activity.id }, data: { status: 'COMPLETED', endDate: date, version: { increment: 1 } } });
             }
             for (const activity of of('cancel')) {
-                // One that has not started yet keeps its dates: it never took place.
-                const endDate = toDay(activity.startDate) <= date ? date : undefined;
-                await tx.activity.update({ where: { id: activity.id }, data: { status: 'CANCELLED', endDate, version: { increment: 1 } } });
+                // It ends on the date of the move. One that has not started yet starts then too, so it does not end before it starts.
+                const startDate = toDay(activity.startDate) > date ? date : undefined;
+                await tx.activity.update({ where: { id: activity.id }, data: { status: 'CANCELLED', startDate, endDate: date, version: { increment: 1 } } });
             }
 
             const brief = ({ id, name, since }: VenueOccupant): VenueOccupant => ({ id, name, since });

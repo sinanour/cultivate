@@ -61,7 +61,7 @@ function actionOptions(activity: VenueActivityOccupant, date: string): SelectPro
             description: notStarted ? `Only starts on ${activity.startDate}` : `Ends on ${date}`,
             disabled: notStarted,
         },
-        { value: 'cancel', label: 'Cancel', description: notStarted ? 'Never takes place' : `Ends on ${date}` },
+        { value: 'cancel', label: 'Cancel', description: notStarted ? `Starts and ends on ${date}` : `Ends on ${date}` },
     ];
 }
 

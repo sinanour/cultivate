@@ -228,7 +228,8 @@ describe('Moving everyone at a venue to another venue', () => {
         const completed = await prisma.activity.findUniqueOrThrow({ where: { id: h.aOngoing } });
         expect(completed).toMatchObject({ status: 'COMPLETED', endDate: day('2025-09-01'), version: 2 });
         const cancelled = await prisma.activity.findUniqueOrThrow({ where: { id: h.aPlanned } });
-        expect(cancelled).toMatchObject({ status: 'CANCELLED', endDate: day('2025-09-01') });
+        // A cancelled activity that had started keeps its start date; its planned end date gives way to the move date
+        expect(cancelled).toMatchObject({ status: 'CANCELLED', startDate: day('2024-01-01'), endDate: day('2025-09-01'), version: 2 });
         // Ended activities stay where they were held
         expect(await venues(h.aOngoing)).toHaveLength(1);
         expect(await venues(h.aPlanned)).toHaveLength(1);
@@ -238,7 +239,7 @@ describe('Moving everyone at a venue to another venue', () => {
         expect((await addresses(h.pRecent)).at(-1)).toEqual({ venueId: h.newHouse, effectiveFrom: day('2025-09-01') });
     });
 
-    it('cancels an activity that has not started without giving it an end date, and refuses to complete it', async () => {
+    it('cancels an activity that has not started by starting and ending it on the date, and refuses to complete it', async () => {
         const h = await household('NotStarted');
         const refused = await move(h.house, {
             destinationVenueId: h.newHouse,
@@ -257,10 +258,25 @@ describe('Moving everyone at a venue to another venue', () => {
             participantIds: [],
         });
         expect(res.status).toBe(200);
-        expect(await prisma.activity.findUniqueOrThrow({ where: { id: h.aLater } })).toMatchObject({ status: 'CANCELLED', endDate: null });
+        expect(await prisma.activity.findUniqueOrThrow({ where: { id: h.aLater } })).toMatchObject({
+            status: 'CANCELLED',
+            startDate: day('2025-09-01'),
+            endDate: day('2025-09-01'),
+            version: 2,
+        });
         // Nothing else moved
         expect(await prisma.participantAddressHistory.count({ where: { venueId: h.newHouse } })).toBe(0);
         expect(await prisma.activityVenueHistory.count({ where: { venueId: h.newHouse } })).toBe(0);
+
+        // Undo puts its original dates back
+        const auth = { Authorization: `Bearer ${f.editorToken}` };
+        const latest = (await request(app).get('/api/v1/undo').set(auth)).body.data;
+        expect((await request(app).post('/api/v1/undo').set(auth).send({ id: latest.id })).status).toBe(200);
+        expect(await prisma.activity.findUniqueOrThrow({ where: { id: h.aLater } })).toMatchObject({
+            status: 'PLANNED',
+            startDate: day('2026-01-01'),
+            endDate: null,
+        });
     });
 
     it('checks the date only against those who move', async () => {
