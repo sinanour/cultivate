@@ -47,6 +47,8 @@ interface VenueHistoryTableProps<R extends VenueHistoryRecord> {
     empty: ReactNode;
     /** Shown instead of the date of the record without one. */
     undated: ReactNode;
+    /** Default width of the Effective From column: room for `undated` and the edit icon beside it. */
+    effectiveFromWidth?: number;
     /** Says, below the date editor, what leaving the date empty means. */
     undatedHint: string;
     /** Why a second record cannot be left without a date. */
@@ -83,6 +85,7 @@ export function VenueHistoryTable<R extends VenueHistoryRecord>({
     variant,
     empty,
     undated,
+    effectiveFromWidth = 180,
     undatedHint,
     duplicateUndated,
     editing,
@@ -109,7 +112,7 @@ export function VenueHistoryTable<R extends VenueHistoryRecord>({
         {
             id: 'venue',
             header: 'Venue',
-            width: 280,
+            width: 320, // room for a venue name, the Current badge and the edit icon
             minWidth: 240, // room for the venue lookup
             cell: (item) => (
                 <SpaceBetween direction="horizontal" size="xs">
@@ -157,7 +160,7 @@ export function VenueHistoryTable<R extends VenueHistoryRecord>({
         {
             id: 'effectiveFrom',
             header: 'Effective From',
-            width: 180,
+            width: effectiveFromWidth,
             minWidth: 160,
             cell: (item) => (item.effectiveFrom ? formatDate(item.effectiveFrom) : undated),
             editConfig: editing

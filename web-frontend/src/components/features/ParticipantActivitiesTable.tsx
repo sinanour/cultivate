@@ -139,7 +139,7 @@ export function ParticipantActivitiesTable({
                 {
                     id: 'status',
                     header: 'Status',
-                    width: 160,
+                    width: 180, // room for the longest status badge and the edit icon
                     minWidth: 160,
                     cell: (item) =>
                         item.activity ? <Badge color={STATUS_COLORS[item.activity.status] || 'grey'}>{item.activity.status}</Badge> : '-',

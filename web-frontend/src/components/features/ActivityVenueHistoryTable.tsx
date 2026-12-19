@@ -49,6 +49,8 @@ export function ActivityVenueHistoryTable<R extends VenueHistoryRecord>({
       onDelete={onDelete}
       actionsDisabled={actionsDisabled}
       actionsLabel="Venue history actions"
+      // "Since Activity Start", the start date and the edit icon on one line
+      effectiveFromWidth={320}
       undated={
         <SpaceBetween direction="horizontal" size="xs">
           <Badge key="since-start" color="blue">
