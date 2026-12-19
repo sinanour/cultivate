@@ -887,6 +887,10 @@ The Web Frontend package provides a responsive React-based web application that 
 34. WHEN in "Venues" mode, THE Web_App SHALL fetch lightweight venue marker data from GET /api/v1/map/venues endpoint in batches of 100
 35. WHEN in "Venues" mode, THE Web_App SHALL display markers for all venues with latitude and longitude coordinates, regardless of whether they have activities or participants
 36. THE Web_App SHALL implement marker clustering for dense areas to improve map readability
+36a. WHEN all markers in a cluster share one color, THE Web_App SHALL fill the cluster circle with that color
+36b. WHEN the markers in a cluster have more than one color, THE Web_App SHALL fill the cluster circle with a pie chart that has one slice per marker color, each slice sized by the proportion of the cluster's markers drawn in that color
+36c. WHEN drawing a cluster pie chart, THE Web_App SHALL order the slices clockwise from 12 o'clock by descending marker count, breaking ties by color, so that a cluster looks the same regardless of the order its markers were loaded in
+36d. THE Web_App SHALL draw every cluster circle with a white border, a translucent fill through which the map remains visible, and the number of markers it groups
 
 **Lazy-Loaded Popup Content:**
 

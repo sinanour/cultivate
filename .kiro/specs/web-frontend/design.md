@@ -870,6 +870,12 @@ src/
 - In "Venues" mode: fetches lightweight marker data from `/api/v1/map/venues` in batches of 100, displays markers for all venues with coordinates
 - Implements marker clustering for dense areas
   - At street-level zoom (16 and above), groups only pins that (almost) overlap, so that pins sharing the same coordinates can still be fanned out and clicked at every zoom level, including the highest
+  - Colors each cluster circle by the pins it groups (`createClusterIcon` in utils/map-clustering.utils.ts):
+    - Each pin icon's color is recorded against the icon when it is created (`setPinIconColor`), since pin icons are shared per color; the cluster reads the colors back from its child markers' icons, so markers keep their stable props
+    - Pins are tallied per color rather than per legend entry, since two legend entries can share a palette color; a pin with no recorded color counts as the default cluster green
+    - A cluster whose pins share one color is filled with that color; otherwise it is filled with a pie chart with one slice per color, proportional to its pin count, running clockwise from 12 o'clock, largest slice first and ties broken by color
+    - The fill stays translucent (each color at alpha `a0`) so the map shows through, and keeps the white 3 px border, drop shadow, size steps (40/45/50/60 px at 1/10/50/100 pins) and white pin count
+    - The pie chart is drawn as a CSS `conic-gradient` background on the bordered circle, not as an SVG: Leaflet's stylesheet gives every SVG in the map pane `z-index: 200`, which would paint it over the border and count
 - Displays right-aligned legend showing color mapping for activity types (in "Activities by Type" mode) or activity categories (in "Activities by Category" mode)
 - Filters legend items dynamically based on markers actually visible on the map
 - Hides legend when no markers are visible or when in "Participant Homes" or "Venues" modes
@@ -3499,6 +3505,12 @@ All entities support optimistic locking via the `version` field. When updating a
 *For any* map view where filters result in no visible markers, the legend should be hidden.
 
 **Validates: Requirements 6C.5c**
+
+### Property 63c: Cluster Color Reflects Grouped Pins
+
+*For any* marker cluster, if all of its pins share one color the cluster should be filled with that color; otherwise it should be filled with a pie chart having exactly one slice per distinct pin color, where each slice's angle is proportional to the number of pins of that color, and the slices are ordered clockwise from 12 o'clock by descending count, ties broken by color.
+
+**Validates: Requirements 6C.36a, 6C.36b, 6C.36c**
 
 ### Property 64: Activity Popup Information
 

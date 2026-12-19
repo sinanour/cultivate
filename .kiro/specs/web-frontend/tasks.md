@@ -1423,10 +1423,11 @@ This implementation plan covers the React-based web application built with TypeS
     - Adjust bounds as additional batches are rendered
     - Keep map at world zoom when no markers are visible
     - Implement marker clustering for dense areas
+    - Color cluster circles by the pins they group: a single color fills the circle, several colors make a proportional pie chart (largest slice first, clockwise from 12 o'clock)
     - Update legend to show activity types (in "Activities by Type" mode) or activity categories (in "Activities by Category" mode)
     - Filter legend items based on markers actually visible
     - Hide legend when no markers visible or in non-activity modes
-    - _Requirements: 6C.1, 6C.2, 6C.3, 6C.4, 6C.5, 6C.6, 6C.7, 6C.8, 6C.9, 6C.10, 6C.11, 6C.12, 6C.13, 6C.14, 6C.15, 6C.16, 6C.17, 6C.18, 6C.19, 6C.20, 6C.21, 6C.22, 6C.23, 6C.24, 6C.25, 6C.26, 6C.27, 6C.28, 6C.29, 6C.30, 6C.31, 6C.32, 6C.33, 6C.34, 6C.35, 6C.36, 26B.15, 26B.16, 26B.17, 26B.18, 26B.19, 26B.20, 26B.23, 26B.24, 26B.25, 26B.26, 26B.27, 26B.28, 26B.29, 26B.30, 26B.31_
+    - _Requirements: 6C.1, 6C.2, 6C.3, 6C.4, 6C.5, 6C.6, 6C.7, 6C.8, 6C.9, 6C.10, 6C.11, 6C.12, 6C.13, 6C.14, 6C.15, 6C.16, 6C.17, 6C.18, 6C.19, 6C.20, 6C.21, 6C.22, 6C.23, 6C.24, 6C.25, 6C.26, 6C.27, 6C.28, 6C.29, 6C.30, 6C.31, 6C.32, 6C.33, 6C.34, 6C.35, 6C.36, 6C.36a, 6C.36b, 6C.36c, 6C.36d, 26B.15, 26B.16, 26B.17, 26B.18, 26B.19, 26B.20, 26B.23, 26B.24, 26B.25, 26B.26, 26B.27, 26B.28, 26B.29, 26B.30, 26B.31_
 
   - [x] 13.3 Implement lazy-loaded popup content
     - When marker is clicked, display loading indicator in popup
@@ -1572,7 +1573,8 @@ This implementation plan covers the React-based web application built with TypeS
     - **Property 68c: Progress Indicator Display**
     - **Property 68d: Marker Interaction During Loading**
     - **Property 68e: Batch Error Handling with Retry**
-    - **Validates: Requirements 6C.1, 6C.2, 6C.3, 6C.4, 6C.5, 6C.6, 6C.7, 6C.8, 6C.9, 6C.10, 6C.11, 6C.12, 6C.13, 6C.14, 6C.15, 6C.16, 6C.17, 6C.18, 6C.19, 6C.20, 6C.21, 6C.22, 6C.23, 6C.37, 6C.51**
+    - **Property 63c: Cluster Color Reflects Grouped Pins** (see design.md)
+    - **Validates: Requirements 6C.1, 6C.2, 6C.3, 6C.4, 6C.5, 6C.6, 6C.7, 6C.8, 6C.9, 6C.10, 6C.11, 6C.12, 6C.13, 6C.14, 6C.15, 6C.16, 6C.17, 6C.18, 6C.19, 6C.20, 6C.21, 6C.22, 6C.23, 6C.36a, 6C.36b, 6C.36c, 6C.37, 6C.51**
 
 - [x] 13A. Implement FilterGroupingPanel component
   - [x] 13A.1 Create FilterGroupingPanel component with lazy loading and URL synchronization

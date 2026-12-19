@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import MarkerClusterGroup from 'react-leaflet-cluster';
-import { Icon, divIcon, point, type LatLngBoundsExpression } from 'leaflet';
+import { Icon, type LatLngBoundsExpression } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import '../../styles/leaflet-theme.scss';
 import * as awsui from '@cloudscape-design/design-tokens';
@@ -15,7 +15,7 @@ import Alert from '@cloudscape-design/components/alert';
 import { MapDataService, type MapFilters, type ActivityMarker, type ParticipantHomeMarker, type VenueMarker, type BoundingBox } from '../../services/api/map-data.service';
 import { ActivityTypeService } from '../../services/api/activity-type.service';
 import { useGlobalGeographicFilter } from '../../hooks/useGlobalGeographicFilter';
-import { getClusterRadius } from '../../utils/map-clustering.utils';
+import { createClusterIcon, getClusterRadius, setPinIconColor } from '../../utils/map-clustering.utils';
 import { formatDate } from '../../utils/date.utils';
 import { getActivityTypeColor, getActivityCategoryColor, getVenueTypeColor, VENUE_TYPE_LEGEND, PARTICIPANT_HOME_COLOR } from '../../utils/color.utils';
 import { MapLegend } from './MapLegend';
@@ -50,48 +50,8 @@ const getColoredIcon = (color: string) => {
     popupAnchor: [1, -34],
   });
   coloredIconCache.set(color, coloredIcon);
+  setPinIconColor(coloredIcon, color);
   return coloredIcon;
-};
-
-// Custom cluster icon creator with colored background
-const createClusterCustomIcon = (cluster: any) => {
-  const count = cluster.getChildCount();
-  let size = 40;
-  const backgroundColor = '#00802fa0';
-  
-  if (count >= 100) {
-    size = 60;
-  } else if (count >= 50) {
-    size = 50;
-  } else if (count >= 10) {
-    size = 45;
-  }
-
-  return divIcon({
-    html: `
-      <div style="
-        background-color: ${backgroundColor};
-        border: 3px solid white;
-        border-radius: 50%;
-        width: ${size}px;
-        height: ${size}px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.3);
-        cursor: pointer;
-      ">
-        <span style="
-          color: white;
-          font-weight: bold;
-          font-size: ${size >= 50 ? '18px' : '14px'};
-          text-shadow: 0 1px 2px rgba(0,0,0,0.3);
-        ">${count}</span>
-      </div>
-    `,
-    className: '',
-    iconSize: point(size, size, true),
-  });
 };
 
 type MapMode = 'activitiesByType' | 'activitiesByCategory' | 'participantHomes' | 'venues';
@@ -980,7 +940,7 @@ export function MapView({
         
         <MarkerClusterGroup
           chunkedLoading
-          iconCreateFunction={createClusterCustomIcon}
+          iconCreateFunction={createClusterIcon}
           maxClusterRadius={getClusterRadius}
           spiderfyOnMaxZoom={true}
           showCoverageOnHover={false}
