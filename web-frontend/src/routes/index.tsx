@@ -26,6 +26,7 @@ const GrowthDashboardPage = lazy(() => import('../pages/GrowthDashboardPage'));
 const GeographicAnalyticsDashboardPage = lazy(() => import('../pages/GeographicAnalyticsDashboardPage'));
 const UsersPage = lazy(() => import('../pages/UsersPage'));
 const UserFormPage = lazy(() => import('../pages/UserFormPage'));
+const BackupsPage = lazy(() => import('../pages/BackupsPage'));
 const ProfilePage = lazy(() => import('../pages/ProfilePage'));
 const AboutPage = lazy(() => import('../pages/AboutPage'));
 const ServiceWorkerDebugPage = lazy(() => import('../pages/ServiceWorkerDebugPage'));
@@ -230,6 +231,14 @@ export const router = createBrowserRouter([
         element: (
           <ProtectedRoute requiredRole="ADMINISTRATOR">
             <UserFormPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'backups',
+        element: (
+          <ProtectedRoute requiredRole="ADMINISTRATOR">
+            <BackupsPage />
           </ProtectedRoute>
         ),
       },

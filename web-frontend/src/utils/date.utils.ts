@@ -35,3 +35,10 @@ export function formatDate(dateString: string | Date | null | undefined): string
 
     return '';
 }
+
+/** Formats a moment as date and time in the user's own time zone (YYYY-MM-DD HH:mm). */
+export function formatDateTime(moment: string): string {
+    const date = new Date(moment);
+    const two = (value: number) => String(value).padStart(2, '0');
+    return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())} ${two(date.getHours())}:${two(date.getMinutes())}`;
+}

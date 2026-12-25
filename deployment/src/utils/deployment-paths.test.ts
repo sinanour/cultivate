@@ -1,15 +1,37 @@
-import { describe, it, expect } from '@jest/globals';
+import { describe, it, expect, jest } from '@jest/globals';
 import {
   getDeploymentPaths,
+  detectDeploymentPaths,
   validateMacOSPaths,
   expandHomePath,
   getComposeVolumePaths,
   getUsername,
   DeploymentPathStrategy,
 } from './deployment-paths.js';
-import { OSDetectionResult } from './os-detector.js';
+import { OSDetectionResult, OSDetector } from './os-detector.js';
+import type { SSHClient } from './ssh-client.js';
 
 describe('DeploymentPaths', () => {
+  describe('detectDeploymentPaths', () => {
+    const detect = (os: Partial<OSDetectionResult>) => {
+      jest.spyOn(OSDetector.prototype, 'detectOS').mockResolvedValue({ supported: true, isMacOS: false, ...os } as OSDetectionResult);
+      const executeCommand = async () => ({ stdout: '/Users/someone', stderr: '', exitCode: 0 });
+      return detectDeploymentPaths({ executeCommand } as unknown as SSHClient, 'login');
+    };
+
+    it('should use the home directory that a macOS host reports', async () => {
+      expect((await detect({ isMacOS: true })).volumePath).toBe('/Users/someone/cultivate/volumes');
+    });
+
+    it('should use the standard paths on Linux', async () => {
+      expect((await detect({})).volumePath).toBe('/opt/cultivate/volumes');
+    });
+
+    it('should not guess paths for a system it does not know', async () => {
+      await expect(detect({ supported: false, error: 'Unknown system' })).rejects.toThrow('Unknown system');
+    });
+  });
+
   describe('getDeploymentPaths', () => {
     it('should return Linux paths for Linux OS', () => {
       const osResult: OSDetectionResult = {
@@ -254,6 +276,7 @@ describe('DeploymentPaths', () => {
       const volumePaths = getComposeVolumePaths(paths);
 
       expect(volumePaths.dbData).toBe('/opt/cultivate/volumes/db_data');
+      expect(volumePaths.dbBackups).toBe('/opt/cultivate/volumes/db_backups');
       expect(volumePaths.dbSocket).toBe('/opt/cultivate/volumes/db_socket');
     });
 
@@ -270,6 +293,7 @@ describe('DeploymentPaths', () => {
       const volumePaths = getComposeVolumePaths(paths);
 
       expect(volumePaths.dbData).toBe('/Users/testuser/cultivate/volumes/db_data');
+      expect(volumePaths.dbBackups).toBe('/Users/testuser/cultivate/volumes/db_backups');
       expect(volumePaths.dbSocket).toBe('/Users/testuser/cultivate/volumes/db_socket');
     });
   });
@@ -336,6 +360,7 @@ describe('DeploymentPaths', () => {
       expect(validation.valid).toBe(true);
       expect(paths.deploymentBasePath).toBe('/opt/cultivate');
       expect(volumePaths.dbData).toBe('/opt/cultivate/volumes/db_data');
+      expect(volumePaths.dbBackups).toBe('/opt/cultivate/volumes/db_backups');
     });
 
     it('should handle complete macOS deployment path workflow', () => {
@@ -355,6 +380,7 @@ describe('DeploymentPaths', () => {
       expect(validation.valid).toBe(true);
       expect(paths.deploymentBasePath).toBe('/Users/deployuser/cultivate');
       expect(volumePaths.dbData).toBe('/Users/deployuser/cultivate/volumes/db_data');
+      expect(volumePaths.dbBackups).toBe('/Users/deployuser/cultivate/volumes/db_backups');
     });
 
     it('should detect and reject invalid macOS paths', () => {

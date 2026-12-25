@@ -185,6 +185,13 @@ FRONTEND_URL="http://localhost:5173"  # Frontend URL for password reset links an
 - Use environment variables for all sensitive configuration
 - Consider using a dedicated email service (SendGrid, AWS SES) for production
 
+## Backups
+
+The backend backs up its own database to `BACKUP_DIR` (default `./backups`), as Parquet files, and restores them. See
+[docs/BACKUPS.md](../docs/BACKUPS.md) and `.kiro/specs/backup-and-restore/design.md`. A restore replays the migrations in
+`prisma/migrations` on the backup's data, so **never edit, remove or squash migrations that were released**: backups taken with
+them could no longer be restored. The Parquet library is an ES module, which needs Node 20.19, 22.12 or later.
+
 ## MCP Server and OAuth
 
 The backend hosts an MCP server at `/mcp` that exposes the API routes as tools for AI agents, with its own OAuth 2.1

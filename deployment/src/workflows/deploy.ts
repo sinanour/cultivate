@@ -20,7 +20,6 @@
 import type { DeploymentOptions, DeploymentResult, DeploymentState } from '../types/deployment.js';
 import { createLogger } from '../utils/logger.js';
 import { SSHClient } from '../utils/ssh-client.js';
-import { OSDetector } from '../utils/os-detector.js';
 import { DependencyChecker } from '../utils/dependency-checker.js';
 import { DependencyInstaller } from '../utils/dependency-installer.js';
 import { buildAllImages } from '../utils/image-builder.js';
@@ -36,12 +35,12 @@ import { RollbackExecutor } from '../utils/rollback-executor.js';
 import { FailureHandler } from '../utils/failure-handler.js';
 import { detectComposeCommand, ensureFinchVMReady } from '../utils/compose-command-detector.js';
 import {
-    getDeploymentPaths,
+    detectDeploymentPaths,
     validateMacOSPaths,
     logDeploymentPaths,
-    getUsername,
     type DeploymentPathStrategy
 } from '../utils/deployment-paths.js';
+import { generateComposeFile } from '../utils/compose-file.js';
 import { FinchNetworkConfig, type PortForwardConfig } from '../utils/finch-network-config.js';
 import * as path from 'path';
 import * as os from 'os';
@@ -67,6 +66,8 @@ export async function deployWorkflow(
 
     let sshClient: SSHClient | null = null;
     const stateManager = new DeploymentStateManager(options.stateFilePath);
+    // Until then, the containers of the current deployment are untouched
+    let stateSaved = false;
 
     try {
         // Step 1: Validate prerequisites
@@ -115,6 +116,7 @@ export async function deployWorkflow(
             config
         );
         await stateManager.saveCurrentState(state);
+        stateSaved = true;
         log('Deployment state saved');
 
         // Step 7: Start containers
@@ -181,8 +183,17 @@ export async function deployWorkflow(
         logger.error('Deployment workflow failed', { error: errorMessage });
         log(`ERROR: ${errorMessage}`);
 
+        // Mark this deployment as failed, before a rollback replaces it as the current one
+        if (stateSaved) {
+            try {
+                await stateManager.updateStatus('failed');
+            } catch (stateError) {
+                logger.warn('Failed to update deployment state', { error: stateError });
+            }
+        }
+
         // Handle failure with automatic rollback
-        if (sshClient && sshClient.isConnected()) {
+        if (stateSaved && sshClient && sshClient.isConnected()) {
             try {
                 log('Initiating failure handling and rollback...');
                 // Try to get compose command and deployment paths for failure handling
@@ -202,13 +213,6 @@ export async function deployWorkflow(
                 logger.error('Rollback failed', { error: rollbackMessage });
                 log(`Rollback failed: ${rollbackMessage}`);
             }
-        }
-
-        // Update deployment state to failed
-        try {
-            await stateManager.updateStatus('failed');
-        } catch (stateError) {
-            logger.warn('Failed to update deployment state', { error: stateError });
         }
 
         const currentState = await stateManager.loadCurrentState();
@@ -300,23 +304,7 @@ async function checkAndInstallDependencies(
     logger.info('Checking target dependencies...');
 
     // Detect OS first to determine deployment paths
-    const osDetector = new OSDetector(sshClient);
-    const osResult = await osDetector.detectOS();
-
-    if (!osResult.supported) {
-        throw new Error(osResult.error || 'Unsupported operating system');
-    }
-
-    // Get deployment paths based on OS
-    const username = getUsername(options.sshConfig?.username);
-    const targetHomeResult = osResult.isMacOS
-        ? await sshClient.executeCommand('printf "%s" "$HOME"')
-        : undefined;
-    const targetHomeDirectory = targetHomeResult?.stdout.trim();
-    const deploymentPaths = getDeploymentPaths(osResult, username, targetHomeDirectory);
-
-    logger.info(`Detected OS: ${osResult.distribution} ${osResult.version || ''}`);
-    logger.info(`Using deployment paths for ${deploymentPaths.targetOS}`);
+    const deploymentPaths = await detectDeploymentPaths(sshClient, options.sshConfig?.username);
 
     const dependencyChecker = new DependencyChecker(sshClient);
     const summary = await dependencyChecker.checkAllDependencies();
@@ -393,11 +381,7 @@ async function buildAndTransferImages(
         throw new Error('Remote build mode not yet implemented');
     }
 
-    return {
-        frontend: `cultivate_frontend:${version}`,
-        backend: `cultivate_backend:${version}`,
-        database: `cultivate_database:${version}`
-    };
+    return imagesOf(version);
 }
 
 /**
@@ -443,6 +427,7 @@ async function deployConfiguration(
     // PostgreSQL data must live on the target host filesystem so it survives
     // container recreation and can be backed up independently of the runtime.
     await configTransfer.ensureRemoteDirectory(path.join(deploymentPaths.volumePath, 'db_data'));
+    await configTransfer.ensureRemoteDirectory(path.join(deploymentPaths.volumePath, 'db_backups'));
 
     // Determine local certificate path if HTTPS is enabled
     let localCertPath: string | undefined;
@@ -490,130 +475,25 @@ async function deployConfiguration(
 }
 
 /**
- * Generate docker-compose.yml content with OS-appropriate paths and configuration
- * 
- * For socket volumes, we ALWAYS use Docker named volumes (not host paths)
- * because Unix domain sockets don't work on macOS filesystems mounted into Finch VM.
- * 
- * PostgreSQL data uses a host bind mount on both operating systems so it
- * persists at a predictable target-host path. The socket stays in a named
- * volume because Unix sockets do not work reliably on macOS host mounts.
- * 
- * @param version - Deployment version for image tags
- * @param deploymentPaths - OS-specific deployment paths
- * @param config - Deployment configuration with port and certificate settings
+ * Names of the images of a version
+ */
+function imagesOf(version: string): DeploymentState['imageVersions'] {
+    return {
+        frontend: `cultivate_frontend:${version}`,
+        backend: `cultivate_backend:${version}`,
+        database: `cultivate_database:${version}`
+    };
+}
+
+/**
+ * Generate docker-compose.yml content for a version: see generateComposeFile
  */
 export function generateDockerComposeFile(
     version: string,
     deploymentPaths: DeploymentPathStrategy,
     config: any
 ): string {
-    // Keep PostgreSQL data on the target host for persistence and backups.
-    const dbDataPath = path.join(deploymentPaths.volumePath, 'db_data');
-
-    // Socket MUST always be a named volume (Unix sockets don't work on mounted filesystems)
-    const dbSocketVolume = 'db_socket';
-
-    // Get port mappings from configuration
-    const httpPort = config.network?.httpPort || 80;
-    const httpsPort = config.network?.httpsPort || 443;
-
-    // Determine if HTTPS is enabled and certificates are provided
-    const enableHttps = Boolean(config.network?.enableHttps && config.volumes?.certPath);
-    const httpsPortMapping = enableHttps ? `      - "0.0.0.0:${httpsPort}:443"\n` : '';
-    const frontendHttpsEnvironment = `      - ENABLE_HTTPS=${enableHttps}\n`;
-
-    // Build certificate volume mount if HTTPS is enabled
-    // Certificates are transferred to {configPath}/certs on the remote host
-    const remoteCertPath = path.join(deploymentPaths.configPath, 'certs');
-    const certVolumeConfig = enableHttps
-        ? `    volumes:\n      - ${remoteCertPath}:/etc/nginx/certs:ro\n`
-        : '';
-
-    return `version: '3.8'
-
-services:
-  database:
-    image: cultivate_database:${version}
-    container_name: cultivate_database
-    volumes:
-      - ${dbDataPath}:/var/lib/postgresql/data
-      - ${dbSocketVolume}:/var/run/postgresql
-    environment:
-      - POSTGRES_USER=apiuser
-      - POSTGRES_DB=cultivate
-    networks:
-      - backend
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U apiuser -d cultivate"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
-
-  backend:
-    image: cultivate_backend:${version}
-    container_name: cultivate_backend
-    depends_on:
-      database:
-        condition: service_healthy
-    volumes:
-      - ${dbSocketVolume}:/var/run/postgresql:rw
-    environment:
-      - DATABASE_URL=postgresql://apiuser@localhost/cultivate?host=/var/run/postgresql
-      - NODE_ENV=production
-      - PORT=3000
-      - CORS_ORIGIN=\${CORS_ORIGIN:-*}
-      - SRP_ROOT_ADMIN_EMAIL=\${SRP_ROOT_ADMIN_EMAIL:-admin@example.com}
-      - SRP_ROOT_ADMIN_PASSWORD=\${SRP_ROOT_ADMIN_PASSWORD:-changeme}
-      - JWT_SECRET=\${JWT_SECRET:-change-this-in-production}
-      - JWT_ACCESS_TOKEN_EXPIRY=\${JWT_ACCESS_TOKEN_EXPIRY:-15m}
-      - JWT_REFRESH_TOKEN_EXPIRY=\${JWT_REFRESH_TOKEN_EXPIRY:-7d}
-      - SMTP_HOST=\${SMTP_HOST}
-      - SMTP_PORT=\${SMTP_PORT:-587}
-      - SMTP_SECURE=\${SMTP_SECURE:-false}
-      - SMTP_USER=\${SMTP_USER}
-      - SMTP_PASSWORD=\${SMTP_PASSWORD}
-      - SMTP_FROM_ADDRESS=\${SMTP_FROM_ADDRESS}
-      - FRONTEND_URL=\${FRONTEND_URL}
-      # Where clients reach /mcp and /oauth (the MCP server); defaults to FRONTEND_URL
-      - PUBLIC_URL=\${PUBLIC_URL:-}
-    networks:
-      - backend
-    healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3000/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
-
-  frontend:
-    image: cultivate_frontend:${version}
-    container_name: cultivate_frontend
-    depends_on:
-      backend:
-        condition: service_healthy
-    ports:
-      - "0.0.0.0:${httpPort}:80"
-${httpsPortMapping}    environment:
-${frontendHttpsEnvironment}      - VITE_BACKEND_URL=/api/v1
-${certVolumeConfig}    networks:
-      - backend
-    healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:80"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
-
-networks:
-  backend:
-    driver: bridge
-
-volumes:
-  db_socket:
-    driver: local
-`;
+    return generateComposeFile(imagesOf(version), deploymentPaths, config);
 }
 
 /**
@@ -640,26 +520,9 @@ async function handleDeploymentFailure(
         }
     }
 
-    // Get deployment paths if not provided
-    let finalDeploymentPaths = deploymentPaths;
-    if (!finalDeploymentPaths) {
-        try {
-            const osDetector = new OSDetector(sshClient);
-            const osInfo = await osDetector.detectOS();
-            const username = getUsername(_options.sshConfig?.username);
-            finalDeploymentPaths = getDeploymentPaths(osInfo, username);
-        } catch (error) {
-            logger.warn('Failed to get deployment paths, using default /opt/cultivate');
-            finalDeploymentPaths = {
-                targetOS: 'linux',
-                deploymentBasePath: '/opt/cultivate',
-                configPath: '/opt/cultivate/config',
-                logPath: '/var/log/cultivate',
-                volumePath: '/opt/cultivate/volumes',
-                vmAccessible: true
-            };
-        }
-    }
+    // Never guess these: with the wrong directories, the database would start empty
+    const finalDeploymentPaths = deploymentPaths
+        ?? await detectDeploymentPaths(sshClient, _options.sshConfig?.username);
 
     const containerDeployment = new ContainerDeployment(sshClient, finalComposeCommand);
     const healthCheck = new HealthCheck(sshClient, finalComposeCommand);
@@ -693,7 +556,8 @@ async function handleDeploymentFailure(
                 privateKeyPath: _options.sshConfig?.privateKeyPath,
                 timeout: _options.sshConfig?.timeout || 30000
             },
-            composePath: path.join(finalDeploymentPaths.configPath, 'docker-compose.yml'),
+            deploymentPaths: finalDeploymentPaths,
+            config: _options.config,
             verifyHealth: true
         },
         autoRollback: true,

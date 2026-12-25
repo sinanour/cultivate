@@ -128,7 +128,7 @@ A single-stage Docker build that creates a secure Node.js/Express/Prisma backend
 #### Key Features
 
 1. **Peer Authentication Setup**: Creates `apiuser` with UID/GID 1001 to match the database container
-2. **Security**: Runs as non-root user (apiuser) for enhanced security
+2. **Security**: Runs the application as non-root user (apiuser) for enhanced security
 3. **Prisma Client**: Generates Prisma client during build for database access
 4. **Production Dependencies**: Installs only production dependencies to minimize image size
 
@@ -144,7 +144,7 @@ The Dockerfile follows these steps:
 6. **Prisma Client Generation**: Runs `npx prisma generate` to create the Prisma client
 7. **Cleanup**: Removes devDependencies with `npm prune --production` to reduce image size
 8. **Ownership**: Changes ownership of all files to `apiuser`
-9. **User Switch**: Switches to `apiuser` for running the application (non-root)
+9. **User Switch**: `start.sh` starts as root to make the backup volume writable, then switches to `apiuser` (with `su-exec`) before doing anything else
 10. **Startup**: Runs the compiled application with `node dist/index.js`
 
 #### Building the Image
@@ -181,6 +181,7 @@ The backend requires the following environment variables:
   - Example: `postgresql://apiuser@/cultivate?host=/var/run/postgresql`
 - `NODE_ENV`: Set to `production` for production deployments
 - `PORT`: Backend API port (default: 3000)
+- `BACKUP_DIR`: Where backups are written (default: `/var/lib/cultivate/backups`, where the `db_backups` volume is mounted)
 
 #### Running the Container
 
@@ -195,6 +196,7 @@ backend:
   image: cultivate-backend:latest
   volumes:
     - db_socket:/var/run/postgresql:rw
+    - ../volumes/db_backups:/var/lib/cultivate/backups
   environment:
     - DATABASE_URL=postgresql://apiuser@/cultivate?host=/var/run/postgresql
     - NODE_ENV=production
@@ -372,7 +374,7 @@ The database uses two separate volumes:
 
 1. **Initialization**: The `init-db.sh` script runs only on first container start
 2. **Migrations**: Database schema migrations should be managed by Prisma
-3. **Backups**: Data volume should be backed up regularly
+3. **Backups**: The backend backs the database up to `db_backups`; copy that directory elsewhere (see `docs/BACKUPS.md`)
 4. **Monitoring**: Use `pg_isready` for health checks and monitoring
 5. **Security**: Never expose PostgreSQL port to host network in production
 

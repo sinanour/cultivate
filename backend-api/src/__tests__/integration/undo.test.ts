@@ -375,6 +375,7 @@ describe('Undo', () => {
             /^\/oauth\//, // connected apps (sessions, not data), and the OAuth endpoints outside /api/v1
             /^\/mcp\/?$/, // the MCP endpoint: its tool calls are API requests, recorded as such
             /^\/users\/me\/preferences$/, // how the app looks, not data
+            /^\/backups\//, // all data at once, which the backup taken before a restore brings back
             /^\/undo\/(redo)?$/,
             /^\/analytics\//,
             /^\/geographic-areas\/batch-(ancestors|details)$/,

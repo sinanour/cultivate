@@ -677,6 +677,12 @@ export const EXCLUDED_ROUTES: Record<string, string> = {
     'POST /api/v1/oauth/requests/:id/decision': 'OAuth consent: only the user may approve access',
     'GET /api/v1/oauth/grants': 'Connected apps are managed by the user in the web app',
     'DELETE /api/v1/oauth/grants/:id': 'Connected apps are managed by the user in the web app',
+    'GET /api/v1/backups': 'Backups are managed by administrators in the web app',
+    'PUT /api/v1/backups/settings': 'Backups are managed by administrators in the web app',
+    'POST /api/v1/backups': 'Backups are managed by administrators in the web app',
+    'DELETE /api/v1/backups/:id': 'Backups are managed by administrators in the web app',
+    'POST /api/v1/backups/:id/restore': 'Replaces all data and ends the agent\'s own access; administrators do this in the web app',
+    'GET /api/v1/backups/operations/:id': 'Follows a backup or restore, which agents cannot start',
 };
 
 // ------------------------------------------------------------------ Lookup by request

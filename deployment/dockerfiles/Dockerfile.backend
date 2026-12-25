@@ -4,8 +4,8 @@
 
 FROM node:lts-alpine
 
-# Install bash and openssl for startup script and Prisma
-RUN apk add --no-cache bash openssl
+# Install bash and openssl for startup script and Prisma, and su-exec to drop privileges at startup
+RUN apk add --no-cache bash openssl su-exec
 
 # Create apiuser with specific UID/GID (1001) for peer authentication
 # This UID/GID must match the database container's apiuser for peer auth to work
@@ -36,9 +36,21 @@ RUN npm run build
 # Keep Prisma CLI for migrations - don't prune yet
 # We'll need it to run migrations on startup
 
+# Where backups are written: mount the db_backups volume here
+ENV BACKUP_DIR=/var/lib/cultivate/backups
+RUN mkdir -p "$BACKUP_DIR" && chown apiuser:apiuser "$BACKUP_DIR"
+
 # Create startup script as root, then change ownership
+# It starts as root only to make the backup volume writable, as a new host directory belongs to whoever created it, and
+# then runs again as apiuser, which everything else runs as
 RUN echo '#!/bin/bash' > /app/start.sh && \
     echo 'set -e' >> /app/start.sh && \
+    echo 'if [ "$(id -u)" = "0" ]; then' >> /app/start.sh && \
+    echo '  if ! su-exec apiuser test -w "$BACKUP_DIR"; then' >> /app/start.sh && \
+    echo '    chown apiuser:apiuser "$BACKUP_DIR" || echo "Warning: $BACKUP_DIR is not writable, so backups will fail"' >> /app/start.sh && \
+    echo '  fi' >> /app/start.sh && \
+    echo '  exec su-exec apiuser "$0"' >> /app/start.sh && \
+    echo 'fi' >> /app/start.sh && \
     echo 'echo "Waiting for database to be ready..."' >> /app/start.sh && \
     echo 'sleep 5' >> /app/start.sh && \
     echo 'echo "Running database migrations as $(whoami)..."' >> /app/start.sh && \
@@ -51,11 +63,8 @@ RUN echo '#!/bin/bash' > /app/start.sh && \
     echo 'exec node dist/index.js' >> /app/start.sh && \
     chmod +x /app/start.sh
 
-# Change ownership of ALL application files to apiuser (including start.sh)
-RUN chown -R apiuser:apiuser /app
-
-# Switch to apiuser for running the application (security best practice)
-USER apiuser
+# Change ownership of ALL application files to apiuser, except start.sh, which runs as root first
+RUN chown -R apiuser:apiuser /app && chown root:root /app /app/start.sh
 
 # Expose the backend API port
 EXPOSE 3000

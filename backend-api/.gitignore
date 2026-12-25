@@ -26,3 +26,6 @@ npm-debug.log*
 .DS_Store
 Thumbs.db
 
+
+# Backups of the local database (BACKUP_DIR)
+/backups/

@@ -8,8 +8,8 @@ const listeners = new Set<Listener>();
 const pending = new Set<Promise<unknown>>();
 let currentGroup: string | null = null;
 
-/** Requests that send data without changing any, or that undo or redo a change rather than make one. */
-const NOT_A_CHANGE = /^\/(analytics|auth|undo)\b|\/batch-(ancestors|details)$|^\/imports\/(parse|preview)$/;
+/** Requests that send data without changing records, or that undo or redo a change rather than make one. */
+const NOT_A_CHANGE = /^\/(analytics|auth|backups|undo)\b|\/batch-(ancestors|details)$|^\/imports\/(parse|preview)$/;
 
 function track<T>(work: Promise<T>): Promise<T> {
     pending.add(work);

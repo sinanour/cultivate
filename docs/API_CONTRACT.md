@@ -1835,6 +1835,57 @@ API version is included in the URL path: `/api/v1/...`
 
 Breaking changes will increment the major version: `/api/v2/...`
 
+## Backups
+
+For administrators, with a web app session; OAuth access tokens are refused with 403 `SESSION_REQUIRED`. See
+[BACKUPS.md](BACKUPS.md).
+
+| Endpoint | Response |
+|---|---|
+| `GET /backups` | 200: `{ settings, nextBackupAt, lastFailure, operation, backups }` |
+| `PUT /backups/settings` | 200: the settings. Body: `{ enabled, frequency, hour, timeZone, retentionDays }`; `frequency` is `HOURLY`, `EVERY_6_HOURS`, `EVERY_12_HOURS`, `DAILY` or `WEEKLY`; `hour` is 0 to 23 in `timeZone`, an IANA name such as `America/New_York`; `retentionDays` is 1 to 3650 |
+| `POST /backups` | 202: the operation |
+| `POST /backups/:id/restore` | 202: the operation |
+| `DELETE /backups/:id` | 204 |
+| `GET /backups/operations/:id` | 200: the operation. **No token**: a restore ends the session it was started in |
+
+A backup:
+
+```json
+{
+  "id": "20261225T000000Z-scheduled-1f2e3d4c",
+  "kind": "SCHEDULED | MANUAL | PRE_RESTORE",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "createdBy": "admin@example.com | null",
+  "tables": 22,
+  "rows": 3585,
+  "bytes": 184320,
+  "compatibility": { "status": "CURRENT" }
+}
+```
+
+`compatibility` may also be `{ "status": "UPGRADE", "pendingMigrations": 2 }` or `{ "status": "INCOMPATIBLE", "reason": "…" }`.
+
+An operation, to be polled until its `state` is not `RUNNING`:
+
+```json
+{
+  "id": "uuid",
+  "type": "BACKUP | RESTORE",
+  "state": "RUNNING | SUCCEEDED | FAILED",
+  "stage": "BACKING_UP | RESTORING",
+  "backupId": "string | null",
+  "error": "string | null",
+  "startedAt": "ISO-8601 datetime",
+  "finishedAt": "ISO-8601 datetime | null"
+}
+```
+
+Errors: 409 `BACKUP_BUSY` while another operation runs, 409 `BACKUP_INCOMPATIBLE`, 404 `NOT_FOUND`.
+
+**During a restore, every other endpoint answers 503 `MAINTENANCE`** with a `Retry-After` header. Afterwards all earlier tokens
+are refused with 401, so clients must sign in again and should discard cached data.
+
 ## CORS
 
 CORS is enabled for all origins in development.

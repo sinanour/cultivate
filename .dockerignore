@@ -41,6 +41,9 @@ deployment/dist
 deployment/logs
 deployment/node_modules
 
+# Exclude backups of the local database
+backend-api/backups
+
 # Exclude infrastructure (not needed in app containers)
 infrastructure
 

@@ -1,3 +1,4 @@
+import path from 'path';
 import express, { Application } from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
@@ -82,6 +83,11 @@ import { SavedReportRoutes } from './routes/saved-report.routes';
 import { OAuthService } from './services/oauth.service';
 import { OAuthRoutes } from './routes/oauth.routes';
 import { McpRoutes } from './routes/mcp.routes';
+import { MaintenanceMiddleware } from './middleware/maintenance.middleware';
+import { BackupService } from './services/backup/backup.service';
+import { BackupStore } from './services/backup/backup-store';
+import { PostgresDatabase } from './services/backup/postgres-database';
+import { BackupRoutes } from './routes/backup.routes';
 import { parseTrustProxy } from './utils/trust-proxy.utils';
 import { logger } from './utils/logger';
 
@@ -170,6 +176,14 @@ const undoService = new UndoService(prisma);
 const savedReportService = new SavedReportService(new SavedReportRepository(prisma));
 const oauthService = new OAuthService(prisma, authService, geographicAuthorizationService);
 
+const maintenanceMiddleware = new MaintenanceMiddleware();
+const backupService = new BackupService(
+  new BackupStore(path.resolve(process.env.BACKUP_DIR || 'backups')),
+  new PostgresDatabase(process.env.DATABASE_URL ?? ''),
+  prisma,
+  maintenanceMiddleware
+);
+
 // Initialize middleware
 const authMiddleware = new AuthMiddleware(authService, userRepository, oauthService);
 const authorizationMiddleware = new AuthorizationMiddleware();
@@ -244,6 +258,7 @@ const undoRoutes = new UndoRoutes(undoService, authMiddleware, authorizationMidd
 const savedReportRoutes = new SavedReportRoutes(savedReportService, authMiddleware, authorizationMiddleware, auditLoggingMiddleware);
 const exportRoutes = new ExportRoutes(exportService, prisma, authMiddleware, authorizationMiddleware);
 const oauthRoutes = new OAuthRoutes(oauthService, authMiddleware);
+const backupRoutes = new BackupRoutes(backupService, authMiddleware, authorizationMiddleware);
 // Exposes the API routes registered below as MCP tools, which it reads from the app's router on first use
 const mcpRoutes = new McpRoutes(app, authMiddleware);
 
@@ -274,6 +289,15 @@ app.use(addRateLimitHeaders);
 // and causing cross-user data leakage
 app.use('/api', noCacheMiddleware);
 
+// Health check endpoint
+app.get('/health', (_req, res) => {
+  res.status(200).json({ status: 'ok', message: 'API is running' });
+});
+
+// Everything after this is refused while a restore replaces the data. The restore itself can still be followed.
+app.use('/api/v1/backups/operations', smartRateLimiter, backupRoutes.operationRouter);
+app.use(maintenanceMiddleware.handle());
+
 // Apply PII redaction middleware to all routes (must be before route handlers)
 app.use(piiRedactionMiddleware.intercept());
 
@@ -282,11 +306,6 @@ app.use('/api/v1', authMiddleware.optionalAuthenticate(), authorizationMiddlewar
 
 // Record what each request changes, so that users can undo their most recent change
 app.use('/api/v1', new UndoRecorderMiddleware(undoService).record());
-
-// Health check endpoint
-app.get('/health', (_req, res) => {
-  res.status(200).json({ status: 'ok', message: 'API is running' });
-});
 
 // API Documentation
 app.use('/api/v1/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
@@ -309,6 +328,7 @@ app.use('/api/v1/roles', smartRateLimiter, roleRoutes.getRouter());
 app.use('/api/v1/undo', smartRateLimiter, undoRoutes.getRouter());
 app.use('/api/v1/saved-reports', smartRateLimiter, savedReportRoutes.getRouter());
 app.use('/api/v1/oauth', smartRateLimiter, oauthRoutes.apiRouter);
+app.use('/api/v1/backups', smartRateLimiter, backupRoutes.router);
 app.use('/api/v1', smartRateLimiter, populationRoutes.getRouter());
 // Mounted on /api/v1 itself, so they apply the rate limiter per route: a limiter here would count every request.
 app.use('/api/v1', bulkEditRoutes.getRouter());
@@ -335,6 +355,7 @@ app.use(ErrorHandlerMiddleware.handle());
 // Graceful shutdown
 process.on('SIGINT', async () => {
   logger.info('Shutting down gracefully...');
+  backupService.stop();
   await mcpRoutes.close();
   await disconnectPrisma();
   process.exit(0);
@@ -342,6 +363,7 @@ process.on('SIGINT', async () => {
 
 process.on('SIGTERM', async () => {
   logger.info('Shutting down gracefully...');
+  backupService.stop();
   await mcpRoutes.close();
   await disconnectPrisma();
   process.exit(0);
@@ -351,6 +373,7 @@ process.on('SIGTERM', async () => {
 if (process.env.NODE_ENV !== 'test') {
   app.listen(PORT, () => {
     logger.info(`Server is running on port ${PORT}`);
+    void backupService.start();
   });
 }
 

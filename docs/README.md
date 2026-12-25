@@ -38,6 +38,10 @@ How users connect AI agents (Claude, ChatGPT, Cursor, VS Code and other MCP clie
 what the agents can do, the security model, and how administrators configure `PUBLIC_URL` and the reverse proxy. The
 OAuth 2.1 and MCP endpoints themselves are in the API contract.
 
+### Backups (`BACKUPS.md`)
+
+How administrators schedule, take and restore backups, where they are kept, and how to move to a new server.
+
 ### 2. Shared Data Models (`SHARED_DATA_MODELS.md`)
 
 **Purpose**: Defines canonical data models used across all packages to ensure consistency.

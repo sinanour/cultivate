@@ -234,6 +234,8 @@ services:
         condition: service_healthy
     volumes:
       - db_socket:/var/run/postgresql:rw
+      # Backups: see .kiro/specs/backup-and-restore/design.md
+      - ${BACKUP_VOLUME_PATH:-../volumes/db_backups}:/var/lib/cultivate/backups
     environment:
       - DATABASE_URL=postgresql://apiuser@/cultivate?host=/var/run/postgresql
       - NODE_ENV=production

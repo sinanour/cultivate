@@ -105,6 +105,7 @@ export function AppLayout() {
           items: [
             navLink('Configuration', 'settings', '/configuration'),
             navLink('Users', 'lock-private', '/users'),
+            navLink('Backups', 'folder', '/backups'),
           ],
         },
         { type: 'divider' },

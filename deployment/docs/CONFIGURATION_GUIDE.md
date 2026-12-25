@@ -189,6 +189,12 @@ PUBLIC_URL=https://yourdomain.com
 The frontend container's nginx forwards `/api/`, `/mcp`, `/oauth/` and `/.well-known/oauth-` to the backend. AI agents
 connecting from the cloud (claude.ai, ChatGPT) need the server to be reachable from the internet over HTTPS.
 
+### Backups
+
+Backups are written to `volumes/db_backups` beside `volumes/db_data` on the target host. Their schedule and retention are set
+in the web app: see [Backups](../../docs/BACKUPS.md). When running `deployment/config/docker-compose.yml` directly,
+`BACKUP_VOLUME_PATH` sets the directory.
+
 ### Database Configuration
 
 ```bash

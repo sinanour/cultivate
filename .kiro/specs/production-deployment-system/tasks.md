@@ -65,6 +65,7 @@ This implementation plan breaks down the production deployment system into discr
   - [x] 3.3 Create volume definitions for socket and data persistence
     - Define db_socket volume with appropriate driver
     - Define db_data volume for PostgreSQL persistence
+    - Define db_backups volume for backups (see `.kiro/specs/backup-and-restore/`)
     - Configure volume permissions and ownership
     - _Requirements: 4.1, 4.2, 4.3, 4.4_
   

@@ -39,6 +39,8 @@ services:
     volumes:
       # Socket volume for database connection via Unix socket
       - db_socket:/var/run/postgresql:rw
+      # Backup volume, kept apart from the database's volumes (docs/BACKUPS.md)
+      - ${BACKUP_VOLUME_PATH:-../volumes/db_backups}:/var/lib/cultivate/backups
     environment:
       # Database connection URL using Unix socket for peer authentication
       - DATABASE_URL=postgresql://${POSTGRES_USER:-apiuser}@localhost/cultivate?host=/var/run/postgresql
@@ -116,7 +118,8 @@ networks:
     internal: false
 
 # Persistent named volume for Unix socket sharing. PostgreSQL data is stored
-# in DATA_VOLUME_PATH on the target host (defaults to ../volumes/db_data).
+# in DATA_VOLUME_PATH on the target host (defaults to ../volumes/db_data), and
+# backups in BACKUP_VOLUME_PATH (defaults to ../volumes/db_backups).
 volumes:
   db_socket:
     driver: local

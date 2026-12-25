@@ -168,6 +168,11 @@ Cultivate address followed by `/mcp` (for example `https://cultivate.example.org
 whether it may only read or also make changes. It acts as you, with your role and areas, and you can disconnect it at
 any time under **My Profile → Connected apps**. See [Connecting an AI Agent](docs/MCP.md).
 
+### 11. Backups
+
+Cultivate backs itself up every day and keeps backups for a week. Administrators can change this, take a backup at any time,
+and return all data to an earlier backup, under **Administration → Backups**. See [Backups](docs/BACKUPS.md).
+
 ## Getting Started
 
 ### Web Application

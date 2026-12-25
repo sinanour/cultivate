@@ -106,6 +106,9 @@ The implementation includes tests that verify:
 
 ## Backup Considerations
 
+Cultivate takes its own logical backups to `volumes/db_backups`, which can be copied while it runs: see
+[Backups](../../docs/BACKUPS.md). What follows is about copying PostgreSQL's files instead.
+
 ### Host-Bind Data on macOS and Linux
 
 The database directory is stored under the target's deployment volume path (`/Users/<user>/cultivate/volumes/db_data` on macOS and `/opt/cultivate/volumes/db_data` on Linux), so it can be backed up directly from the host. Stop the database before making a filesystem-level backup.
@@ -121,6 +124,15 @@ tar czf db_data.tar.gz /Users/username/cultivate/volumes/db_data
 
 # Linux uses /opt/cultivate/volumes/db_data instead.
 ```
+
+### Rollbacks
+
+A rollback uses the same host directories and Compose file as a deployment, with the previous images. It returns to the
+previous version of the application, not to earlier data: to do that, restore a backup. It stops before changing anything if
+the `db_data` directory is missing.
+
+It returns to the last version that worked before the current one. Only one is remembered, so a second rollback in a row is
+refused.
 
 ## Troubleshooting
 

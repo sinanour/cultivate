@@ -150,6 +150,58 @@ describe('DeploymentStateManager', () => {
     });
   });
 
+  describe('the state to roll back to', () => {
+    const deployed = (version: string, status: DeploymentState['status'] = 'pending'): DeploymentState => ({
+      version,
+      timestamp: new Date(),
+      targetHost: 'test-host',
+      imageVersions: { frontend: `f:${version}`, backend: `b:${version}`, database: `d:${version}` },
+      configurationHash: 'hash',
+      status,
+      healthChecks: []
+    });
+    /** Records a deployment as the workflow does. */
+    const deploy = async (version: string, status: DeploymentState['status']) => {
+      await stateManager.saveCurrentState(deployed(version));
+      for (const service of ['database', 'backend', 'frontend'] as const) {
+        await stateManager.addHealthCheck({ service, status: 'healthy', timestamp: new Date() });
+      }
+      await stateManager.updateStatus(status);
+    };
+    const versions = async () => {
+      const { current, previous } = await stateManager.getDeploymentHistory();
+      return [current?.version, previous?.version];
+    };
+
+    it('should be the version before, however often the current state is updated', async () => {
+      await deploy('1', 'active');
+      expect(await versions()).toEqual(['1', undefined]);
+      await deploy('2', 'active');
+      expect(await versions()).toEqual(['2', '1']);
+      await deploy('3', 'active');
+      expect(await versions()).toEqual(['3', '2']);
+      expect((await stateManager.loadPreviousState())?.status).toBe('active');
+    });
+
+    it('should never be a version that failed', async () => {
+      await deploy('1', 'active');
+      await deploy('2', 'failed');
+      await deploy('3', 'failed');
+      expect(await versions()).toEqual(['3', '1']);
+      await deploy('4', 'active');
+      expect(await versions()).toEqual(['4', '1']);
+    });
+
+    it('should not be the version that was rolled back', async () => {
+      await deploy('1', 'active');
+      await deploy('2', 'active');
+      await stateManager.saveCurrentState(deployed('1', 'active'));
+      expect(await versions()).toEqual(['1', '1']);
+      await deploy('3', 'active');
+      expect(await versions()).toEqual(['3', '1']);
+    });
+  });
+
   describe('hasPreviousState', () => {
     it('should return false when no previous state exists', async () => {
       const hasPrevious = await stateManager.hasPreviousState();

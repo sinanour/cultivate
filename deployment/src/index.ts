@@ -117,6 +117,7 @@ async function main(): Promise<void> {
         .option('-k, --key <path>', 'Path to SSH private key')
         .option('-p, --port <number>', 'SSH port', '22')
         .option('-v, --verbose', 'Enable verbose output', false)
+        .option('-c, --config <path>', 'Path to configuration file', './config/.env')
         .option('--state-file <path>', 'Path to deployment state file', './deployment-state.json')
         .action(async (options) => {
             try {
@@ -131,6 +132,11 @@ async function main(): Promise<void> {
                     logger.debug('Verbose mode enabled');
                 }
 
+                // Ports and certificates are not part of the deployment state
+                const configPath = path.resolve(process.cwd(), options.config);
+                logger.info(`Loading configuration from ${configPath}`);
+                const config = await ConfigLoader.loadWithDefaults(configPath);
+
                 // Build deployment options for rollback
                 const buildOptions: BuildOptions = {
                     buildMode: 'remote', // Rollback always uses existing images
@@ -139,7 +145,7 @@ async function main(): Promise<void> {
                     buildArgs: {}
                 };
 
-                const deploymentOptions: Partial<DeploymentOptions> = {
+                const deploymentOptions: DeploymentOptions = {
                     targetHost: options.target,
                     sshConfig: {
                         username: options.user,
@@ -148,12 +154,13 @@ async function main(): Promise<void> {
                         timeout: 30000
                     },
                     buildOptions,
+                    config,
                     rollback: true,
                     stateFilePath: options.stateFile
                 };
 
                 // Execute rollback workflow
-                const result = await rollbackWorkflow(deploymentOptions as DeploymentOptions);
+                const result = await rollbackWorkflow(deploymentOptions);
 
                 if (result.success) {
                     logger.info('Rollback completed successfully', {

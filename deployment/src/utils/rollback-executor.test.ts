@@ -9,6 +9,8 @@ import { ImageTransfer } from './image-transfer';
 import { ConfigTransfer } from './config-transfer';
 import { ContainerDeployment } from './container-deployment';
 import { HealthCheck } from './health-check';
+import { readFileSync } from 'fs';
+import { generateDockerComposeFile } from '../workflows/deploy';
 import { DeploymentState } from '../types/deployment';
 
 // Mock all dependencies
@@ -100,6 +102,18 @@ describe('RollbackExecutor', () => {
       sshConfig: {
         username: 'test-user',
         privateKeyPath: '/path/to/key'
+      },
+      deploymentPaths: {
+        targetOS: 'macos',
+        deploymentBasePath: '/Users/tester/cultivate',
+        configPath: '/Users/tester/cultivate/config',
+        logPath: '/Users/tester/cultivate/logs',
+        volumePath: '/Users/tester/cultivate/volumes',
+        vmAccessible: true
+      },
+      config: {
+        network: { httpPort: 8080, httpsPort: 8443, enableHttps: true },
+        volumes: { dataPath: '/var/lib/postgresql/data', socketPath: '/var/run/postgresql', certPath: './certs' }
       }
     };
 
@@ -137,6 +151,19 @@ describe('RollbackExecutor', () => {
 
       expect(result.success).toBe(false);
       expect(result.error).toContain('Failed to load previous deployment state');
+    });
+
+    it('should change nothing when the previous version is already deployed', async () => {
+      mockStateManager.hasPreviousState = jest.fn().mockResolvedValue(true);
+      mockStateManager.loadPreviousState = jest.fn().mockResolvedValue(mockPreviousState);
+      mockStateManager.loadCurrentState = jest.fn().mockResolvedValue(mockPreviousState);
+
+      const result = await rollbackExecutor.executeRollback(rollbackOptions);
+
+      expect(result.success).toBe(false);
+      expect(result.error).toContain('already deployed');
+      expect(mockSSHClient.connect).not.toHaveBeenCalled();
+      expect(mockContainerDeployment.stopContainers).not.toHaveBeenCalled();
     });
 
     it('should verify health checks when verifyHealth is true', async () => {
@@ -280,6 +307,79 @@ describe('RollbackExecutor', () => {
         expect.stringContaining('rollback-config-'),
         expect.any(String)
       );
+    });
+
+    describe('with the data of the deployment', () => {
+      beforeEach(() => {
+        mockStateManager.hasPreviousState = jest.fn().mockResolvedValue(true);
+        mockStateManager.saveCurrentState = jest.fn().mockResolvedValue(undefined);
+      });
+
+      it('should write the compose file that deploying the previous version would', async () => {
+        const version = '1.0.0';
+        mockStateManager.loadPreviousState = jest.fn().mockResolvedValue({
+          ...mockPreviousState,
+          imageVersions: {
+            frontend: `cultivate_frontend:${version}`,
+            backend: `cultivate_backend:${version}`,
+            database: `cultivate_database:${version}`
+          }
+        });
+        let compose = '';
+        mockSSHClient.uploadFile = jest.fn().mockImplementation(async (local: string) => {
+          compose = readFileSync(local, 'utf-8');
+        });
+
+        const result = await rollbackExecutor.executeRollback(rollbackOptions);
+
+        expect(result.success).toBe(true);
+        expect(compose).toBe(generateDockerComposeFile(version, rollbackOptions.deploymentPaths, rollbackOptions.config));
+        expect(compose).toContain('- /Users/tester/cultivate/volumes/db_data:/var/lib/postgresql/data');
+        expect(compose).toContain('- /Users/tester/cultivate/volumes/db_backups:/var/lib/cultivate/backups');
+        expect(compose.split('\nvolumes:\n')[1]).toBe('  db_socket:\n    driver: local\n');
+      });
+
+      it('should work in the directory of the deployment', async () => {
+        mockStateManager.loadPreviousState = jest.fn().mockResolvedValue(mockPreviousState);
+        const directory = '/Users/tester/cultivate/config';
+
+        await rollbackExecutor.executeRollback(rollbackOptions);
+
+        expect(mockContainerDeployment.stopContainers).toHaveBeenCalledWith(directory);
+        expect(mockSSHClient.uploadFile).toHaveBeenCalledWith(expect.any(String), `${directory}/docker-compose.yml`);
+        expect(mockContainerDeployment.deployContainers).toHaveBeenCalledWith(
+          expect.objectContaining({ composePath: `${directory}/docker-compose.yml`, workingDirectory: directory })
+        );
+        expect(mockHealthCheck.verifyContainerHealth).toHaveBeenCalledWith(
+          expect.objectContaining({ workingDirectory: directory })
+        );
+        expect(mockConfigTransfer.ensureRemoteDirectory).toHaveBeenCalledWith('/Users/tester/cultivate/volumes/db_backups');
+      });
+
+      it('should stop nothing when the database directory is missing', async () => {
+        mockStateManager.loadPreviousState = jest.fn().mockResolvedValue(mockPreviousState);
+        mockSSHClient.executeCommand = jest.fn().mockResolvedValue({ stdout: '', stderr: '', exitCode: 1 });
+
+        const result = await rollbackExecutor.executeRollback(rollbackOptions);
+
+        expect(result.success).toBe(false);
+        expect(result.error).toContain('/Users/tester/cultivate/volumes/db_data was not found');
+        expect(mockContainerDeployment.stopContainers).not.toHaveBeenCalled();
+        expect(mockSSHClient.uploadFile).not.toHaveBeenCalled();
+      });
+
+      it('should fail when the containers do not start', async () => {
+        mockStateManager.loadPreviousState = jest.fn().mockResolvedValue(mockPreviousState);
+        mockContainerDeployment.deployContainers = jest.fn().mockResolvedValue({
+          success: false, containers: [], logs: [], error: 'Compose up failed'
+        });
+
+        const result = await rollbackExecutor.executeRollback(rollbackOptions);
+
+        expect(result.success).toBe(false);
+        expect(result.error).toContain('Compose up failed');
+        expect(mockStateManager.saveCurrentState).not.toHaveBeenCalled();
+      });
     });
   });
 });

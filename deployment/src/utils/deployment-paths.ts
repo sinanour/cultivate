@@ -1,5 +1,6 @@
 import { createLogger } from './logger.js';
-import { OSDetectionResult } from './os-detector.js';
+import { OSDetectionResult, OSDetector } from './os-detector.js';
+import type { SSHClient } from './ssh-client.js';
 
 const logger = createLogger();
 
@@ -48,6 +49,27 @@ export function getDeploymentPaths(
   } else {
     return getLinuxPaths();
   }
+}
+
+/**
+ * Finds out which deployment paths a connected target host uses
+ * 
+ * @param sshClient Connected SSH client
+ * @param sshUsername SSH username if available
+ * @returns Deployment path strategy
+ */
+export async function detectDeploymentPaths(
+  sshClient: SSHClient,
+  sshUsername?: string
+): Promise<DeploymentPathStrategy> {
+  const osResult = await new OSDetector(sshClient).detectOS();
+  if (!osResult.supported) {
+    throw new Error(osResult.error || 'Unsupported operating system');
+  }
+  logger.info(`Detected OS: ${osResult.distribution} ${osResult.version || ''}`);
+
+  const home = osResult.isMacOS ? await sshClient.executeCommand('printf "%s" "$HOME"') : undefined;
+  return getDeploymentPaths(osResult, getUsername(sshUsername), home?.stdout.trim());
 }
 
 /**
@@ -174,10 +196,12 @@ export function expandHomePath(path: string, username?: string): string {
  */
 export function getComposeVolumePaths(paths: DeploymentPathStrategy): {
   dbData: string;
+  dbBackups: string;
   dbSocket: string;
 } {
   return {
     dbData: `${paths.volumePath}/db_data`,
+    dbBackups: `${paths.volumePath}/db_backups`,
     dbSocket: `${paths.volumePath}/db_socket`,
   };
 }

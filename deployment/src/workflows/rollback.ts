@@ -27,6 +27,7 @@ import { ContainerDeployment } from '../utils/container-deployment.js';
 import { HealthCheck } from '../utils/health-check.js';
 import { RollbackExecutor } from '../utils/rollback-executor.js';
 import { detectComposeCommand, ensureFinchVMReady } from '../utils/compose-command-detector.js';
+import { detectDeploymentPaths, logDeploymentPaths } from '../utils/deployment-paths.js';
 
 const logger = createLogger();
 
@@ -97,6 +98,9 @@ export async function rollbackWorkflow(
       log('Finch VM is ready');
     }
 
+    const deploymentPaths = await detectDeploymentPaths(sshClient, options.sshConfig?.username);
+    logDeploymentPaths(deploymentPaths);
+
     // Step 4-8: Execute rollback using RollbackExecutor
     log('Step 4: Executing rollback...');
 
@@ -123,7 +127,8 @@ export async function rollbackWorkflow(
         timeout: options.sshConfig?.timeout || 30000
       },
       stateDir: options.stateFilePath,
-      composePath: '/opt/cultivate/docker-compose.yml',
+      deploymentPaths,
+      config: options.config,
       verifyHealth: true
     });
 
@@ -149,13 +154,7 @@ export async function rollbackWorkflow(
     logger.error('Rollback workflow failed', { error: errorMessage });
     log(`ERROR: ${errorMessage}`);
 
-    // Try to update state to rolled_back status even on failure
-    try {
-      await stateManager.updateStatus('rolled_back');
-    } catch (stateError) {
-      logger.warn('Failed to update deployment state', { error: stateError });
-    }
-
+    // The state stays as it was: the deployment to return to is still the same when trying again
     const currentState = await stateManager.loadCurrentState();
 
     return {

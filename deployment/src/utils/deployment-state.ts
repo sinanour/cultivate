@@ -51,7 +51,9 @@ export class DeploymentStateManager {
 
     /**
      * Save current deployment state
-     * Moves current state to previous before saving new state
+     * 
+     * The state it replaces becomes the previous one, for rollback, only if it is of another version that worked.
+     * Updates to the current deployment, failed deployments and rollbacks leave the previous state as it is.
      * 
      * @param state - Deployment state to save
      */
@@ -59,13 +61,14 @@ export class DeploymentStateManager {
         try {
             await this.initialize();
 
-            // Move current state to previous (if exists)
             const currentPath = path.join(this.stateDir, CURRENT_STATE_FILE);
+            const current = await this.loadCurrentState();
 
-            if (fs.existsSync(currentPath)) {
-                const currentState = await this.loadCurrentState();
-                if (currentState) {
-                    await this.savePreviousState(currentState);
+            if (current && current.status === 'active' && current.version !== state.version) {
+                const previous = await this.loadPreviousState();
+                // Otherwise this is a rollback, after which the version it left must not be the one to return to
+                if (previous?.version !== state.version) {
+                    await this.savePreviousState(current);
                     logger.info('Moved current deployment state to previous');
                 }
             }

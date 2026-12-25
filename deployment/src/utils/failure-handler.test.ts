@@ -17,6 +17,21 @@ jest.mock('./logger.js', () => ({
   })),
 }));
 
+const deployment = {
+  deploymentPaths: {
+    targetOS: 'linux' as const,
+    deploymentBasePath: '/opt/test',
+    configPath: '/opt/test/config',
+    logPath: '/var/log/test',
+    volumePath: '/opt/test/volumes',
+    vmAccessible: true,
+  },
+  config: {
+    network: { httpPort: 80, httpsPort: 443, enableHttps: false },
+    volumes: { dataPath: '/var/lib/postgresql/data', socketPath: '/var/run/postgresql' },
+  },
+};
+
 describe('FailureHandler', () => {
   let failureDetection: FailureDetection;
   let diagnosticCapture: DiagnosticCapture;
@@ -62,6 +77,7 @@ describe('FailureHandler', () => {
       const result = await failureHandler.handleFailure({
         workingDirectory: '/opt/test',
         rollbackOptions: {
+          ...deployment,
           targetHost: 'test.example.com',
           sshConfig: { username: 'test' },
         },
@@ -119,6 +135,7 @@ describe('FailureHandler', () => {
       const result = await failureHandler.handleFailure({
         workingDirectory: '/opt/test',
         rollbackOptions: {
+          ...deployment,
           targetHost: 'test.example.com',
           sshConfig: { username: 'test' },
         },
@@ -165,6 +182,7 @@ describe('FailureHandler', () => {
       const result = await failureHandler.handleFailure({
         workingDirectory: '/opt/test',
         rollbackOptions: {
+          ...deployment,
           targetHost: 'test.example.com',
           sshConfig: { username: 'test' },
         },
@@ -208,6 +226,7 @@ describe('FailureHandler', () => {
       const result = await failureHandler.handleFailure({
         workingDirectory: '/opt/test',
         rollbackOptions: {
+          ...deployment,
           targetHost: 'test.example.com',
           sshConfig: { username: 'test' },
         },
@@ -258,6 +277,7 @@ describe('FailureHandler', () => {
       const result = await failureHandler.handleFailure({
         workingDirectory: '/opt/test',
         rollbackOptions: {
+          ...deployment,
           targetHost: 'test.example.com',
           sshConfig: { username: 'test' },
         },
@@ -308,6 +328,7 @@ describe('FailureHandler', () => {
       const result = await failureHandler.handleFailure({
         workingDirectory: '/opt/test',
         rollbackOptions: {
+          ...deployment,
           targetHost: 'test.example.com',
           sshConfig: { username: 'test' },
         },
@@ -326,6 +347,7 @@ describe('FailureHandler', () => {
       const result = await failureHandler.handleFailure({
         workingDirectory: '/opt/test',
         rollbackOptions: {
+          ...deployment,
           targetHost: 'test.example.com',
           sshConfig: { username: 'test' },
         },
@@ -382,6 +404,7 @@ describe('FailureHandler', () => {
       const result = await failureHandler.handleDetectedFailure(failures, {
         workingDirectory: '/opt/test',
         rollbackOptions: {
+          ...deployment,
           targetHost: 'test.example.com',
           sshConfig: { username: 'test' },
         },
@@ -406,6 +429,7 @@ describe('FailureHandler', () => {
       const result = await failureHandler.handleDetectedFailure(failures, {
         workingDirectory: '/opt/test',
         rollbackOptions: {
+          ...deployment,
           targetHost: 'test.example.com',
           sshConfig: { username: 'test' },
         },

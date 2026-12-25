@@ -73,7 +73,8 @@ const byId = (p: Params) => [p.id];
 
 /**
  * Every API request that changes data. A route added to the API belongs here too: either undoable, or final with a
- * confirmation in the web app saying that it cannot be undone.
+ * confirmation in the web app saying that it cannot be undone. Backup routes are left out: they change no records, except
+ * a restore, which brings back the undo records that belong to its data.
  */
 const ROUTES: Array<[method: string, path: string, route: Route]> = [
     ...COLLECTIONS.flatMap(([path, entity]): Array<[string, string, Route]> => [

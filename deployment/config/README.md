@@ -26,6 +26,7 @@ The docker-compose.yml defines three services:
 - **Dependencies**: Waits for `database` to be healthy before starting
 - **Volumes**:
   - `db_socket`: Shared socket for database connection (read/write)
+  - `db_backups`: Backups, mounted at `/var/lib/cultivate/backups`
 - **Health Check**: Verifies API responds on `/health` endpoint
 - **Network**: Connected to private `backend` network
 - **Authentication**: Uses peer authentication via Unix socket
@@ -54,6 +55,10 @@ The docker-compose.yml defines three services:
 - **db_socket**: Shared volume for Unix domain socket
   - Enables peer authentication between backend and database
   - Provides secure, password-less authentication
+
+- **db_backups**: Backups taken by the backend (see `docs/BACKUPS.md`)
+  - A host directory, `BACKUP_VOLUME_PATH`, apart from the database's volumes
+  - Only the backend can reach it
 
 ## Configuration
 

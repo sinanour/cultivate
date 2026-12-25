@@ -6,7 +6,13 @@ module.exports = {
   testPathIgnorePatterns: ['/node_modules/', '/dist/', 'setup.ts', 'openapi.spec.ts'],
   transform: {
     '^.+\\.ts$': 'ts-jest',
+    // Published as ES modules only, which Node can require() but Jest cannot
+    '/node_modules/hyparquet(-writer)?/.+\\.js$': [
+      'ts-jest',
+      { tsconfig: { allowJs: true, module: 'commonjs', target: 'ES2022' }, isolatedModules: true, diagnostics: false },
+    ],
   },
+  transformIgnorePatterns: ['/node_modules/(?!hyparquet)'],
   setupFilesAfterEnv: ['<rootDir>/src/__tests__/setup.ts'],
   collectCoverageFrom: [
     'src/**/*.ts',

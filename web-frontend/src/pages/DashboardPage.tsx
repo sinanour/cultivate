@@ -70,6 +70,13 @@ export default function DashboardPage() {
       adminOnly: true,
     },
     {
+      href: '/backups',
+      icon: 'folder',
+      title: 'Backups',
+      description: 'Schedule, take and restore backups',
+      adminOnly: true,
+    },
+    {
       href: '/about',
       icon: 'status-info',
       title: 'About',

@@ -157,6 +157,18 @@ describe('Docker Compose Generation Integration', () => {
             expect(compose).not.toContain('db_data:\n    driver: local');
         });
 
+        it('should keep backups in a host directory of their own, mounted in the backend only', () => {
+            for (const paths of [mockLinuxPaths, mockMacOSPaths]) {
+                const compose = simulateComposeGeneration('1.0.0', paths, mockConfigWithHttps);
+                const mount = `      - ${paths.volumePath}/db_backups:/var/lib/cultivate/backups\n`;
+                const [beforeBackend, backend] = compose.split('\n  backend:\n');
+
+                expect(backend.split('\n  frontend:\n')[0]).toContain(mount);
+                expect(beforeBackend).not.toContain('db_backups');
+                expect(compose.split('db_backups')).toHaveLength(2);
+            }
+        });
+
         it('should always use named volume for socket', () => {
             const composeLinux = simulateComposeGeneration('1.0.0', mockLinuxPaths, mockConfigWithHttps);
             const composeMacOS = simulateComposeGeneration('1.0.0', mockMacOSPaths, mockConfigWithHttps);

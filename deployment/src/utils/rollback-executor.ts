@@ -14,7 +14,9 @@ import { ConfigTransfer } from './config-transfer.js';
 import { ContainerDeployment } from './container-deployment.js';
 import { HealthCheck } from './health-check.js';
 import { createLogger } from './logger.js';
-import { DeploymentState } from '../types/deployment.js';
+import { generateComposeFile } from './compose-file.js';
+import { getComposeVolumePaths, type DeploymentPathStrategy } from './deployment-paths.js';
+import { DeploymentConfiguration, DeploymentState } from '../types/deployment.js';
 
 const logger = createLogger();
 
@@ -36,11 +38,11 @@ export interface RollbackOptions {
   /** Path to deployment state directory */
   stateDir?: string;
 
-  /** Path to configuration files */
-  configPath?: string;
+  /** Where the deployment is on the target host: the same paths it was deployed to */
+  deploymentPaths: DeploymentPathStrategy;
 
-  /** Path to docker-compose file */
-  composePath?: string;
+  /** Deployment configuration, for ports and certificates */
+  config: Pick<DeploymentConfiguration, 'network' | 'volumes'>;
 
   /** Whether to verify rollback with health checks */
   verifyHealth?: boolean;
@@ -70,6 +72,7 @@ export interface RollbackResult {
 export class RollbackExecutor {
   private stateManager: DeploymentStateManager;
   private sshClient: SSHClient;
+  private configTransfer: ConfigTransfer;
   private containerDeployment: ContainerDeployment;
   private healthCheck: HealthCheck;
   private logs: string[] = [];
@@ -78,14 +81,15 @@ export class RollbackExecutor {
     stateManager: DeploymentStateManager,
     sshClient: SSHClient,
     _imageTransfer: ImageTransfer,
-    _configTransfer: ConfigTransfer,
+    configTransfer: ConfigTransfer,
     containerDeployment: ContainerDeployment,
     healthCheck: HealthCheck
   ) {
     this.stateManager = stateManager;
     this.sshClient = sshClient;
-    // imageTransfer and configTransfer are passed for dependency injection but not used directly
-    // They may be used in future enhancements
+    // imageTransfer is passed for dependency injection but not used directly
+    // It may be used in future enhancements
+    this.configTransfer = configTransfer;
     this.containerDeployment = containerDeployment;
     this.healthCheck = healthCheck;
   }
@@ -125,14 +129,22 @@ export class RollbackExecutor {
         };
       }
 
+      const currentState = await this.stateManager.loadCurrentState();
+      if (currentState?.version === previousState.version) {
+        throw new Error(`No earlier version than ${previousState.version} is known, which is already deployed`);
+      }
+
       this.log(`Rolling back to version: ${previousState.version}`);
 
       // Connect to target host
       await this.sshClient.connect();
       this.log('Connected to target host');
 
+      // Make sure that the database will find its data
+      await this.checkHostDirectories(options.deploymentPaths);
+
       // Stop current containers
-      await this.stopContainers();
+      await this.stopContainers(options.deploymentPaths.configPath);
 
       // Restore previous Docker images
       await this.restoreImages(previousState);
@@ -141,11 +153,11 @@ export class RollbackExecutor {
       await this.restoreConfiguration(previousState, options);
 
       // Start containers with previous versions
-      await this.startContainers();
+      await this.startContainers(options.deploymentPaths.configPath);
 
       // Verify rollback if requested
       if (options.verifyHealth !== false) {
-        await this.verifyRollback();
+        await this.verifyRollback(options.deploymentPaths.configPath);
       }
 
       // Update deployment state
@@ -176,12 +188,28 @@ export class RollbackExecutor {
   }
 
   /**
+   * Check the host directories that the containers mount.
+   * Without its data directory, the database would start empty as if nothing were wrong.
+   */
+  private async checkHostDirectories(deploymentPaths: DeploymentPathStrategy): Promise<void> {
+    const { dbData, dbBackups } = getComposeVolumePaths(deploymentPaths);
+
+    const result = await this.sshClient.executeCommand(`test -d "${dbData}"`);
+    if (result.exitCode !== 0) {
+      throw new Error(`The database directory ${dbData} was not found on the target host`);
+    }
+
+    // Missing if every deployment so far was from before backups
+    await this.configTransfer.ensureRemoteDirectory(dbBackups);
+  }
+
+  /**
    * Stop current containers
    */
-  private async stopContainers(): Promise<void> {
+  private async stopContainers(workingDirectory: string): Promise<void> {
     try {
       this.log('Stopping current containers');
-      await this.containerDeployment.stopContainers('/opt/cultivate');
+      await this.containerDeployment.stopContainers(workingDirectory);
       this.log('Containers stopped successfully');
     } catch (error) {
       this.log(`Warning: Failed to stop containers: ${error}`, 'warn');
@@ -297,7 +325,11 @@ export class RollbackExecutor {
     this.log('Restoring previous configuration');
 
     // Generate docker-compose.yml content for previous deployment
-    const composeContent = this.generateComposeFile(previousState);
+    const composeContent = generateComposeFile(
+      previousState.imageVersions,
+      options.deploymentPaths,
+      options.config
+    );
 
     // Write content to a temporary file
     const fs = await import('fs/promises');
@@ -310,7 +342,7 @@ export class RollbackExecutor {
     try {
       await fs.writeFile(tempComposePath, composeContent, 'utf-8');
 
-      const remotePath = options.composePath || '/opt/cultivate/docker-compose.yml';
+      const remotePath = path.posix.join(options.deploymentPaths.configPath, 'docker-compose.yml');
       await this.sshClient.uploadFile(tempComposePath, remotePath);
 
       this.log('Configuration restored successfully');
@@ -325,107 +357,30 @@ export class RollbackExecutor {
   }
 
   /**
-   * Generate docker-compose.yml content for previous deployment
-   * 
-   * @param previousState - Previous deployment state
-   * @returns Docker compose file content
-   */
-  private generateComposeFile(previousState: DeploymentState): string {
-    const { imageVersions } = previousState;
-
-    return `version: '3.8'
-
-services:
-  database:
-    image: ${imageVersions.database}
-    container_name: cultivate_database
-    volumes:
-      - db_data:/var/lib/postgresql/data
-      - db_socket:/var/run/postgresql
-    environment:
-      - POSTGRES_USER=apiuser
-      - POSTGRES_DB=cultivate
-    networks:
-      - backend
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U apiuser"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  backend:
-    image: ${imageVersions.backend}
-    container_name: cultivate_backend
-    depends_on:
-      database:
-        condition: service_healthy
-    volumes:
-      - db_socket:/var/run/postgresql:rw
-    environment:
-      - DATABASE_URL=postgresql://apiuser@/cultivate?host=/var/run/postgresql
-      - NODE_ENV=production
-      - PORT=3000
-    networks:
-      - backend
-    healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3000/health"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  frontend:
-    image: ${imageVersions.frontend}
-    container_name: cultivate_frontend
-    depends_on:
-      backend:
-        condition: service_healthy
-    ports:
-      - "80:80"
-      - "443:443"
-    environment:
-      - VITE_BACKEND_URL=/api/v1
-    networks:
-      - backend
-    healthcheck:
-      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:80"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-networks:
-  backend:
-    driver: bridge
-
-volumes:
-  db_data:
-    driver: local
-  db_socket:
-    driver: local
-`;
-  }
-
-  /**
    * Start containers with previous versions
    */
-  private async startContainers(): Promise<void> {
+  private async startContainers(workingDirectory: string): Promise<void> {
     this.log('Starting containers with previous versions');
-    await this.containerDeployment.deployContainers({
-      composePath: '/opt/cultivate/docker-compose.yml',
-      workingDirectory: '/opt/cultivate',
+    const result = await this.containerDeployment.deployContainers({
+      composePath: `${workingDirectory}/docker-compose.yml`,
+      workingDirectory,
       pullImages: false,
       forceRecreate: true
     });
+    if (!result.success) {
+      throw new Error(`Container deployment failed: ${result.error}`);
+    }
     this.log('Containers started successfully');
   }
 
   /**
    * Verify rollback success with health checks
    */
-  private async verifyRollback(): Promise<void> {
+  private async verifyRollback(workingDirectory: string): Promise<void> {
     this.log('Verifying rollback with health checks');
 
     const healthResult = await this.healthCheck.verifyContainerHealth({
-      workingDirectory: '/opt/cultivate',
+      workingDirectory,
       timeout: 300000, // 5 minutes
       maxRetries: 60
     });

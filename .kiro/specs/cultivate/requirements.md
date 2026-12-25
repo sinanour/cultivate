@@ -95,7 +95,7 @@ The Cultivate system is organized into five independent packages:
 4. THE System SHALL provide automated monitoring and alerting
 5. THE System SHALL implement automated backup and disaster recovery
 
-**Implementation:** See Infrastructure package specification.
+**Implementation:** See Infrastructure package specification. Backups the application takes itself: `.kiro/specs/backup-and-restore/`.
 
 ### Requirement 4: Data Consistency
 
