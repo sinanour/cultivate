@@ -39,6 +39,26 @@ export default defineConfig([
     },
   },
   {
+    // Badges must never wrap: use components/common/Badge, which keeps them on one line.
+    files: ['**/*.{ts,tsx}'],
+    ignores: ['src/components/common/Badge.tsx'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        paths: [
+          {
+            name: '@cloudscape-design/components/badge',
+            message: 'Use Badge from components/common/Badge, which never wraps.',
+          },
+          {
+            name: '@cloudscape-design/components',
+            importNames: ['Badge'],
+            message: 'Use Badge from components/common/Badge, which never wraps.',
+          },
+        ],
+      }],
+    },
+  },
+  {
     files: ['**/__tests__/**/*.{ts,tsx}', '**/*.test.{ts,tsx}'],
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',

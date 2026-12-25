@@ -5,7 +5,7 @@ import Header from '@cloudscape-design/components/header';
 import Button from '@cloudscape-design/components/button';
 import Box from '@cloudscape-design/components/box';
 import Link from '@cloudscape-design/components/link';
-import Badge from '@cloudscape-design/components/badge';
+import { Badge } from '../common/Badge';
 import { OAuthService, WRITE_SCOPE, type ConnectedApp } from '../../services/api/oauth.service';
 import { useNotification } from '../../hooks/useNotification';
 import { ConfirmationDialog } from '../common/ConfirmationDialog';
@@ -78,7 +78,7 @@ export function ConnectedApps() {
             id: 'actions',
             header: '',
             cell: (app) => (
-              <Button variant="inline-link" onClick={() => setConfirming(app)} ariaLabel={`Disconnect ${app.clientName}`}>
+              <Button variant="inline-link" wrapText={false} onClick={() => setConfirming(app)} ariaLabel={`Disconnect ${app.clientName}`}>
                 Disconnect
               </Button>
             ),

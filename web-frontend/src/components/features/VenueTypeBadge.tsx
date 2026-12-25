@@ -1,4 +1,4 @@
-import Badge from '@cloudscape-design/components/badge';
+import { Badge } from '../common/Badge';
 import type { Venue } from '../../types';
 
 export function VenueTypeBadge({ venueType }: Pick<Venue, 'venueType'>) {

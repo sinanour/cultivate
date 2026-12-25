@@ -1,5 +1,5 @@
 import React from 'react';
-import Badge from '@cloudscape-design/components/badge';
+import { Badge } from '../components/common/Badge';
 import Box from '@cloudscape-design/components/box';
 
 export interface Population {

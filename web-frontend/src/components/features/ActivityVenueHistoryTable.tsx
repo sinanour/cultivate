@@ -1,5 +1,6 @@
 import React from "react";
-import { Badge, Box, type TableProps } from "@cloudscape-design/components";
+import { Box, type TableProps } from "@cloudscape-design/components";
+import { Badge } from "../common/Badge";
 import { formatDate } from "../../utils/date.utils";
 import {
   VenueHistoryTable,

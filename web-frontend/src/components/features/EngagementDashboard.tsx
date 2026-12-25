@@ -18,7 +18,7 @@ import type { PropertyFilterProps } from '@cloudscape-design/components/property
 import BarChart from '@cloudscape-design/components/bar-chart';
 import PieChart from '@cloudscape-design/components/pie-chart';
 import Button from '@cloudscape-design/components/button';
-import Badge from '@cloudscape-design/components/badge';
+import { Badge } from '../common/Badge';
 import { AnalyticsService, type EngagementMetricsParams } from '../../services/api/analytics.service';
 import { parseEngagementWireFormat, type ParsedEngagementRow } from '../../utils/wireFormatParser';
 import { parseRoleDistributionWireFormat } from '../../utils/roleDistributionParser';

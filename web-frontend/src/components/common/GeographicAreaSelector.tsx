@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import Select, { type SelectProps } from "@cloudscape-design/components/select";
-import Badge from "@cloudscape-design/components/badge";
+import { Badge } from "./Badge";
 import Box from "@cloudscape-design/components/box";
 import { getAreaTypeBadgeColor } from "../../utils/geographic-area.utils";
 import type { AreaType, GeographicAreaWithHierarchy } from "../../types";

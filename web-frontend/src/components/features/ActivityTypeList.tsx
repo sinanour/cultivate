@@ -5,7 +5,7 @@ import Table from '@cloudscape-design/components/table';
 import Box from '@cloudscape-design/components/box';
 import SpaceBetween from '@cloudscape-design/components/space-between';
 import Header from '@cloudscape-design/components/header';
-import Badge from '@cloudscape-design/components/badge';
+import { Badge } from '../common/Badge';
 import Modal from '@cloudscape-design/components/modal';
 import Alert from '@cloudscape-design/components/alert';
 import Link from '@cloudscape-design/components/link';

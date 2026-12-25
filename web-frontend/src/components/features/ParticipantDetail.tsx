@@ -9,7 +9,7 @@ import Box from '@cloudscape-design/components/box';
 import Spinner from '@cloudscape-design/components/spinner';
 import Alert from '@cloudscape-design/components/alert';
 import Link from '@cloudscape-design/components/link';
-import Badge from '@cloudscape-design/components/badge';
+import { Badge } from '../common/Badge';
 import ButtonDropdown from '@cloudscape-design/components/button-dropdown';
 import { ParticipantService } from '../../services/api/participant.service';
 import { ParticipantAddressHistoryService } from '../../services/api/participant-address-history.service';

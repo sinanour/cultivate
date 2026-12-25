@@ -1,6 +1,6 @@
 import { useCallback, type ReactNode } from 'react';
 import Table, { type TableProps } from '@cloudscape-design/components/table';
-import Badge from '@cloudscape-design/components/badge';
+import { Badge } from '../common/Badge';
 import ButtonDropdown from '@cloudscape-design/components/button-dropdown';
 import Link from '@cloudscape-design/components/link';
 import type { Assignment, Participant } from '../../types';

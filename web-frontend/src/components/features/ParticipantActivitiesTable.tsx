@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import Table, { type TableProps } from '@cloudscape-design/components/table';
-import Badge from '@cloudscape-design/components/badge';
+import { Badge } from '../common/Badge';
 import Box from '@cloudscape-design/components/box';
 import Header from '@cloudscape-design/components/header';
 import Link from '@cloudscape-design/components/link';

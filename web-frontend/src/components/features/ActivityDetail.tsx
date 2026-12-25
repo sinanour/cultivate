@@ -8,7 +8,7 @@ import ColumnLayout from "@cloudscape-design/components/column-layout";
 import Box from "@cloudscape-design/components/box";
 import Spinner from "@cloudscape-design/components/spinner";
 import Alert from "@cloudscape-design/components/alert";
-import Badge from "@cloudscape-design/components/badge";
+import { Badge } from "../common/Badge";
 import Modal from "@cloudscape-design/components/modal";
 import { ActivityService } from "../../services/api/activity.service";
 import type { Activity, Assignment } from "../../types";

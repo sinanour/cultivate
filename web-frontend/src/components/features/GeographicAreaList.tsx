@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import Header from "@cloudscape-design/components/header";
 import SpaceBetween from "@cloudscape-design/components/space-between";
 import Button from "@cloudscape-design/components/button";
-import Badge from "@cloudscape-design/components/badge";
+import { Badge } from "../common/Badge";
 import Link from "@cloudscape-design/components/link";
 import Alert from "@cloudscape-design/components/alert";
 import Box from "@cloudscape-design/components/box";

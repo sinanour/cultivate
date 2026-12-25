@@ -1,5 +1,6 @@
 import React from 'react';
-import { Badge, Box, type TableProps } from '@cloudscape-design/components';
+import { Box, type TableProps } from '@cloudscape-design/components';
+import { Badge } from '../common/Badge';
 import type { ParticipantAddressHistory } from '../../types';
 import { VenueHistoryTable, type VenueHistoryEditing } from './VenueHistoryTable';
 import { NoWrap } from '../common/NoWrap';

@@ -9,10 +9,10 @@ import {
   Alert,
   Container,
   ColumnLayout,
-  Badge,
   StatusIndicator,
 } from '@cloudscape-design/components';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Badge } from '../common/Badge';
 import { geographicAuthorizationService } from '../../services/api/geographic-authorization.service';
 import { GeographicAuthorizationForm } from './GeographicAuthorizationForm';
 import { useNotification } from '../../hooks/useNotification';

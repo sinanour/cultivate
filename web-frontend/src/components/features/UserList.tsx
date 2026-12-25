@@ -6,7 +6,7 @@ import Box from "@cloudscape-design/components/box";
 import SpaceBetween from "@cloudscape-design/components/space-between";
 import Button from "@cloudscape-design/components/button";
 import Header from "@cloudscape-design/components/header";
-import Badge from "@cloudscape-design/components/badge";
+import { Badge } from "../common/Badge";
 import Link from "@cloudscape-design/components/link";
 import Alert from "@cloudscape-design/components/alert";
 import Modal from "@cloudscape-design/components/modal";
