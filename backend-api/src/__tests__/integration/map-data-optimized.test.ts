@@ -166,18 +166,20 @@ describe('Map Data Optimized Implementation', () => {
         await prisma.$disconnect();
     });
 
+    // Every query is limited to this suite's own area: other suites add and remove activities in the same database
+    // at the same time.
     describe('Optimized Query Execution', () => {
         it('should return activity markers with stable ordering', async () => {
             const result = await mapDataService.getActivityMarkers(
-                {},
+                { geographicAreaIds: [geographicAreaId] },
                 userId,
                 undefined,
                 1,
                 100
             );
 
-            expect(result.data.length).toBeGreaterThan(0);
-            expect(result.pagination.total).toBeGreaterThan(0);
+            expect(result.data).toHaveLength(3);
+            expect(result.pagination.total).toBe(3);
 
             // Verify IDs are in order
             const ids = result.data.map(m => m.id);
@@ -188,7 +190,7 @@ describe('Map Data Optimized Implementation', () => {
         it('should return consistent results across pages', async () => {
             // Fetch page 1
             const page1 = await mapDataService.getActivityMarkers(
-                {},
+                { geographicAreaIds: [geographicAreaId] },
                 userId,
                 undefined,
                 1,
@@ -197,7 +199,7 @@ describe('Map Data Optimized Implementation', () => {
 
             // Fetch page 2
             const page2 = await mapDataService.getActivityMarkers(
-                {},
+                { geographicAreaIds: [geographicAreaId] },
                 userId,
                 undefined,
                 2,
@@ -207,6 +209,8 @@ describe('Map Data Optimized Implementation', () => {
             // Verify no duplicates
             const page1Ids = page1.data.map(m => m.id);
             const page2Ids = page2.data.map(m => m.id);
+            expect(page1Ids).toHaveLength(2);
+            expect(page2Ids).toHaveLength(1);
 
             for (const id of page1Ids) {
                 expect(page2Ids).not.toContain(id);
@@ -218,7 +222,7 @@ describe('Map Data Optimized Implementation', () => {
 
         it('should include all required fields in markers', async () => {
             const result = await mapDataService.getActivityMarkers(
-                {},
+                { geographicAreaIds: [geographicAreaId] },
                 userId,
                 undefined,
                 1,
@@ -239,7 +243,7 @@ describe('Map Data Optimized Implementation', () => {
 
         it('should handle empty result sets', async () => {
             const result = await mapDataService.getActivityMarkers(
-                { status: ActivityStatus.CANCELLED }, // Assuming no cancelled activities
+                { geographicAreaIds: [geographicAreaId], status: ActivityStatus.CANCELLED },
                 userId,
                 undefined,
                 1,
@@ -253,7 +257,7 @@ describe('Map Data Optimized Implementation', () => {
 
         it('should respect pagination limits', async () => {
             const result = await mapDataService.getActivityMarkers(
-                {},
+                { geographicAreaIds: [geographicAreaId] },
                 userId,
                 undefined,
                 1,
