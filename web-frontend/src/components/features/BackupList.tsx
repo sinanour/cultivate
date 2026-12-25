@@ -77,7 +77,7 @@ export function BackupList({ backups, loading, busy, onRestore }: BackupListProp
           {
             id: 'actions',
             header: 'Actions',
-            minWidth: 160,
+            minWidth: 200,
             cell: (backup) => (
               <ButtonDropdown
                 expandToViewport
