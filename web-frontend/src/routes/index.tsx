@@ -31,11 +31,21 @@ const AboutPage = lazy(() => import('../pages/AboutPage'));
 const ServiceWorkerDebugPage = lazy(() => import('../pages/ServiceWorkerDebugPage'));
 const ReconciliationPage = lazy(() => import('../pages/merge/ReconciliationPage'));
 const ImportPage = lazy(() => import('../pages/ImportPage'));
+const OAuthConsentPage = lazy(() => import('../pages/OAuthConsentPage'));
 
 export const router = createBrowserRouter([
   {
     path: '/login',
     element: <LoginPage />,
+  },
+  {
+    // An app (such as an AI agent connecting to the MCP server) asking to act as the user: see docs/MCP.md
+    path: '/connect',
+    element: (
+      <ProtectedRoute>
+        <OAuthConsentPage />
+      </ProtectedRoute>
+    ),
   },
   {
     path: '/',

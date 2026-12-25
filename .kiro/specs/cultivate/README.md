@@ -11,6 +11,9 @@ The Cultivate specification has been structured into a modular architecture with
 5. **iOS Mobile App Package Specification**
 6. **Android Mobile App Package Specification**
 
+**Feature specifications** live beside the package specifications, one directory each (for example
+`.kiro/specs/mcp-server/` for the hosted MCP server and OAuth 2.1 support for AI agents).
+
 ## Specification Structure
 
 ### System-Level Specification

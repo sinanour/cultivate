@@ -46,6 +46,10 @@ services:
       - NODE_ENV=${NODE_ENV:-production}
       # Backend API port
       - PORT=${BACKEND_PORT:-3000}
+      # Web app origin (password reset links, the consent page of the MCP server)
+      - FRONTEND_URL=${FRONTEND_URL:-}
+      # Where clients reach /mcp and /oauth (the MCP server); defaults to FRONTEND_URL
+      - PUBLIC_URL=${PUBLIC_URL:-}
     networks:
       - backend
     healthcheck:

@@ -14,6 +14,14 @@ export interface TokenPayload {
     hasGeographicRestrictions: boolean;
     iat?: number; // Issued at (added by JWT)
     exp?: number; // Expiration (added by JWT)
+    // OAuth access tokens only (see OAuthService): web app session tokens have none of these
+    token_use?: 'oauth_access';
+    /** The OAuth grant the token was issued from */
+    gid?: string;
+    client_id?: string;
+    /** Space-separated OAuth scopes */
+    scope?: string;
+    aud?: string | string[];
 }
 
 export interface AuthTokens {

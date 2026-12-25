@@ -177,7 +177,17 @@ CORS_ORIGIN=https://yourdomain.com,https://www.yourdomain.com
 
 # Or allow all origins (not recommended for production)
 CORS_ORIGIN=*
+
+# Public address of the web app (password reset links, the MCP consent page)
+FRONTEND_URL=https://yourdomain.com
+
+# Where AI agents reach the MCP server (/mcp) and its OAuth endpoints (/oauth): see docs/MCP.md.
+# Defaults to FRONTEND_URL, which is right for this deployment (nginx serves both on one address).
+PUBLIC_URL=https://yourdomain.com
 ```
+
+The frontend container's nginx forwards `/api/`, `/mcp`, `/oauth/` and `/.well-known/oauth-` to the backend. AI agents
+connecting from the cloud (claude.ai, ChatGPT) need the server to be reachable from the internet over HTTPS.
 
 ### Database Configuration
 

@@ -54,10 +54,12 @@ export interface ParsedColumnFilterRequest {
 /**
  * Middleware to read the column filters of a list, `filter[<column>][<operator>]=<value>`, into `req.columnFilters`.
  * The other entries of the filter parameter stay in `req.parsedFilter`. Run it after `parseFilterParameters`.
+ *
+ * @param plainNames The names the list takes without an operator. If given, any other name is a 400.
  */
-export function parseColumnFilterParameters<Where>(definition: FilterDefinition<Where>) {
+export function parseColumnFilterParameters<Where>(definition: FilterDefinition<Where>, plainNames?: readonly string[]) {
   return (req: Request & ParsedFilterRequest & ParsedColumnFilterRequest, res: Response, next: NextFunction): void => {
-    const { where, columns, rest, errors } = parseColumnFilters(req.parsedFilter, definition);
+    const { where, columns, rest, errors } = parseColumnFilters(req.parsedFilter, definition, plainNames);
     if (errors.length > 0) {
       res.status(400).json({
         code: 'VALIDATION_ERROR',

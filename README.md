@@ -160,6 +160,14 @@ Cultivate is a multi-platform application that helps community organizers:
 
 Made a mistake? Choose **Undo** in the top navigation, or press Command-Z (Mac) or Control-Z, to take back your most recent change, including bulk edits, removals and merges. Only the last change can be undone. CSV imports and changes to user accounts cannot be undone, so Cultivate asks you to confirm them first.
 
+### 10. AI Agents (MCP)
+
+Connect an AI agent such as Claude, ChatGPT, Cursor or VS Code to Cultivate and work in plain language: *"Add Amira to
+the Tuesday children's class"*, *"Which activities in Northgate haven't been updated this year?"*. Give the agent your
+Cultivate address followed by `/mcp` (for example `https://cultivate.example.org/mcp`), sign in when it asks, and choose
+whether it may only read or also make changes. It acts as you, with your role and areas, and you can disconnect it at
+any time under **My Profile → Connected apps**. See [Connecting an AI Agent](docs/MCP.md).
+
 ## Getting Started
 
 ### Web Application
@@ -246,7 +254,7 @@ The web application works on desktop computers, laptops, and tablets. For the be
 Cultivate consists of three main components:
 
 1. **Infrastructure**: Cloud hosting on AWS
-2. **Backend API**: RESTful service for data management
+2. **Backend API**: RESTful service for data management, which also hosts the MCP server for AI agents (`/mcp`)
 3. **Web Frontend**: React-based web application with offline support
 
 ### Data Synchronization
@@ -262,6 +270,8 @@ Cultivate consists of three main components:
 - All data is encrypted at rest (database encryption)
 - Passwords are securely hashed
 - Authentication uses industry-standard JWT tokens
+- AI agents connect with OAuth 2.1 (no passwords shared), only with the access each user approves, and can be
+  disconnected at any time
 - Role-based access control protects sensitive operations
 
 ### Privacy

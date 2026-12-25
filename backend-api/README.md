@@ -143,7 +143,7 @@ SMTP_SECURE="false"                    # Use TLS (true for port 465, false for p
 SMTP_USER="your-email@example.com"    # SMTP authentication username
 SMTP_PASSWORD="your-app-password"     # SMTP authentication password
 SMTP_FROM_ADDRESS="noreply@example.com" # Sender email address
-FRONTEND_URL="http://localhost:5173"  # Frontend URL for password reset links
+FRONTEND_URL="http://localhost:5173"  # Frontend URL for password reset links and the MCP consent page
 ```
 
 ### Common Email Provider Examples
@@ -184,6 +184,22 @@ FRONTEND_URL="http://localhost:5173"  # Frontend URL for password reset links
 - Store SMTP credentials securely and never commit them to version control
 - Use environment variables for all sensitive configuration
 - Consider using a dedicated email service (SendGrid, AWS SES) for production
+
+## MCP Server and OAuth
+
+The backend hosts an MCP server at `/mcp` that exposes the API routes as tools for AI agents, with its own OAuth 2.1
+authorization server (`/oauth/*`, `/.well-known/oauth-*`). See [docs/MCP.md](../docs/MCP.md) and
+`.kiro/specs/mcp-server/design.md`.
+
+```env
+PUBLIC_URL="http://localhost:3000"   # Where clients reach /mcp and /oauth: the OAuth issuer (default: FRONTEND_URL)
+OAUTH_ACCESS_TOKEN_TTL=3600          # Optional, seconds
+OAUTH_REFRESH_TOKEN_TTL=2592000      # Optional, seconds (30 days, renewed with each use)
+```
+
+In development, connect an MCP client (or `npx @modelcontextprotocol/inspector`) to `http://localhost:3000/mcp`.
+Every API route must be in `src/mcp/tool-catalog.ts`, as a tool or excluded: `src/__tests__/mcp/tool-catalog.test.ts`
+fails otherwise.
 
 ## Scripts
 

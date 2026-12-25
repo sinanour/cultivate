@@ -1,6 +1,7 @@
 import { Response, NextFunction } from 'express';
 import { UserRole } from '@prisma/client';
 import { AuthenticatedRequest } from '../types/express.types';
+import { tagMiddleware } from '../mcp/route-metadata';
 
 export type Permission = 'read' | 'write' | 'admin';
 
@@ -29,7 +30,7 @@ const BLOCKED_ENDPOINTS_FOR_PII_RESTRICTED = [
 /**
  * Check if an endpoint is blocked for PII_RESTRICTED role
  */
-function isEndpointBlocked(path: string, role: UserRole): boolean {
+export function isEndpointBlocked(path: string, role: UserRole): boolean {
   if (role !== UserRole.PII_RESTRICTED) {
     return false;
   }
@@ -115,7 +116,8 @@ export class AuthorizationMiddleware {
    * Middleware to check if user has required permission
    */
   requirePermission(permission: Permission) {
-    return (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+    const roles = (Object.keys(ROLE_PERMISSIONS) as UserRole[]).filter((role) => ROLE_PERMISSIONS[role].includes(permission));
+    return tagMiddleware((req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       // Ensure user is authenticated
       if (!req.user) {
         return res.status(401).json({
@@ -139,7 +141,7 @@ export class AuthorizationMiddleware {
       }
 
       next();
-    };
+    }, { roles });
   }
 
   /**
@@ -148,7 +150,7 @@ export class AuthorizationMiddleware {
   requireRole(roles: UserRole | UserRole[]) {
     const allowedRoles = Array.isArray(roles) ? roles : [roles];
 
-    return (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+    return tagMiddleware((req: AuthenticatedRequest, res: Response, next: NextFunction) => {
       // Ensure user is authenticated
       if (!req.user) {
         return res.status(401).json({
@@ -171,7 +173,7 @@ export class AuthorizationMiddleware {
       }
 
       next();
-    };
+    }, { roles: allowedRoles });
   }
 
   /**

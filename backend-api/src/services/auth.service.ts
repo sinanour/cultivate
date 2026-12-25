@@ -44,6 +44,11 @@ export class AuthService {
     } as jwt.SignOptions);
   }
 
+    /** Signs any token with the API's key: OAuth access tokens use this (see OAuthService). */
+    signToken(payload: object, options: jwt.SignOptions): string {
+        return jwt.sign(payload, this.JWT_SECRET, options);
+    }
+
     verifyToken<T = TokenPayload>(token: string): T {
         return jwt.verify(token, this.JWT_SECRET) as T;
     }

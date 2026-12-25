@@ -28,6 +28,8 @@ model User {
   undoRecord                UndoRecord?
   savedReports              SavedReport[]
   savedReportShares         SavedReportShare[]
+  oauthAuthorizationRequests OAuthAuthorizationRequest[]
+  oauthGrants               OAuthGrant[]
 
   @@index([lastInvalidationTimestamp])
   @@map("users")
@@ -454,4 +456,77 @@ model SavedReportShare {
 enum SavedReportAccess {
   VIEW
   EDIT
+}
+
+// An OAuth 2.1 client, such as an MCP client, registered with dynamic client registration (RFC 7591).
+// It can do nothing until a user approves it (OAuthGrant).
+model OAuthClient {
+  // The client_id
+  id                      String                      @id @default(uuid())
+  name                    String
+  clientUri               String?
+  logoUri                 String?
+  redirectUris            String[]
+  // none (public client), client_secret_basic or client_secret_post
+  tokenEndpointAuthMethod String                      @default("none")
+  // SHA-256 of the client secret (confidential clients only)
+  secretHash              String?
+  createdAt               DateTime                    @default(now())
+  authorizationRequests   OAuthAuthorizationRequest[]
+  grants                  OAuthGrant[]
+
+  @@map("oauth_clients")
+}
+
+// One /oauth/authorize call: pending until the user decides on the consent page, then holds the authorization code
+// until it is exchanged. Codes and the request itself are short-lived and single-use.
+model OAuthAuthorizationRequest {
+  id             String      @id @default(uuid())
+  clientId       String
+  redirectUri    String
+  state          String?
+  codeChallenge  String
+  // Space-separated
+  requestedScope String
+  resource       String
+  expiresAt      DateTime
+  // Set when the user approves
+  userId         String?
+  grantedScope   String?
+  // SHA-256 of the authorization code
+  codeHash       String?     @unique
+  codeExpiresAt  DateTime?
+  // Set when the code is exchanged, so that a replayed code revokes what it produced
+  codeUsedAt     DateTime?
+  grantId        String?
+  decidedAt      DateTime?
+  createdAt      DateTime    @default(now())
+  client         OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user           User?       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("oauth_authorization_requests")
+}
+
+// A user's approval of a client ("connected app"): its scopes and its current refresh token.
+// Every access token names its grant, so revoking the grant stops them all.
+model OAuthGrant {
+  id                       String      @id @default(uuid())
+  clientId                 String
+  userId                   String
+  // Space-separated
+  scope                    String
+  resource                 String
+  // SHA-256 of the current refresh token, and of the one it replaced (presenting that one again revokes the grant)
+  refreshTokenHash         String      @unique
+  previousRefreshTokenHash String?     @unique
+  refreshTokenExpiresAt    DateTime
+  lastUsedAt               DateTime?
+  revokedAt                DateTime?
+  createdAt                DateTime    @default(now())
+  client                   OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user                     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("oauth_grants")
 }

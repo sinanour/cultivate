@@ -31,6 +31,8 @@ export class AuditLoggingMiddleware {
                                     path: req.path,
                                     body: req.body,
                                     params: req.params,
+                                    // Changes made by a connected app (such as an AI agent through MCP) name it
+                                    ...(req.user?.client_id ? { oauthClientId: req.user.client_id } : {}),
                                 },
                             });
                         } catch (error) {

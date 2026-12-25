@@ -120,3 +120,36 @@ export const smartRateLimiter = (req: Request, res: Response, next: NextFunction
         return next();
     }
 };
+
+/**
+ * Rate limiter for the MCP endpoint: 300 requests per minute per user. Each tool call is also counted by the API's own
+ * limiters when it is performed.
+ */
+export const mcpRateLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 300,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: userOrIpKey,
+    handler: (_req, res) => {
+        res.status(429).json({
+            jsonrpc: '2.0',
+            error: { code: -32000, message: 'Too many requests. Please try again later.' },
+            id: null,
+        });
+    },
+});
+
+/**
+ * Rate limiter for OAuth client registration, token and revocation requests: 60 per minute per client IP.
+ * Errors use the OAuth error format.
+ */
+export const oauthRateLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 60,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (_req, res) => {
+        res.status(429).json({ error: 'slow_down', error_description: 'Too many requests. Please try again later.' });
+    },
+});

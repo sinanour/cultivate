@@ -32,6 +32,12 @@ This directory contains comprehensive documentation for coordinating the develop
 - Frontend teams: Generate type definitions and implement API clients
 - All teams: Reference for request/response formats
 
+### MCP Server for AI Agents (`MCP.md`)
+
+How users connect AI agents (Claude, ChatGPT, Cursor, VS Code and other MCP clients) to Cultivate's hosted MCP server,
+what the agents can do, the security model, and how administrators configure `PUBLIC_URL` and the reverse proxy. The
+OAuth 2.1 and MCP endpoints themselves are in the API contract.
+
 ### 2. Shared Data Models (`SHARED_DATA_MODELS.md`)
 
 **Purpose**: Defines canonical data models used across all packages to ensure consistency.

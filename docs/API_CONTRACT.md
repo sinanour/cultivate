@@ -18,6 +18,9 @@ All protected endpoints require a valid JWT token in the Authorization header:
 Authorization: Bearer <access_token>
 ```
 
+OAuth 2.1 access tokens, which apps such as AI agents obtain through the MCP server's authorization flow, are accepted
+in the same header and act as the user who approved the app. See [OAuth 2.1 and MCP](#oauth-21-and-mcp).
+
 ### JWT Token Payload
 
 Access tokens contain the following payload:
@@ -150,6 +153,7 @@ Clients should refresh the access token before it expires using the refresh toke
 - `sortOrder` (optional, default: `asc`): `asc` or `desc`; requires `sortBy`
 - `filter[<column>][<operator>]` (optional): Filter by a column: `name`, `type`, `startDate`, `endDate`, `status`, `updatedAt`, `venueName`, `venueAddress`, `venueGeographicArea`, `venueType`. See [Filtering by Column](#filtering-by-column)
 - `filter[activeFrom]`, `filter[activeUntil]` (optional): Activities active at some time in this window: started on or before `activeUntil`, and ending on or after `activeFrom` or ongoing. `filter[startDate]` and `filter[endDate]` with a plain value are older names for them
+- `filter[activityTypeIds]`, `filter[activityCategoryIds]`, `filter[populationIds]`, `filter[roleIds]`, `filter[ageCohorts]`, `filter[status]` (optional): Activities matching any of these values, separated by commas; `filter[name]`: activities whose name contains this text. Any other `filter[<name>]` is a 400 `VALIDATION_ERROR`
 
 **Response** (200 OK):
 
@@ -1672,6 +1676,115 @@ Saved filters for the engagement and growth reports. See `.kiro/specs/saved-repo
   }
 }
 ```
+
+## OAuth 2.1 and MCP
+
+Cultivate hosts an MCP server for AI agents and acts as its OAuth 2.1 authorization server. The user guide is
+[`MCP.md`](MCP.md); the design is `.kiro/specs/mcp-server/design.md`. These endpoints are at the root of the public
+address (`PUBLIC_URL`), not under `/api/v1`, and allow cross-origin requests from any origin (without credentials).
+
+### MCP Endpoint
+
+**Endpoint**: `POST /mcp` (MCP Streamable HTTP, stateless; `GET` and `DELETE` → 405)
+
+Requires an OAuth access token issued for `PUBLIC_URL/mcp`; web app session tokens are refused. Without a valid token:
+`401` with `WWW-Authenticate: Bearer resource_metadata="<PUBLIC_URL>/.well-known/oauth-protected-resource/mcp"` (plus
+`error="invalid_token"` when a token was sent).
+
+Each `/api/v1` route is a tool (listed in `backend-api/src/mcp/tool-catalog.ts`), except sign-in, token refresh,
+sign-out, password reset, signing out the current user everywhere, offline sync, the OpenAPI document, and the
+`/oauth` routes below. Tool input: path parameters by name, `query` (query parameters by name, such as
+`"filter[name][contains]"`), and `body` (the JSON body), or `fileContent` for CSV uploads. A tool call is the API
+request made with the caller's token; the result is the response body as text (and `structuredContent` for JSON
+objects), or `isError: true` with `HTTP <status>: <body>`. `tools/list` omits tools the user's role or the token's
+scopes do not allow.
+
+### Discovery
+
+| Endpoint | Content |
+|---|---|
+| `GET /.well-known/oauth-protected-resource` and `/.well-known/oauth-protected-resource/mcp` | RFC 9728: `resource` (`PUBLIC_URL/mcp`), `authorization_servers` (`[PUBLIC_URL]`), `scopes_supported`, `bearer_methods_supported` |
+| `GET /.well-known/oauth-authorization-server` | RFC 8414: `issuer` (`PUBLIC_URL`), the endpoints below, `response_types_supported: ["code"]`, `grant_types_supported: ["authorization_code", "refresh_token"]`, `code_challenge_methods_supported: ["S256"]`, `token_endpoint_auth_methods_supported: ["none", "client_secret_basic", "client_secret_post"]` |
+
+### Scopes
+
+| Scope | Allows |
+|---|---|
+| `cultivate:read` | Requests that change nothing: every `GET`, and the `POST` routes that only compute (analytics, geographic area batches, import parse and preview) |
+| `cultivate:write` | All requests (always granted together with `cultivate:read`) |
+
+No `scope` means both. Write access is granted only to users whose role can change data, and only if the user leaves
+*Make changes* ticked. Either way the user's role and geographic authorization apply. With an access token lacking
+`cultivate:write`, other routes answer `403` `INSUFFICIENT_SCOPE` with
+`WWW-Authenticate: Bearer error="insufficient_scope", scope="cultivate:read cultivate:write"`.
+
+### Register a Client
+
+**Endpoint**: `POST /oauth/register` (RFC 7591)
+
+```json
+{ "client_name": "My Agent", "redirect_uris": ["http://127.0.0.1:33418/callback"], "token_endpoint_auth_method": "none" }
+```
+
+`redirect_uris` must be HTTPS, HTTP on a loopback address (which then matches any port), or a private-use scheme
+(`cursor://...`); no fragments. `token_endpoint_auth_method`: `none` (public clients), `client_secret_basic` (the
+default) or `client_secret_post`; the latter two receive a `client_secret`. `grant_types` may only list
+`authorization_code` and `refresh_token`.
+
+**Response** (201): the registered metadata with `client_id`, `client_id_issued_at` and, for confidential clients,
+`client_secret` and `client_secret_expires_at: 0`. **Errors** (400): `invalid_redirect_uri`, `invalid_client_metadata`.
+
+### Authorize
+
+**Endpoint**: `GET /oauth/authorize`
+
+**Query Parameters**: `response_type=code`, `client_id`, `redirect_uri` (optional when the client registered one),
+`code_challenge` and `code_challenge_method=S256` (required), `state`, `scope`, `resource` (if given, `PUBLIC_URL/mcp`).
+
+**Response**: `302` to the web app's consent page, `FRONTEND_URL/connect?request=<id>` (valid 10 minutes). The user's
+decision redirects to `redirect_uri` with `code`, `state` and `iss` (RFC 9207), or with `error=access_denied`.
+An unknown client or unregistered `redirect_uri` is shown as an error page (`400`) and never redirected. Other errors
+are redirected with `error` (`invalid_request`, `unsupported_response_type`, `invalid_scope`, `invalid_target`),
+`error_description` and `state`.
+
+### Token
+
+**Endpoint**: `POST /oauth/token` (`application/x-www-form-urlencoded` or JSON)
+
+- `grant_type=authorization_code`: `code`, `code_verifier`, `redirect_uri`, `client_id` (or client authentication),
+  optional `resource`. Codes expire after 60 seconds and work once; reusing one revokes what it produced.
+- `grant_type=refresh_token`: `refresh_token`, `client_id`, optional `scope` (only fewer scopes than granted) and
+  `resource`. The refresh token is replaced on every use; presenting a replaced one revokes the grant.
+
+**Response** (200, `Cache-Control: no-store`):
+
+```json
+{ "access_token": "<JWT>", "token_type": "Bearer", "expires_in": 3600, "refresh_token": "<opaque>", "scope": "cultivate:read cultivate:write" }
+```
+
+The access token is a JWT carrying the same claims as a session token (`userId`, `email`, `role`, geographic
+authorization), read afresh at issue, plus `token_use: "oauth_access"`, `aud` (`PUBLIC_URL/mcp`), `iss`, `gid` (the
+grant), `client_id` and `scope`. It is refused once the grant is revoked, when its audience is not this server, and
+when it was issued before the user's last sign-out everywhere or password change.
+
+**Errors** (RFC 6749): `400` `invalid_request`, `invalid_grant`, `invalid_scope`, `invalid_target`,
+`unsupported_grant_type`; `401` `invalid_client`.
+
+### Revoke
+
+**Endpoint**: `POST /oauth/revoke` (RFC 7009): `token` (a refresh or access token) and client authentication. Revokes
+the grant the token belongs to. Always `200`.
+
+### Consent and Connected Apps (web app)
+
+These take the user's web app session token; OAuth access tokens are refused with `403` `SESSION_REQUIRED`.
+
+| Endpoint | Description |
+|---|---|
+| `GET /api/v1/oauth/requests/:id` | The pending request: `{ id, client: { id, name, uri, logoUri }, redirectHost, requestedScopes, grantableScopes, expiresAt }`. `404` once expired or answered |
+| `POST /api/v1/oauth/requests/:id/decision` | `{ "approve": true, "scopes": ["cultivate:read"] }` → `{ "redirectTo": "<redirect_uri>?code=...&state=...&iss=..." }`. Each request can be answered once |
+| `GET /api/v1/oauth/grants` | The user's connected apps: `[{ id, clientName, clientUri, scopes, createdAt, lastUsedAt }]` |
+| `DELETE /api/v1/oauth/grants/:id` | Disconnect: the app's refresh token and access tokens stop working at once |
 
 ## Error Responses
 

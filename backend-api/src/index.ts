@@ -79,6 +79,9 @@ import { MergeRoutes } from './routes/merge.routes';
 import { SavedReportRepository } from './repositories/saved-report.repository';
 import { SavedReportService } from './services/saved-report.service';
 import { SavedReportRoutes } from './routes/saved-report.routes';
+import { OAuthService } from './services/oauth.service';
+import { OAuthRoutes } from './routes/oauth.routes';
+import { McpRoutes } from './routes/mcp.routes';
 import { parseTrustProxy } from './utils/trust-proxy.utils';
 import { logger } from './utils/logger';
 
@@ -165,9 +168,10 @@ const importService = new ImportService(prisma);
 const exportService = new ExportService(prisma);
 const undoService = new UndoService(prisma);
 const savedReportService = new SavedReportService(new SavedReportRepository(prisma));
+const oauthService = new OAuthService(prisma, authService, geographicAuthorizationService);
 
 // Initialize middleware
-const authMiddleware = new AuthMiddleware(authService, userRepository);
+const authMiddleware = new AuthMiddleware(authService, userRepository, oauthService);
 const authorizationMiddleware = new AuthorizationMiddleware();
 const auditLoggingMiddleware = new AuditLoggingMiddleware(auditLogRepository);
 const piiRedactionMiddleware = new PIIRedactionMiddleware(piiRedactionService);
@@ -239,14 +243,23 @@ const importRoutes = new ImportRoutes(importService, prisma, authMiddleware, aut
 const undoRoutes = new UndoRoutes(undoService, authMiddleware, authorizationMiddleware, auditLogRepository);
 const savedReportRoutes = new SavedReportRoutes(savedReportService, authMiddleware, authorizationMiddleware, auditLoggingMiddleware);
 const exportRoutes = new ExportRoutes(exportService, prisma, authMiddleware, authorizationMiddleware);
+const oauthRoutes = new OAuthRoutes(oauthService, authMiddleware);
+// Exposes the API routes registered below as MCP tools, which it reads from the app's router on first use
+const mcpRoutes = new McpRoutes(app, authMiddleware);
 
 // Middleware
-app.use(
-  cors({
-    origin: process.env.CORS_ORIGIN || 'http://localhost:5173',
-    credentials: true,
-  })
-);
+// MCP clients, which may run in a browser, call the MCP endpoint and the OAuth endpoints from any origin. They send
+// bearer tokens, never cookies, so these paths allow every origin without credentials; the rest of the API keeps the
+// configured origin.
+const isOpenCorsPath = (path: string) => /^\/(mcp\/?$|oauth\/(token|register|revoke)$|\.well-known\/oauth-)/.test(path);
+const openCors = cors({ origin: '*', exposedHeaders: ['WWW-Authenticate', 'Mcp-Session-Id', 'Mcp-Protocol-Version'] });
+const appCors = cors({
+  origin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+  credentials: true,
+});
+app.use((req, res, next) => (isOpenCorsPath(req.path) ? openCors : appCors)(req, res, next));
+// Tool calls can carry whole files (CSV imports), so the MCP endpoint takes larger bodies than the default.
+app.use('/mcp', express.json({ limit: '10mb' }));
 // Imports send the parsed file's rows back as JSON, so they need a larger body limit than the default.
 // Mounted first: the default parser skips bodies that are already parsed.
 app.use('/api/v1/imports', express.json({ limit: '25mb' }));
@@ -281,6 +294,10 @@ app.get('/api/v1/docs/openapi.json', (_req, res) => {
   res.status(200).json(openApiSpec);
 });
 
+// OAuth 2.1 authorization server (discovery documents and /oauth/*) and the MCP endpoint
+app.use(oauthRoutes.publicRouter);
+app.use('/mcp', mcpRoutes.router);
+
 // API Routes (v1)
 // Note: PII_RESTRICTED access check is applied globally above via optionalAuthenticate
 app.use('/api/v1/auth', authRateLimiter, authRoutes.getRouter());
@@ -291,6 +308,7 @@ app.use('/api/v1/activity-types', smartRateLimiter, activityTypeRoutes.getRouter
 app.use('/api/v1/roles', smartRateLimiter, roleRoutes.getRouter());
 app.use('/api/v1/undo', smartRateLimiter, undoRoutes.getRouter());
 app.use('/api/v1/saved-reports', smartRateLimiter, savedReportRoutes.getRouter());
+app.use('/api/v1/oauth', smartRateLimiter, oauthRoutes.apiRouter);
 app.use('/api/v1', smartRateLimiter, populationRoutes.getRouter());
 // Mounted on /api/v1 itself, so they apply the rate limiter per route: a limiter here would count every request.
 app.use('/api/v1', bulkEditRoutes.getRouter());
@@ -317,12 +335,14 @@ app.use(ErrorHandlerMiddleware.handle());
 // Graceful shutdown
 process.on('SIGINT', async () => {
   logger.info('Shutting down gracefully...');
+  await mcpRoutes.close();
   await disconnectPrisma();
   process.exit(0);
 });
 
 process.on('SIGTERM', async () => {
   logger.info('Shutting down gracefully...');
+  await mcpRoutes.close();
   await disconnectPrisma();
   process.exit(0);
 });
@@ -334,4 +354,5 @@ if (process.env.NODE_ENV !== 'test') {
   });
 }
 
+export { mcpRoutes };
 export default app;

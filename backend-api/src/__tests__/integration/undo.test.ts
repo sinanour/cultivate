@@ -372,6 +372,8 @@ describe('Undo', () => {
     it('covers every API route that changes data', () => {
         const readOnly = [
             /^\/auth\//, // sessions, not data
+            /^\/oauth\//, // connected apps (sessions, not data), and the OAuth endpoints outside /api/v1
+            /^\/mcp\/?$/, // the MCP endpoint: its tool calls are API requests, recorded as such
             /^\/users\/me\/preferences$/, // how the app looks, not data
             /^\/undo\/(redo)?$/,
             /^\/analytics\//,

@@ -194,6 +194,11 @@ describe('filtering the lists by any column', () => {
         expect(await rows('participants', { 'filter[populationIds]': populations[1], 'filter[email][blank]': 'false' })).toBe('c');
     });
 
+    it('filters activities by type ID, one or several', async () => {
+        expect(await rows('activities', { 'filter[activityTypeIds]': types[0] })).toBe('a c');
+        expect(await rows('activities', { 'filter[activityTypeIds]': types.join(',') })).toBe('a B c D');
+    });
+
     it('filters activities by the window they are active in, alongside their start dates', async () => {
         // Active at some time in March 2024: a, B (ongoing) and D, of which B and D started before March
         expect(await rows('activities', { 'filter[activeFrom]': '2024-03-01', 'filter[activeUntil]': '2024-03-31' })).toBe('a B D');
@@ -212,6 +217,8 @@ describe('filtering the lists by any column', () => {
     });
 
     it.each([
+        ['activities', { 'filter[activityTypeId]': '52c924ed-cf43-4327-ba57-b6350e00c2a0' }, 'Filters: name, status, activityTypeIds'],
+        ['activities', { 'filter[type]': 'circle' }, 'needs an operator'],
         ['venues', { 'filter[location][eq]': '1' }, 'not a column'],
         ['venues', { 'filter[name][gt]': 'a' }, 'operators must be among'],
         ['activities', { 'filter[status][contains]': 'ACT' }, 'operators must be among'],

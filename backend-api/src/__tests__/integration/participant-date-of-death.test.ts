@@ -94,9 +94,11 @@ describe('Participant date of death', () => {
         await prisma.venue.update({ where: { id: f.venueA }, data: { latitude: 1, longitude: 1 } });
 
         const ids = async (path: string, ageCohorts: string, key: string) => {
+            // The map and the list take the area differently
+            const area = path.startsWith('map/') ? { 'filter[geographicAreaIds]': f.cityA } : { geographicAreaId: f.cityA };
             const res = await request(app)
                 .get(`/api/v1/${path}`)
-                .query({ page: '1', limit: '100', 'filter[ageCohorts]': ageCohorts, 'filter[geographicAreaIds]': f.cityA, geographicAreaId: f.cityA })
+                .query({ page: '1', limit: '100', 'filter[ageCohorts]': ageCohorts, ...area })
                 .set('Authorization', `Bearer ${f.adminToken}`);
             expect(res.status).toBe(200);
             return res.body.data.map((row: Record<string, string>) => row[key]);

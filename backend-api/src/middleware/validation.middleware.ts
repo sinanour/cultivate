@@ -1,13 +1,14 @@
 import { Request, Response, NextFunction } from 'express';
 import { ZodType, ZodError } from 'zod';
 import { ErrorCode, HttpStatus } from '../utils/constants';
+import { tagMiddleware } from '../mcp/route-metadata';
 
 export class ValidationMiddleware {
   /**
    * Middleware to validate request body against a Zod schema
    */
   static validateBody(schema: ZodType) {
-    return (req: Request, res: Response, next: NextFunction) => {
+    return tagMiddleware((req: Request, res: Response, next: NextFunction) => {
       try {
         const parsed = schema.parse(req.body);
         req.body = parsed; // Update req.body with transformed values
@@ -25,14 +26,14 @@ export class ValidationMiddleware {
         }
         next(error);
       }
-    };
+    }, { validates: { target: 'body', schema } });
   }
 
   /**
    * Middleware to validate query parameters against a Zod schema
    */
   static validateQuery(schema: ZodType) {
-    return (req: Request, res: Response, next: NextFunction) => {
+    return tagMiddleware((req: Request, res: Response, next: NextFunction) => {
       try {
         const parsed = schema.parse(req.query);
         req.query = parsed as Request['query']; // Update req.query with transformed values
@@ -50,14 +51,14 @@ export class ValidationMiddleware {
         }
         next(error);
       }
-    };
+    }, { validates: { target: 'query', schema } });
   }
 
   /**
    * Middleware to validate path parameters against a Zod schema
    */
   static validateParams(schema: ZodType) {
-    return (req: Request, res: Response, next: NextFunction) => {
+    return tagMiddleware((req: Request, res: Response, next: NextFunction) => {
       try {
         const parsed = schema.parse(req.params);
         req.params = parsed as Request['params']; // Update req.params with transformed values
@@ -75,6 +76,6 @@ export class ValidationMiddleware {
         }
         next(error);
       }
-    };
+    }, { validates: { target: 'params', schema } });
   }
 }

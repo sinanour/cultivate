@@ -13,7 +13,7 @@ import {
 } from '../middleware/filter-parser.middleware';
 import { parseSortParameters, ParsedSortRequest } from '../middleware/sort-parser.middleware';
 import { ACTIVITY_SORT } from '../utils/list-sort';
-import { ACTIVITY_FILTERS } from '../utils/list-filters';
+import { ACTIVITY_FILTERS, ACTIVITY_PLAIN_FILTERS } from '../utils/list-filters';
 import { filterValuesHandler } from './filter-values.handler';
 import {
     ActivityCreateSchema,
@@ -47,7 +47,7 @@ export class ActivityRoutes {
             this.authMiddleware.authenticate(),
             this.authorizationMiddleware.requireAuthenticated(),
             parseFilterParameters,
-            parseColumnFilterParameters(ACTIVITY_FILTERS),
+            parseColumnFilterParameters(ACTIVITY_FILTERS, ACTIVITY_PLAIN_FILTERS),
             parseSortParameters(ACTIVITY_SORT),
             ValidationMiddleware.validateQuery(ActivityQuerySchema),
             this.getAll.bind(this)
@@ -147,7 +147,8 @@ export class ActivityRoutes {
             const geographicAreaId = req.query[QUERY_PARAMS.GEOGRAPHIC_AREA_ID] as string | undefined;
 
             // Removed legacy parameters: activityTypeIds, activityCategoryIds, status, populationIds, startDate, endDate
-            // Use filter[activityTypeId], filter[status], filter[populationIds], filter[startDate], filter[endDate] instead
+            // Use filter[activityTypeIds], filter[activityCategoryIds], filter[status], filter[populationIds],
+            // filter[activeFrom], filter[activeUntil] instead (all of them: ACTIVITY_PLAIN_FILTERS)
 
             // Extract parsed filter and fields from middleware
             const filter = req.parsedFilter;

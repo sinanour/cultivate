@@ -576,6 +576,8 @@ services:
       - SMTP_PASSWORD=\${SMTP_PASSWORD}
       - SMTP_FROM_ADDRESS=\${SMTP_FROM_ADDRESS}
       - FRONTEND_URL=\${FRONTEND_URL}
+      # Where clients reach /mcp and /oauth (the MCP server); defaults to FRONTEND_URL
+      - PUBLIC_URL=\${PUBLIC_URL:-}
     networks:
       - backend
     healthcheck:

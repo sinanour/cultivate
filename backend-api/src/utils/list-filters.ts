@@ -213,6 +213,15 @@ export const ACTIVITY_FILTERS: FilterDefinition<Prisma.ActivityWhereInput> = {
     ...currentVenueFields<Prisma.ActivityWhereInput>('activityCurrentVenue', (scope) => ({ activity: scope })),
 };
 
+/**
+ * The names the activity list takes in the older form, `filter[<name>]=<value>`. The list ignores any other name, so
+ * they are rejected: a mistyped filter would otherwise return every activity.
+ */
+export const ACTIVITY_PLAIN_FILTERS = [
+    'name', 'status', 'activityTypeIds', 'activityCategoryIds', 'populationIds', 'roleIds', 'ageCohorts',
+    'activeFrom', 'activeUntil', 'startDate', 'endDate',
+] as const;
+
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -326,11 +335,13 @@ export interface ParsedColumnFilters<Where> {
  * Read the column filters of a list from its parsed `filter` parameter. Entries with operators are column filters;
  * other entries are left for the list's older filters.
  *
+ * @param plainNames The names of the list's older filters. If given, any other name without an operator is an error.
  * @returns The filters, or what is wrong with them.
  */
 export function parseColumnFilters<Where>(
     filter: Record<string, unknown> | undefined,
-    definition: FilterDefinition<Where>
+    definition: FilterDefinition<Where>,
+    plainNames?: readonly string[]
 ): ParsedColumnFilters<Where> & { errors: string[] } {
     const rest: Record<string, unknown> = {};
     const wheres: Where[] = [];
@@ -339,6 +350,15 @@ export function parseColumnFilters<Where>(
 
     for (const [name, entry] of Object.entries(filter ?? {})) {
         if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
+            if (plainNames && !plainNames.includes(name)) {
+                errors.push(
+                    Object.prototype.hasOwnProperty.call(definition, name)
+                        ? `filter[${name}] needs an operator, as in filter[${name}][eq]. Operators: ${operatorsOf(definition[name]).join(', ')}`
+                        : `filter[${name}] is not a filter of this list. Filters: ${plainNames.join(', ')}; ` +
+                          `columns, with an operator: ${Object.keys(definition).join(', ')}`
+                );
+                continue;
+            }
             rest[name] = entry;
             continue;
         }
