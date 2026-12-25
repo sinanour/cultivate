@@ -149,12 +149,24 @@ export default function OAuthConsentPage() {
   };
 
   return (
-    <Box padding={{ vertical: 'xxxl', horizontal: 'l' }}>
-      <div style={{ maxWidth: '36rem', margin: '0 auto' }}>
+    // The login page's backdrop. The card is centred with auto margins rather than align-items, so that a card taller
+    // than the screen (on a phone) scrolls instead of being cut off at the top.
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        overflowY: 'auto',
+        display: 'flex',
+        padding: '16px',
+        boxSizing: 'border-box',
+        backgroundColor: '#0B1F3B',
+      }}
+    >
+      <div style={{ margin: 'auto', width: '75%', minWidth: 'min(360px, 100%)', maxWidth: '960px' }}>
         <Container header={<Header variant="h1">{request ? `Connect ${request.client.name}` : 'Connect an app'}</Header>}>
           {content()}
         </Container>
       </div>
-    </Box>
+    </div>
   );
 }
