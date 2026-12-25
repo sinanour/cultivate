@@ -41,6 +41,10 @@ vi.mock('react-leaflet-cluster', () => ({ default: ({ children }: any) => <div>{
 vi.mock('leaflet', () => ({ Icon: class MockIcon {}, divIcon: () => ({}), point: () => ({}) }));
 vi.mock('../../../services/api/map-data.service');
 vi.mock('../../../services/api/activity-type.service');
+// Used by GlobalGeographicFilterProvider, which would call the real API
+vi.mock('../../../services/api/geographic-area.service', () => ({
+  GeographicAreaService: { getGeographicAreasFlexible: async () => [] },
+}));
 vi.mock('../../../hooks/useAuth', () => ({
   useAuth: () => ({ user: { id: 'user-1', role: 'ADMINISTRATOR' }, isAuthenticated: true }),
 }));

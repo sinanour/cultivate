@@ -6,6 +6,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { MapView } from '../MapView.optimized';
 import { MapDataService } from '../../../services/api/map-data.service';
 import { ActivityTypeService } from '../../../services/api/activity-type.service';
+import { GeographicAreaService } from '../../../services/api/geographic-area.service';
 import { GlobalGeographicFilterProvider } from '../../../contexts/GlobalGeographicFilterContext';
 
 // Mock Leaflet and react-leaflet
@@ -38,6 +39,8 @@ vi.mock('leaflet', () => ({
 // Mock services
 vi.mock('../../../services/api/map-data.service');
 vi.mock('../../../services/api/activity-type.service');
+// Used by GlobalGeographicFilterProvider. Without this it calls the real API, and logs the failure after the tests end
+vi.mock('../../../services/api/geographic-area.service');
 
 // Mock useAuth hook
 vi.mock('../../../hooks/useAuth', () => ({
@@ -83,6 +86,11 @@ describe('MapView - Comprehensive Filtering', () => {
         version: 1,
       },
     ]);
+
+    vi.mocked(GeographicAreaService.getGeographicAreasFlexible).mockResolvedValue({
+      data: [],
+      pagination: { page: 1, limit: 100, total: 0, totalPages: 0 },
+    });
 
     // Default mock for MapDataService
     vi.mocked(MapDataService.getActivityMarkers).mockResolvedValue({

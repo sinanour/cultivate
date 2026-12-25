@@ -42,6 +42,10 @@ vi.mock('leaflet', () => ({
 // Mock services
 vi.mock('../../../services/api/map-data.service');
 vi.mock('../../../services/api/activity-type.service');
+// Used by GlobalGeographicFilterProvider, which would call the real API
+vi.mock('../../../services/api/geographic-area.service', () => ({
+  GeographicAreaService: { getGeographicAreasFlexible: async () => [] },
+}));
 
 // Mock useAuth hook
 vi.mock('../../../hooks/useAuth', () => ({
