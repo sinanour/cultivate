@@ -120,6 +120,17 @@ describe('MapView - Viewport Change During Paused Loading', () => {
     vi.clearAllMocks();
   });
 
+  // The initial viewport calculation restarts loading, which clears any earlier error. Wait for the given page to be
+  // requested for that viewport, and only then for the error, however long the fetches take.
+  const waitForErrorOnPage = async (page: number) => {
+    await waitFor(() => {
+      expect(MapDataService.getActivityMarkers).toHaveBeenCalledWith(
+        expect.anything(), expect.objectContaining({ minLat: -10 }), page, expect.any(Number)
+      );
+    });
+    expect(await screen.findByText('Network down')).toBeInTheDocument();
+  };
+
   /**
    * Property 251: Viewport Change During Paused Loading Resumes
    * 
@@ -468,9 +479,7 @@ describe('MapView - Viewport Change During Paused Loading', () => {
       </BrowserRouter>
     );
 
-    // Let the initial viewport calculation and its fetch settle
-    await new Promise(resolve => setTimeout(resolve, 600));
-    expect(screen.getByText('Network down')).toBeInTheDocument();
+    await waitForErrorOnPage(1);
     expect(mockOnLoadingStateChange).toHaveBeenLastCalledWith(
       expect.objectContaining({ totalCount: 0, isSettled: true })
     );
@@ -539,9 +548,7 @@ describe('MapView - Viewport Change During Paused Loading', () => {
       </BrowserRouter>
     );
 
-    // Let the initial viewport calculation and its fetches settle
-    await new Promise(resolve => setTimeout(resolve, 600));
-    expect(screen.getByText('Network down')).toBeInTheDocument();
+    await waitForErrorOnPage(2);
     expect(mockOnLoadingStateChange).toHaveBeenLastCalledWith(
       expect.objectContaining({ loadedCount: 1, totalCount: 2, isSettled: true })
     );

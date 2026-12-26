@@ -10,6 +10,13 @@ describe('BackupService files', () => {
     return fetchMock;
   };
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+  // jsdom's Blob has no text()
+  const readText = (blob: Blob) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(blob);
+  });
   const refreshToken = vi.spyOn(AuthService, 'refreshToken');
   vi.spyOn(AuthService, 'getStoredTokens').mockReturnValue({ accessToken: 'token', refreshToken: 'refresh' });
   beforeEach(() => refreshToken.mockReset().mockResolvedValue(undefined as never));
@@ -18,7 +25,7 @@ describe('BackupService files', () => {
   it('downloads a backup with the session token, not in the address', async () => {
     const fetchMock = respond(new Response('content'));
     const blob = await BackupService.downloadBackup('b 1');
-    expect(await blob.text()).toBe('content');
+    expect(await readText(blob)).toBe('content');
     const [url, options] = fetchMock.mock.calls[0];
     expect(url).toMatch(/\/backups\/b%201\/archive$/);
     expect(options.headers).toEqual({ Authorization: 'Bearer token' });
