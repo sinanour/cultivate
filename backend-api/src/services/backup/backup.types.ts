@@ -4,19 +4,21 @@
 export const BACKUP_FORMAT_VERSION = 1;
 
 /** Column types that mean the same in any database engine. */
-export type ColumnType =
-    | 'string'
-    | 'boolean'
-    | 'int32'
-    | 'int64'
-    | 'double'
-    | 'decimal'
-    | 'timestamp'
-    | 'timestamptz'
-    | 'date'
-    | 'json'
-    | 'list'
-    | 'binary';
+export const COLUMN_TYPES = [
+    'string',
+    'boolean',
+    'int32',
+    'int64',
+    'double',
+    'decimal',
+    'timestamp',
+    'timestamptz',
+    'date',
+    'json',
+    'list',
+    'binary',
+] as const;
+export type ColumnType = (typeof COLUMN_TYPES)[number];
 
 export interface BackupColumn {
     name: string;
@@ -54,6 +56,19 @@ export interface BackupManifest {
     /** Names of the applied migrations, in the order they were applied */
     migrations: string[];
     tables: BackupTable[];
+}
+
+/** When and by whom a backup was imported to this installation. */
+export interface BackupImport {
+    at: string;
+    /** Email of the administrator */
+    by: string;
+}
+
+/** A backup on the volume. */
+export interface StoredBackup extends BackupManifest {
+    /** Set if the backup comes from another installation, or was at least brought here as a file */
+    imported?: BackupImport;
 }
 
 export const BACKUP_FREQUENCIES = ['HOURLY', 'EVERY_6_HOURS', 'EVERY_12_HOURS', 'DAILY', 'WEEKLY'] as const;

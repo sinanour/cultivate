@@ -30,6 +30,9 @@ version cannot be restored: update Cultivate first.
 
 The backup policy itself is not part of a backup, so a restore does not change it.
 
+**Download**, in the menu beside *Restore*, saves a backup as one file (`cultivate-backup-….tar.gz`). **Import** adds such a file
+to the list, on this or another installation. See [Moving data to another installation](#moving-data-to-another-installation).
+
 ## Where backups are kept
 
 | Installation | Directory on the host |
@@ -49,10 +52,32 @@ rsync -a --exclude '.tmp-*' /opt/cultivate/volumes/db_backups/ backup-host:/srv/
 
 Backups contain all personal data and password hashes, and are not encrypted. Protect the copies as you would the database.
 
+## Moving data to another installation
+
+1. On the first system, take a backup with **Back up now**, then choose **Download** in its menu.
+2. On the other system, which must run the same version of Cultivate or a newer one, choose **Import** and select the file.
+3. The backup is now in the list, marked as imported. Nothing else has changed yet.
+4. **Restore** it. This *replaces* all data on the other system, including users and passwords; it does not merge the two.
+5. Sign in with an account of the first system. If you have none, restart the backend: it sets the root administrator's
+   password from the configuration each time it starts.
+
+The file is checked while it is uploaded, and is only added if it is whole: all tables present and unchanged since the backup
+was taken. Anything else is refused with the reason, and deleted. The checks do not tell who made a file, and restoring one
+gives its accounts access, so only import files from a system you trust.
+
+- **The file holds all personal data and password hashes, unencrypted.** Send it safely, and delete it when you are done.
+  Downloads and imports are recorded in the audit log.
+- Imported backups are kept for as long as others, counted from the day of the import.
+- A backup of a newer version is listed, but can only be restored after Cultivate is updated.
+- Files up to 1 GB are accepted. `BACKUP_IMPORT_MAX_MB` changes that. For larger ones, copy the directory as below.
+- `tar -czf backup.tar.gz -C db_backups 20261225T000000Z-manual-1f2e3d4c` makes the same file on a server.
+
 ## Moving to a new server, or recovering from a lost one
 
+If the old server still runs, moving a downloaded backup as above is simpler. Otherwise, with access to the servers' disks:
+
 1. Install Cultivate, the same version as before or a newer one.
-2. Copy the backup directories into the new server's `db_backups` directory.
+2. Copy the backup directories into the new server's `db_backups` directory. They must belong to UID 1001.
 3. Sign in as the root administrator (`SRP_ROOT_ADMIN_EMAIL`), open **Backups** and restore one.
 4. Sign in again with an account from the backup. If you cannot, restart the backend: it sets the root administrator's
    password from the configuration each time it starts.
@@ -62,7 +87,8 @@ restore.
 
 ## What is in a backup
 
-A directory with `manifest.json` and one Parquet file per table, compressed with GZIP. Any Parquet tool can read them,
+A directory with `manifest.json` and one Parquet file per table, compressed with GZIP. Imported ones also have `import.json`,
+which says when and by whom. Any Parquet tool can read them,
 without Cultivate or PostgreSQL:
 
 ```sql
@@ -82,5 +108,9 @@ The format, and what restoring into another database engine would take, are desc
 | *…may not create (CREATEDB)* | Restoring uses a temporary database. Run `ALTER ROLE <user> CREATEDB` |
 | *The backup is damaged* | A file is missing or changed. Copy the backup again, or use another |
 | *…database changes this version does not have* | The backup is from another version of Cultivate |
+| *This is not a valid backup. …* | The imported file is not a backup, or was damaged on the way. Download it again |
+| *This backup is in the list already* | Remove the one in the list first, if you want to import it again |
+| *The backup is larger than … MB* | Raise `BACKUP_IMPORT_MAX_MB`, or copy the directory instead |
+| An import fails with *413* or a lost connection | A reverse proxy in front of Cultivate limits uploads |
 
 A failed automatic backup is shown on the page and tried again every 15 minutes. Details are in the backend's log.

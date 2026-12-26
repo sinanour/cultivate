@@ -22,6 +22,8 @@ export interface Backup {
     kind: 'SCHEDULED' | 'MANUAL' | 'PRE_RESTORE';
     createdAt: string;
     createdBy: string | null;
+    /** When and by whom it was imported; null if it was taken here */
+    imported: { at: string; by: string } | null;
     tables: number;
     rows: number;
     bytes: number;
@@ -67,6 +69,17 @@ export class BackupService {
 
     static async startRestore(id: string): Promise<BackupOperation> {
         return ApiClient.post<BackupOperation>(`/backups/${encodeURIComponent(id)}/restore`, {});
+    }
+
+    /** A backup as a file that `importBackup` accepts, here or on another installation. */
+    static async downloadBackup(id: string): Promise<Blob> {
+        return ApiClient.getBlob(`/backups/${encodeURIComponent(id)}/archive`);
+    }
+
+    /** Adds a backup from such a file to the list, once the server has checked it. Aborting deletes what was sent. */
+    static async importBackup(file: File, signal?: AbortSignal): Promise<Backup> {
+        // Browsers disagree on the type of .tar.gz files, and some know none
+        return ApiClient.post<Backup>('/backups/import', file.slice(0, file.size, 'application/gzip'), signal);
     }
 
     /**

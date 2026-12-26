@@ -32,3 +32,13 @@ Design: `design.md`. Requirements: `requirements.md`.
   - `hour` and `timeZone` in the policy, its validation, `backup-schedule.ts` and the policy form
   - Tests: each frequency, zones either side of UTC, both clock changes, catching up, policies stored without them
   - _Requirements: 2.1, 2.8, 2.9, 2.10, 2.11_
+
+- [x] 7. Export and import
+  - `backup-archive.ts`, `BackupStore.import`, `import.json`; retention and scheduling of imported backups
+  - `GET /backups/:id/archive`, `POST /backups/import`, limits, audit log, MCP exclusions
+  - Web app: *Download*, *Import* dialog, imported backups in the list and the restore dialog
+  - nginx: upload size and buffering for the import path
+  - Tests: round trip between two installations up to the restore; every way an archive can be invalid leaves the volume as it
+    was; interrupted uploads; limits; retention; scheduling; roles; the web app's states
+  - `docs/BACKUPS.md`, `docs/API_CONTRACT.md`, configuration
+  - _Requirements: 3.5, 6.5, 7_

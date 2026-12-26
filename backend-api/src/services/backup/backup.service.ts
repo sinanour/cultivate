@@ -1,11 +1,12 @@
 import { randomUUID } from 'crypto';
+import { Readable, Writable } from 'stream';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { MaintenanceMiddleware } from '../../middleware/maintenance.middleware';
 import { AppError, NotFoundError } from '../../types/errors.types';
 import { logger } from '../../utils/logger';
 import { nextBackupAt } from './backup-schedule';
 import { BackupStore } from './backup-store';
-import { BackupDatabase, BackupKind, BackupManifest, BackupOperation, BackupSettings } from './backup.types';
+import { BackupDatabase, BackupImport, BackupKind, BackupManifest, BackupOperation, BackupSettings, StoredBackup } from './backup.types';
 import { checkCompatibility, Compatibility, Migration, readMigrations } from './migrations';
 
 const TICK_MS = 60 * 1000;
@@ -22,6 +23,8 @@ export interface BackupSummary {
     kind: BackupKind;
     createdAt: string;
     createdBy: string | null;
+    /** Null for a backup that was taken here */
+    imported: BackupImport | null;
     tables: number;
     rows: number;
     bytes: number;
@@ -76,7 +79,7 @@ export class BackupService {
         if (this.lastFailure && now.getTime() - this.lastFailure.at.getTime() < RETRY_MS) return;
         try {
             const settings = await this.store.readSettings();
-            const due = nextBackupAt(settings, await this.lastScheduled(), now);
+            const due = nextBackupAt(settings, lastScheduled(await this.store.list()), now);
             // Another operation may have started while the volume was read
             if (!due || due > now || this.isBusy()) return;
 
@@ -97,22 +100,12 @@ export class BackupService {
 
     async overview(now = new Date()): Promise<BackupOverview> {
         const [settings, backups, migrations] = await Promise.all([this.store.readSettings(), this.store.list(), this.migrationNames()]);
-        const lastScheduled = backups.find(({ kind }) => kind === 'SCHEDULED');
         return {
             settings,
-            nextBackupAt: nextBackupAt(settings, lastScheduled ? new Date(lastScheduled.createdAt) : null, now)?.toISOString() ?? null,
+            nextBackupAt: nextBackupAt(settings, lastScheduled(backups), now)?.toISOString() ?? null,
             lastFailure: this.lastFailure && { at: this.lastFailure.at.toISOString(), message: this.lastFailure.message },
             operation: this.operation,
-            backups: backups.map((backup) => ({
-                id: backup.id,
-                kind: backup.kind,
-                createdAt: backup.createdAt,
-                createdBy: backup.createdBy,
-                tables: backup.tables.length,
-                rows: sum(backup.tables.map((table) => table.rows)),
-                bytes: sum(backup.tables.map((table) => table.bytes)),
-                compatibility: checkCompatibility(backup, migrations, this.database.engine),
-            })),
+            backups: backups.map((backup) => this.summarize(backup, migrations)),
         };
     }
 
@@ -127,6 +120,39 @@ export class BackupService {
         this.assertIdle();
         await this.store.delete(id);
         await this.audit(actor, 'DELETE_BACKUP', id);
+    }
+
+    /**
+     * A backup as a file to download. It is checked before anything is sent, so that a damaged one is an error rather than
+     * a file that turns out to be useless elsewhere.
+     */
+    async exportBackup(id: string, actor: Actor): Promise<{ fileName: string; write: (destination: Writable) => Promise<void> }> {
+        const manifest = await this.store.get(id);
+        try {
+            await this.store.verify(manifest);
+        } catch (error) {
+            throw new AppError('BACKUP_DAMAGED', (error as Error).message, 409);
+        }
+        // Before it is sent, as it holds all personal data and what is sent cannot be taken back
+        await this.audit(actor, 'EXPORT_BACKUP', id);
+        return { fileName: `cultivate-backup-${id}.tar.gz`, write: (destination) => this.store.export(manifest, destination) };
+    }
+
+    /** The largest file that `importBackup` accepts. */
+    get maxImportBytes(): number {
+        return this.store.maxImportBytes;
+    }
+
+    /** Adds a backup from such a file, or fails and keeps nothing of it. It is not restored. */
+    async importBackup(archive: Readable, actor: Actor): Promise<BackupSummary> {
+        const migrations = await this.migrationNames();
+        const backup = await this.store.import(archive, actor.email).catch((error) => {
+            if (error.code !== 'ENOSPC') throw error;
+            throw new AppError('STORAGE_FULL', 'There is not enough space for this backup on the backup volume.', 507);
+        });
+        logger.info(`Imported backup ${backup.id}`);
+        await this.audit(actor, 'IMPORT_BACKUP', backup.id);
+        return this.summarize(backup, migrations);
     }
 
     /** Starts a backup, and returns without waiting for it. */
@@ -209,9 +235,18 @@ export class BackupService {
         throw new AppError('BACKUP_BUSY', `A ${running} is running. Try again when it has finished.`, 409);
     }
 
-    private async lastScheduled(): Promise<Date | null> {
-        const last = (await this.store.list()).find(({ kind }) => kind === 'SCHEDULED');
-        return last ? new Date(last.createdAt) : null;
+    private summarize(backup: StoredBackup, migrations: string[]): BackupSummary {
+        return {
+            id: backup.id,
+            kind: backup.kind,
+            createdAt: backup.createdAt,
+            createdBy: backup.createdBy,
+            imported: backup.imported ?? null,
+            tables: backup.tables.length,
+            rows: sum(backup.tables.map((table) => table.rows)),
+            bytes: sum(backup.tables.map((table) => table.bytes)),
+            compatibility: checkCompatibility(backup, migrations, this.database.engine),
+        };
     }
 
     private async migrationNames(): Promise<string[]> {
@@ -230,6 +265,12 @@ export class BackupService {
             logger.error('Failed to create audit log:', error);
         }
     }
+}
+
+/** When the last scheduled backup was taken here. One imported from elsewhere says nothing about this schedule. */
+function lastScheduled(backups: StoredBackup[]): Date | null {
+    const last = backups.find(({ kind, imported }) => kind === 'SCHEDULED' && !imported);
+    return last ? new Date(last.createdAt) : null;
 }
 
 const sum = (numbers: number[]): number => numbers.reduce((total, n) => total + n, 0);

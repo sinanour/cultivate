@@ -125,8 +125,29 @@ export class ApiClient {
         return this.handleResponse<T>(response);
     }
 
-    static async post<T>(endpoint: string, data: unknown): Promise<T> {
-        return trackRequest(endpoint, this.send<T>('POST', endpoint, data));
+    /** Download a file. It is whole: if the connection ends early, this fails. */
+    static async getBlob(endpoint: string): Promise<Blob> {
+        const response = await fetch(this.addCacheBuster(`${API_BASE_URL}${endpoint}`), {
+            headers: this.getAuthHeaders(),
+            cache: 'no-store',
+        });
+
+        if (response.status === 401) {
+            try {
+                await AuthService.refreshToken();
+            } catch {
+                window.location.href = '/login';
+                throw new Error('Authentication failed');
+            }
+            return this.getBlob(endpoint);
+        }
+
+        return response.ok ? response.blob() : this.handleResponse<never>(response);
+    }
+
+    /** @param data sent as JSON, or as it is if it is a Blob or File, whose type is the content type */
+    static async post<T>(endpoint: string, data: unknown, signal?: AbortSignal): Promise<T> {
+        return trackRequest(endpoint, this.send<T>('POST', endpoint, data, signal));
     }
 
     static async put<T>(endpoint: string, data: unknown): Promise<T> {
@@ -142,19 +163,20 @@ export class ApiClient {
     }
 
     /** Send a request that may change data. */
-    private static async send<T>(method: string, endpoint: string, data?: unknown): Promise<T> {
+    private static async send<T>(method: string, endpoint: string, data?: unknown, signal?: AbortSignal): Promise<T> {
         const url = this.addCacheBuster(`${API_BASE_URL}${endpoint}`);
         const response = await fetch(url, {
             method,
-            headers: { ...(await this.getHeaders()), ...changeGroupHeaders() },
-            ...(method === 'DELETE' ? {} : { body: JSON.stringify(data) }),
+            headers: { ...(await this.getHeaders()), ...(data instanceof Blob ? { 'Content-Type': data.type } : {}), ...changeGroupHeaders() },
+            ...(method === 'DELETE' ? {} : { body: data instanceof Blob ? data : JSON.stringify(data) }),
             cache: 'no-store', // Never use cached responses
+            ...(signal ? { signal } : {}),
         });
 
         if (response.status === 401) {
             try {
                 await AuthService.refreshToken();
-                return this.send<T>(method, endpoint, data);
+                return this.send<T>(method, endpoint, data, signal);
             } catch {
                 window.location.href = '/login';
                 throw new Error('Authentication failed');

@@ -4,14 +4,17 @@ import Box from '@cloudscape-design/components/box';
 import ButtonDropdown from '@cloudscape-design/components/button-dropdown';
 import Header from '@cloudscape-design/components/header';
 import Popover from '@cloudscape-design/components/popover';
+import SpaceBetween from '@cloudscape-design/components/space-between';
 import StatusIndicator from '@cloudscape-design/components/status-indicator';
 import Table from '@cloudscape-design/components/table';
 import { BackupService, type Backup } from '../../services/api/backup.service';
 import { useNotification } from '../../hooks/useNotification';
-import { BACKUP_KINDS, BACKUPS_QUERY_KEY, formatBytes } from '../../utils/backup.utils';
+import { backupFileName, BACKUP_KINDS, BACKUPS_QUERY_KEY, formatBytes } from '../../utils/backup.utils';
+import { downloadBlob } from '../../utils/csv.utils';
 import { formatDateTime } from '../../utils/date.utils';
 import { ConfirmationDialog } from '../common/ConfirmationDialog';
 import { ResponsiveButton } from '../common/ResponsiveButton';
+import { ImportBackupDialog } from './ImportBackupDialog';
 
 interface BackupListProps {
   backups: Backup[];
@@ -21,11 +24,12 @@ interface BackupListProps {
   onRestore: (backup: Backup) => void;
 }
 
-/** The backups, with ways to take, restore and remove them. */
+/** The backups, with ways to take, restore, download, import and remove them. */
 export function BackupList({ backups, loading, busy, onRestore }: BackupListProps) {
   const queryClient = useQueryClient();
   const { showSuccess, showError } = useNotification();
   const [removing, setRemoving] = useState<Backup | null>(null);
+  const [importing, setImporting] = useState(false);
   const refresh = () => queryClient.invalidateQueries({ queryKey: BACKUPS_QUERY_KEY });
 
   const start = useMutation({
@@ -41,6 +45,11 @@ export function BackupList({ backups, loading, busy, onRestore }: BackupListProp
     onSettled: refresh,
   });
 
+  const download = useMutation({
+    mutationFn: async (backup: Backup) => downloadBlob(await BackupService.downloadBackup(backup.id), backupFileName(backup.id)),
+    onError: (error: Error) => showError(error.message || 'The backup could not be downloaded'),
+  });
+
   return (
     <>
       <Table
@@ -54,14 +63,19 @@ export function BackupList({ backups, loading, busy, onRestore }: BackupListProp
             counter={`(${backups.length})`}
             description="Restoring a backup returns all data to what it was then."
             actions={
-              <ResponsiveButton
-                mobileIcon="add-plus"
-                variant="primary"
-                loading={busy || start.isPending}
-                onClick={() => start.mutate()}
-              >
-                Back up now
-              </ResponsiveButton>
+              <SpaceBetween direction="horizontal" size="xs">
+                <ResponsiveButton mobileIcon="upload" onClick={() => setImporting(true)}>
+                  Import
+                </ResponsiveButton>
+                <ResponsiveButton
+                  mobileIcon="add-plus"
+                  variant="primary"
+                  loading={busy || start.isPending}
+                  onClick={() => start.mutate()}
+                >
+                  Back up now
+                </ResponsiveButton>
+              </SpaceBetween>
             }
           >
             Backups
@@ -69,7 +83,7 @@ export function BackupList({ backups, loading, busy, onRestore }: BackupListProp
         }
         columnDefinitions={[
           { id: 'createdAt', header: 'Taken', cell: (backup) => formatDateTime(backup.createdAt), isRowHeader: true },
-          { id: 'kind', header: 'Kind', cell: (backup) => BACKUP_KINDS[backup.kind] },
+          { id: 'kind', header: 'Kind', cell: (backup) => <Kind backup={backup} /> },
           { id: 'createdBy', header: 'By', cell: (backup) => backup.createdBy ?? '—' },
           { id: 'rows', header: 'Records', cell: (backup) => backup.rows.toLocaleString() },
           { id: 'bytes', header: 'Size', cell: (backup) => formatBytes(backup.bytes) },
@@ -87,8 +101,16 @@ export function BackupList({ backups, loading, busy, onRestore }: BackupListProp
                   disabled: busy || backup.compatibility.status === 'INCOMPATIBLE',
                   onClick: () => onRestore(backup),
                 }}
-                items={[{ id: 'remove', text: 'Remove', iconName: 'remove', disabled: busy }]}
-                onItemClick={() => setRemoving(backup)}
+                items={[
+                  {
+                    id: 'download',
+                    text: download.isPending ? 'Downloading…' : 'Download',
+                    iconName: 'download',
+                    disabled: download.isPending,
+                  },
+                  { id: 'remove', text: 'Remove', iconName: 'remove', disabled: busy },
+                ]}
+                onItemClick={({ detail }) => (detail.id === 'download' ? download.mutate(backup) : setRemoving(backup))}
               />
             ),
           },
@@ -111,7 +133,29 @@ export function BackupList({ backups, loading, busy, onRestore }: BackupListProp
         }}
         onCancel={() => setRemoving(null)}
       />
+      {importing && (
+        <ImportBackupDialog
+          onClose={() => {
+            setImporting(false);
+            void refresh();
+          }}
+        />
+      )}
     </>
+  );
+}
+
+function Kind({ backup: { kind, imported } }: { backup: Backup }) {
+  if (!imported) return BACKUP_KINDS[kind];
+  return (
+    <Popover
+      triggerType="text"
+      dismissButton={false}
+      renderWithPortal
+      content={`Imported by ${imported.by} on ${formatDateTime(imported.at)}`}
+    >
+      {BACKUP_KINDS[kind]}, imported
+    </Popover>
   );
 }
 

@@ -52,6 +52,8 @@ services:
       - FRONTEND_URL=${FRONTEND_URL:-}
       # Where clients reach /mcp and /oauth (the MCP server); defaults to FRONTEND_URL
       - PUBLIC_URL=${PUBLIC_URL:-}
+      # Largest backup that can be imported, in MB; defaults to 1024
+      - BACKUP_IMPORT_MAX_MB=${BACKUP_IMPORT_MAX_MB:-}
     networks:
       - backend
     healthcheck:

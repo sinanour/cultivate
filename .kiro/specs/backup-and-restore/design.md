@@ -15,7 +15,8 @@ Requirements: `requirements.md`. Administrator guide: `docs/BACKUPS.md`.
 |---|---|---|
 | `backup.types.ts` | Manifest, policy, operation | no |
 | `parquet-table.ts` | One table to and from a Parquet file | no |
-| `backup-store.ts` | The volume: list, publish, verify, prune, policy | no |
+| `backup-store.ts` | The volume: list, publish, verify, import, prune, policy | no |
+| `backup-archive.ts` | One backup to and from a `.tar.gz` stream | no |
 | `backup-schedule.ts` | When the next backup is due | no |
 | `migrations.ts` | The app's migrations; whether a backup can be restored | no |
 | `column-codecs.ts` | SQL to read and write each engine-neutral type | yes |
@@ -74,8 +75,9 @@ themselves (`geographic_areas`) without superuser rights, and adding them back c
   settings.json                          the policy; absent until changed
   20261225T000000Z-scheduled-3f2a/       <UTC time>-<kind>-<random>
     manifest.json
+    import.json                          only if imported: when and by whom
     tables/users.parquet …
-  .tmp-…/                                a backup being written; renamed when complete, removed at start-up
+  .tmp-…/                                a backup being written or imported; renamed when complete, removed at start-up
 ```
 
 ```json
@@ -133,6 +135,80 @@ Compared by migration name, against `prisma/migrations`:
 If the migration history is ever squashed, backups from before need the last release that has the old history: restore
 there, then upgrade.
 
+## Export and import
+
+Both are for moving a backup without access to the servers' disks. An archive is what `tar -czf` makes of a backup's
+directory, so either end can also be done by hand:
+
+```
+cultivate-backup-<id>.tar.gz
+  <id>/manifest.json                     first, so that an import can refuse early
+  <id>/tables/users.parquet …
+```
+
+`import.json` is not exported: it describes a copy, not the backup.
+
+**Export.** `GET /backups/:id/archive` checks every checksum, then streams the tarball. Checking first means that a damaged
+backup is an error message, not a download that turns out to be useless on the other side. It is compressed at the fastest
+level, as the Parquet files are compressed already.
+
+**Import.** `POST /backups/import` takes the file as the request's body (`application/gzip`), not as a multipart form: there
+are no other fields, and it can then be extracted as it arrives.
+
+```
+request ─▶ count bytes ─▶ gunzip ─▶ untar ─▶ .tmp-import-<random>/ ─▶ verify ─▶ rename to <id>/
+                                                     └── anything wrong: delete, 400 ◀──┘
+```
+
+The tarball itself is never written to disk, so an import needs no more space than the backup. Extracting into a temporary
+directory *on the volume* makes the last step an atomic rename, as for a new backup: the list never shows one that was not
+verified, and a server that stops during an import removes the remains at the next start.
+
+An archive comes from outside, so nothing in it is trusted:
+
+| Check | Refuses |
+|---|---|
+| Gzip and tar are whole, with valid checksums | other files, cut-off uploads |
+| Every entry is a directory or a regular file | links and devices |
+| Every path is `<id>/manifest.json`, `<id>/import.json` (ignored) or `<id>/tables/<name>.parquet`, with one `<id>` | paths that leave the directory, other files, several backups |
+| No file twice; at most 1,000 entries; manifest at most 10 MiB | replacing a file already checked, exhausting inodes or memory |
+| Uploaded and extracted bytes are within the limit | decompression bombs |
+| The manifest fits the schema, its `id` is `<id>` and its `formatVersion` is known | manifests this version cannot judge |
+| Its tables are at least one, unique, and name exactly the files present | missing and unexpected files |
+| Size and SHA-256 of every file | damage |
+| Parquet columns and row count, from the file's own metadata | files that are not the tables the manifest describes |
+
+Paths are matched against that pattern, not cleaned up, and files are created by name with `wx`, so an entry cannot reach
+anything else. The rows are not decoded: a restore does that in the Staging_Database, where a bad value changes nothing.
+The checks prove that a backup is whole, not who made it. An administrator who imports and restores one trusts its source,
+as when copying it onto the volume.
+
+A backup whose ID is on the volume already is refused with 409 `BACKUP_EXISTS`. One from a newer version, or another engine,
+is accepted if its format can be read, and listed as not restorable, as it would be if it were copied by hand: updating
+Cultivate then makes it usable.
+
+**What being imported changes.** `import.json` (`{ importedAt, importedBy }`) is written before the rename. Without it:
+
+- retention would delete a backup older than the retention period after the next automatic backup, perhaps within minutes of
+  importing it. An imported backup's age counts from `importedAt`.
+- a `SCHEDULED` backup from elsewhere would look like this installation's last one and put off its own. Scheduling ignores
+  imported backups. Retention keeps the newest backup of all and also the newest one taken here.
+
+The manifest is left as it was, so that the backup can be exported again unchanged.
+
+**Not an operation.** Exports and imports do not take the operation lock: they do not touch the database, an upload can take
+minutes, and a stalled one must not stop scheduled backups. A restore's maintenance mode refuses new ones like any request.
+
+**Refusing during an upload.** The error is sent as soon as it is known, and the rest of the request is read and discarded:
+closing the connection instead would show the browser a network error in place of the reason.
+
+**Download in the browser.** The web app fetches the archive with its token and hands the browser a blob. A link would need
+the token, or a stand-in for it, in the URL, where proxies log it.
+
+**Limits.** `BACKUP_IMPORT_MAX_MB`, 1024 by default. nginx's own limit (1 MB unless set) is off for this one path, and so is
+its request buffering, so that a request without an administrator's token is refused before it is received and nothing is
+stored in the frontend container. Node ends requests that take longer than 5 minutes to arrive; the server allows an hour.
+
 ## Schedule and retention
 
 The policy has an `hour` (0 to 23) and an IANA `timeZone`, by default 0 and `UTC`. Backups are due at fixed times on the
@@ -168,9 +244,12 @@ A server that stops during a restore rolls back; the leftover Staging_Database i
 | `POST /api/v1/backups` | Take a backup: 202 with the operation |
 | `DELETE /api/v1/backups/:id` | Delete: 204 |
 | `POST /api/v1/backups/:id/restore` | Restore: 202 with the operation |
+| `GET /api/v1/backups/:id/archive` | Download: 200, `application/gzip` |
+| `POST /api/v1/backups/import` | Upload, the body being the archive: 201 with the backup |
 | `GET /api/v1/backups/operations/:id` | The operation's state; no token |
 
-Errors: 409 `BACKUP_BUSY`, 409 `BACKUP_INCOMPATIBLE`, 404 `NOT_FOUND`, 503 `MAINTENANCE`. The routes are excluded from
+Errors: 409 `BACKUP_BUSY`, 409 `BACKUP_INCOMPATIBLE`, 409 `BACKUP_EXISTS`, 409 `BACKUP_DAMAGED`, 400 `INVALID_BACKUP_ARCHIVE`,
+413 `BACKUP_TOO_LARGE`, 507 `STORAGE_FULL`, 404 `NOT_FOUND`, 503 `MAINTENANCE`. The routes are excluded from
 MCP. They are not in the undo recorder: they do not change individual records, and a restore brings back the undo
 records that belong to its data.
 
@@ -178,6 +257,10 @@ records that belong to its data.
 
 `/backups`, under *Administration*: the policy, then the list with *Back up now*, *Restore* and *Remove*. The restore dialog
 explains the consequences, asks for the word `restore`, then follows the operation and ends at sign-in.
+
+*Download* is in each backup's menu. *Import* opens a dialog to choose an archive; it shows why one was refused, and can be
+cancelled while uploading. Imported backups are marked in the list, and the restore dialog says that signing in afterwards
+takes an account of the system the backup came from.
 
 ## Deployment
 

@@ -195,6 +195,14 @@ Backups are written to `volumes/db_backups` beside `volumes/db_data` on the targ
 in the web app: see [Backups](../../docs/BACKUPS.md). When running `deployment/config/docker-compose.yml` directly,
 `BACKUP_VOLUME_PATH` sets the directory.
 
+```bash
+# Largest backup that administrators can import in the web app, in MB. Defaults to 1024.
+BACKUP_IMPORT_MAX_MB=1024
+```
+
+The frontend container's nginx does not limit the size of imported backups itself. Another reverse proxy in front of it
+probably does: allow large, unbuffered request bodies for `/api/v1/backups/import` there.
+
 ### Database Configuration
 
 ```bash

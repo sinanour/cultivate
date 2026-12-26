@@ -8,12 +8,15 @@ import { formatDateTime } from '../../utils/date.utils';
 
 const showSuccess = vi.fn();
 const showError = vi.fn();
+const showWarning = vi.fn();
+const downloadBlob = vi.fn();
 const logout = vi.fn();
-vi.mock('../../hooks/useNotification', () => ({ useNotification: () => ({ showSuccess, showError }) }));
+vi.mock('../../hooks/useNotification', () => ({ useNotification: () => ({ showSuccess, showError, showWarning }) }));
+vi.mock('../../utils/csv.utils', () => ({ downloadBlob: (...args: unknown[]) => downloadBlob(...args) }));
 vi.mock('../../hooks/useAuth', () => ({ useAuth: () => ({ logout }) }));
 
 const backup = (values: Partial<Backup>): Backup => ({
-  id: 'b1', kind: 'SCHEDULED', createdAt: '2026-12-25T00:00:10.000Z', createdBy: null, tables: 22, rows: 12345, bytes: 1536000,
+  id: 'b1', kind: 'SCHEDULED', createdAt: '2026-12-25T00:00:10.000Z', createdBy: null, imported: null, tables: 22, rows: 12345, bytes: 1536000,
   compatibility: { status: 'CURRENT' }, ...values,
 });
 const operation = (values: Partial<BackupOperation>): BackupOperation => ({
@@ -29,6 +32,8 @@ const updateSettings = vi.spyOn(BackupService, 'updateSettings');
 const startBackup = vi.spyOn(BackupService, 'startBackup');
 const deleteBackup = vi.spyOn(BackupService, 'deleteBackup');
 const startRestore = vi.spyOn(BackupService, 'startRestore');
+const downloadBackup = vi.spyOn(BackupService, 'downloadBackup');
+const importBackup = vi.spyOn(BackupService, 'importBackup');
 const getOperation = vi.spyOn(BackupService, 'getOperation');
 
 const renderPage = (data: BackupOverview = overview()) => {
@@ -154,6 +159,12 @@ describe('Backup list', () => {
     await waitFor(() => expect(deleteBackup).toHaveBeenCalledWith('b1'));
   });
 
+  it('marks imported backups, and says who imported them', async () => {
+    renderPage(overview({ backups: [backup({ imported: { at: '2026-12-26T09:00:00.000Z', by: 'admin@example.com' } })] }));
+    await userEvent.click(await screen.findByText('Automatic, imported'));
+    expect(await screen.findByText(`Imported by admin@example.com on ${formatDateTime('2026-12-26T09:00:00.000Z')}`)).toBeInTheDocument();
+  });
+
   it('reports failures', async () => {
     renderPage(overview({ lastFailure: { at: '2026-12-25T00:00:10.000Z', message: 'No space left on device' } }));
     expect(await screen.findByText(/No space left on device/)).toBeInTheDocument();
@@ -162,6 +173,112 @@ describe('Backup list', () => {
   it('reports a failed manual backup', async () => {
     renderPage(overview({ operation: operation({ state: 'FAILED', error: 'Permission denied' }) }));
     expect(await screen.findByText('Permission denied')).toBeInTheDocument();
+  });
+});
+
+describe('Downloading', () => {
+  const download = async () => {
+    await userEvent.click(await screen.findByRole('button', { name: /More actions for the backup of/ }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Download' }));
+  };
+
+  it('saves a backup as a file, also one that cannot be restored here', async () => {
+    const blob = new Blob(['content']);
+    downloadBackup.mockResolvedValue(blob);
+    renderPage(overview({ backups: [backup({ compatibility: { status: 'INCOMPATIBLE', reason: 'It is too new.' } })] }));
+    await download();
+    await waitFor(() => expect(downloadBlob).toHaveBeenCalledWith(blob, 'cultivate-backup-b1.tar.gz'));
+    expect(downloadBackup).toHaveBeenCalledWith('b1');
+    expect(deleteBackup).not.toHaveBeenCalled();
+  });
+
+  it('says that a download is under way, and does not start another', async () => {
+    downloadBackup.mockReturnValue(new Promise(() => {}));
+    renderPage();
+    await download();
+    await userEvent.click(screen.getByRole('button', { name: /More actions for the backup of/ }));
+    expect(await screen.findByRole('menuitem', { name: 'Downloading…' })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('shows why a backup cannot be downloaded', async () => {
+    downloadBackup.mockRejectedValue(new Error('The backup is damaged'));
+    renderPage();
+    await download();
+    await waitFor(() => expect(showError).toHaveBeenCalledWith('The backup is damaged'));
+    expect(downloadBlob).not.toHaveBeenCalled();
+  });
+});
+
+describe('Importing', () => {
+  const file = new File(['content'], 'cultivate-backup-b9.tar.gz', { type: 'application/gzip' });
+  const refusal = (message: string) => Object.assign(new Error(message), { response: { status: 400 } });
+
+  async function openDialog() {
+    renderPage();
+    await screen.findByText('12,345');
+    await userEvent.click(screen.getByRole('button', { name: 'Import' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Import a backup' });
+    return { dialog, submit: () => within(dialog).getByRole('button', { name: 'Import' }) };
+  }
+  const choose = (dialog: HTMLElement) => userEvent.upload(dialog.querySelector<HTMLInputElement>('input[type=file]')!, file);
+
+  it('uploads the chosen file, closes, and shows the new list', async () => {
+    const added = backup({ id: 'b9', rows: 99, imported: { at: '2026-12-26T09:00:00.000Z', by: 'admin@example.com' } });
+    importBackup.mockResolvedValue(added);
+    const { dialog, submit } = await openDialog();
+    expect(within(dialog).getByText(/does not change until you restore it/)).toBeInTheDocument();
+    expect(submit()).toBeDisabled();
+    await choose(dialog);
+    getOverview.mockResolvedValue(overview({ backups: [added, backup({})] }));
+    await userEvent.click(submit());
+    expect(importBackup).toHaveBeenCalledWith(file, expect.any(AbortSignal));
+    expect(await screen.findByText('Automatic, imported')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Import a backup' })).not.toBeInTheDocument();
+    expect(showSuccess).toHaveBeenCalledWith(expect.stringContaining('was added to the list'));
+    expect(startRestore).not.toHaveBeenCalled();
+  });
+
+  it('says so when the backup cannot be restored by this version', async () => {
+    importBackup.mockResolvedValue(backup({ compatibility: { status: 'INCOMPATIBLE', reason: 'It is too new.' } }));
+    const { dialog, submit } = await openDialog();
+    await choose(dialog);
+    await userEvent.click(submit());
+    await waitFor(() => expect(showWarning).toHaveBeenCalledWith(expect.stringContaining('It is too new.')));
+    expect(showSuccess).not.toHaveBeenCalled();
+  });
+
+  it('shows why a file was refused, and lets another be tried', async () => {
+    importBackup.mockRejectedValueOnce(refusal('This is not a valid backup. It has no manifest.')).mockResolvedValueOnce(backup({}));
+    const { dialog, submit } = await openDialog();
+    await choose(dialog);
+    await userEvent.click(submit());
+    expect(await within(dialog).findByText('This is not a valid backup. It has no manifest.')).toBeInTheDocument();
+    await userEvent.click(submit());
+    await waitFor(() => expect(showSuccess).toHaveBeenCalled());
+  });
+
+  it('explains a lost connection in its own words', async () => {
+    importBackup.mockRejectedValue(new TypeError('Failed to fetch'));
+    const { dialog, submit } = await openDialog();
+    await choose(dialog);
+    await userEvent.click(submit());
+    expect(await within(dialog).findByText(/connection to the server was lost/)).toBeInTheDocument();
+    expect(screen.queryByText('Failed to fetch')).not.toBeInTheDocument();
+  });
+
+  it('cancels an upload that is under way', async () => {
+    importBackup.mockImplementation((_file, signal) => new Promise((_resolve, reject) => {
+      signal!.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+    }));
+    const { dialog, submit } = await openDialog();
+    await choose(dialog);
+    await userEvent.click(submit());
+    expect(await within(dialog).findByText(/Uploading and checking cultivate-backup-b9/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog', { name: 'Import a backup' })).not.toBeInTheDocument();
+    expect(importBackup.mock.calls[0][1]!.aborted).toBe(true);
+    expect(showError).not.toHaveBeenCalled();
+    expect(showSuccess).not.toHaveBeenCalled();
   });
 });
 
@@ -187,6 +304,12 @@ describe('Restoring', () => {
     await userEvent.type(within(dialog).getByRole('textbox'), 'e');
     expect(button).toBeEnabled();
     expect(startRestore).not.toHaveBeenCalled();
+  });
+
+  it('says that an imported backup brings its own accounts', async () => {
+    const dialog = await openDialog(overview({ backups: [backup({ imported: { at: '2026-12-26T09:00:00.000Z', by: 'admin@example.com' } })] }));
+    expect(within(dialog).getByText(/All data of this system is replaced .* including users and their passwords/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/This backup was imported/)).toBeInTheDocument();
   });
 
   it('follows the restore, through lost connections, and ends at sign-in', async () => {

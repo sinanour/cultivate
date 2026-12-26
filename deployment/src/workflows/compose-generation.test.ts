@@ -3,6 +3,8 @@
  * Tests the actual generated compose file content
  */
 
+import * as fs from 'fs';
+import * as path from 'path';
 import { describe, it, expect } from '@jest/globals';
 import { generateDockerComposeFile } from './deploy.js';
 
@@ -155,6 +157,17 @@ describe('Docker Compose Generation Integration', () => {
 
             expect(compose).toContain('/Users/testuser/cultivate/volumes/db_data:/var/lib/postgresql/data');
             expect(compose).not.toContain('db_data:\n    driver: local');
+        });
+
+        it('should pass on the size limit of backup imports, and let nginx leave it to the backend', () => {
+            const compose = simulateComposeGeneration('1.0.0', mockLinuxPaths, mockConfigWithHttps);
+            expect(compose).toContain('      - BACKUP_IMPORT_MAX_MB=${BACKUP_IMPORT_MAX_MB:-}\n');
+            for (const file of ['nginx.conf', 'nginx-https.conf.template']) {
+                const config = fs.readFileSync(path.resolve('dockerfiles', file), 'utf8');
+                const [, location] = /location = \/api\/v1\/backups\/import \{([^}]*)\}/.exec(config)!;
+                expect(location).toContain('client_max_body_size 0;');
+                expect(location).toContain('proxy_request_buffering off;');
+            }
         });
 
         it('should keep backups in a host directory of their own, mounted in the backend only', () => {

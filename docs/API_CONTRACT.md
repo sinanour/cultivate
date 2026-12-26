@@ -1847,6 +1847,8 @@ For administrators, with a web app session; OAuth access tokens are refused with
 | `POST /backups` | 202: the operation |
 | `POST /backups/:id/restore` | 202: the operation |
 | `DELETE /backups/:id` | 204 |
+| `GET /backups/:id/archive` | 200: the backup as `application/gzip`, a gzipped tarball. If the connection ends early, the file is not whole |
+| `POST /backups/import` | 201: the backup. Body: such a tarball as it is, not a form, with `Content-Type: application/gzip` |
 | `GET /backups/operations/:id` | 200: the operation. **No token**: a restore ends the session it was started in |
 
 A backup:
@@ -1857,6 +1859,7 @@ A backup:
   "kind": "SCHEDULED | MANUAL | PRE_RESTORE",
   "createdAt": "2026-12-25T00:00:00.000Z",
   "createdBy": "admin@example.com | null",
+  "imported": { "at": "2026-12-26T09:30:00.000Z", "by": "admin@example.com" },
   "tables": 22,
   "rows": 3585,
   "bytes": 184320,
@@ -1864,7 +1867,7 @@ A backup:
 }
 ```
 
-`compatibility` may also be `{ "status": "UPGRADE", "pendingMigrations": 2 }` or `{ "status": "INCOMPATIBLE", "reason": "…" }`.
+`imported` is null for a backup that was taken here. `compatibility` may also be `{ "status": "UPGRADE", "pendingMigrations": 2 }` or `{ "status": "INCOMPATIBLE", "reason": "…" }`.
 
 An operation, to be polled until its `state` is not `RUNNING`:
 
@@ -1881,7 +1884,9 @@ An operation, to be polled until its `state` is not `RUNNING`:
 }
 ```
 
-Errors: 409 `BACKUP_BUSY` while another operation runs, 409 `BACKUP_INCOMPATIBLE`, 404 `NOT_FOUND`.
+Errors: 409 `BACKUP_BUSY` while another operation runs, 409 `BACKUP_INCOMPATIBLE`, 404 `NOT_FOUND`. Of an archive: 409
+`BACKUP_DAMAGED`. Of an import: 400 `INVALID_BACKUP_ARCHIVE` with the reason in `message`, 409 `BACKUP_EXISTS`, 413
+`BACKUP_TOO_LARGE`, 415 `UNSUPPORTED_MEDIA_TYPE`, 507 `STORAGE_FULL`; nothing of a refused file is kept.
 
 **During a restore, every other endpoint answers 503 `MAINTENANCE`** with a `Retry-After` header. Afterwards all earlier tokens
 are refused with 401, so clients must sign in again and should discard cached data.
