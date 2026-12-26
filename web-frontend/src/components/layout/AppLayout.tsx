@@ -80,7 +80,7 @@ export function AppLayout() {
     // Add engagement and growth for all users
     analyticsItems.push(
       navLink('Engagement', 'gen-ai', '/analytics/engagement'),
-      navLink('Growth', 'expand', '/analytics/growth')
+      navLink('Growth', 'bar-chart', '/analytics/growth')
     );
 
     return [

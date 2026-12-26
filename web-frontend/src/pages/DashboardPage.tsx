@@ -51,7 +51,7 @@ export default function DashboardPage() {
     },
     {
       href: '/analytics/growth',
-      icon: 'star',
+      icon: 'bar-chart',
       title: 'Growth Analytics',
       description: 'View growth trends over time',
     },
