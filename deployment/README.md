@@ -45,10 +45,10 @@ deployment/
 ```bash
 # Install dependencies
 npm install
-
-# Build TypeScript
-npm run build
 ```
+
+`npm start` compiles the deployment system each time before running it, so it always matches the source. Running
+`node dist/index.js` directly does not: after updating the source, run `npm run build` first.
 
 ## Usage
 
