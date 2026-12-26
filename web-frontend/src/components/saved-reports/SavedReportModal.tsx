@@ -99,7 +99,7 @@ export function SavedReportModal({ report, canShare, onSave, onClose }: SavedRep
           <FormField
             label="Name"
             errorText={nameError}
-            description={report ? undefined : 'Saves the time range, filters and grouping shown on the page.'}
+            constraintText={report ? undefined : 'Saves the time range, filters and grouping shown on the page.'}
           >
             <Input
               ref={nameInput}
@@ -127,7 +127,7 @@ export function SavedReportModal({ report, canShare, onSave, onClose }: SavedRep
 
               <FormField
                 label="Share with people"
-                description="Everyone sees only the data they have access to. People who can edit may change the name and filters; only you can share or remove the report."
+                constraintText="Everyone sees only the data they have access to. People who can edit may change the name and filters; only you can share or remove the report."
                 stretch
               >
                 <SpaceBetween size="s">

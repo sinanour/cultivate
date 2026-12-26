@@ -3,7 +3,6 @@ import type { InputProps } from '@cloudscape-design/components/input';
 
 interface ClearableInputProps extends Omit<InputProps, 'value' | 'onChange'> {
   label?: string;
-  description?: string;
   constraintText?: string;
   errorText?: string;
   value: string;
@@ -13,7 +12,6 @@ interface ClearableInputProps extends Omit<InputProps, 'value' | 'onChange'> {
 
 export function ClearableInput({
   label,
-  description,
   constraintText,
   errorText,
   value,
@@ -24,7 +22,6 @@ export function ClearableInput({
   return (
     <FormField
       label={label}
-      description={description}
       constraintText={constraintText}
       errorText={errorText}
     >

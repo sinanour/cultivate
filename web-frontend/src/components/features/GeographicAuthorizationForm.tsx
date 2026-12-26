@@ -131,7 +131,7 @@ export function GeographicAuthorizationForm({
       <SpaceBetween size="l">
         {validationError && <Alert type="error">{validationError}</Alert>}
 
-        <FormField label="Geographic Area" description="Select the geographic area for this rule">
+        <FormField label="Geographic Area" constraintText="Select the geographic area for this rule">
           <EntitySelectorWithActions
             onRefresh={handleRefreshAreas}
             addEntityUrl="/geographic-areas/new"
@@ -153,7 +153,7 @@ export function GeographicAuthorizationForm({
 
         <FormField
           label="Rule Type"
-          description="ALLOW grants access to the area and descendants. DENY blocks access."
+          constraintText="ALLOW grants access to the area and descendants. DENY blocks access."
         >
           <RadioGroup
             value={ruleType}

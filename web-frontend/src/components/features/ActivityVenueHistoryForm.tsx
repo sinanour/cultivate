@@ -161,7 +161,7 @@ export const ActivityVenueHistoryForm: React.FC<ActivityVenueHistoryFormProps> =
         <FormField
           label="Venue"
           errorText={errors.venue}
-          description="Select the venue for this activity"
+          constraintText="Select the venue for this activity"
         >
           <EntitySelectorWithActions
             onRefresh={handleRefreshVenues}
@@ -205,7 +205,7 @@ export const ActivityVenueHistoryForm: React.FC<ActivityVenueHistoryFormProps> =
         <FormField
           label="Effective Start Date"
           errorText={errors.effectiveFrom}
-          description={
+          constraintText={
             activityStartDate
               ? `The date when this venue association became effective (leave empty to use activity start date: ${formatDate(activityStartDate)})`
               : "The date when this venue association became effective (leave empty for activity start date)"

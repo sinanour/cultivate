@@ -74,7 +74,7 @@ export function MovePicker({ value, onChange, sinceLabel }: { value: MoveValue; 
     return (
         <SpaceBetween size="s">
             <VenuePicker value={value.venueId} onChange={(venueId) => onChange({ ...value, venueId })} />
-            <FormField label={sinceLabel} description="Leave empty for today. Earlier venues stay in the history.">
+            <FormField label={sinceLabel} constraintText="Leave empty for today. Earlier venues stay in the history.">
                 <DatePicker expandToViewport value={value.since} onChange={({ detail }) => onChange({ ...value, since: detail.value })} placeholder="YYYY/MM/DD" />
             </FormField>
         </SpaceBetween>

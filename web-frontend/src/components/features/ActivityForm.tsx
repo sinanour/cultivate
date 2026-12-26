@@ -1033,7 +1033,7 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
             <FormField 
               label="Additional Participant Count" 
               errorText={additionalParticipantCountError}
-              description="Optional: Approximate attendance beyond individually tracked participants"
+              constraintText="Optional: Approximate attendance beyond individually tracked participants"
             >
               <Input
                 type="number"
@@ -1065,7 +1065,7 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
             <FormField
               label="Notes"
               errorText={notesError}
-              description="Additional context or observations about this activity"
+              constraintText="Additional context or observations about this activity"
             >
               <Textarea
                 value={notes || ''}
@@ -1098,7 +1098,7 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
                     <FormField
                       label="Venue"
                       errorText={venueFormErrors.venue}
-                      description="Select the venue for this activity"
+                      constraintText="Select the venue for this activity"
                     >
                       <EntitySelectorWithActions
                         onRefresh={handleRefreshVenues}
@@ -1140,7 +1140,7 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
                     <FormField
                       label="Effective Start Date"
                       errorText={venueFormErrors.effectiveFrom}
-                      description={
+                      constraintText={
                         startDate
                           ? `The date when this venue association became effective (leave empty to use activity start date: ${startDate})`
                           : "The date when this venue association became effective (leave empty for activity start date)"
@@ -1206,7 +1206,7 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
                     <FormField
                       label="Participant"
                       errorText={assignmentFormErrors.participant}
-                      description="Select the participant to assign"
+                      constraintText="Select the participant to assign"
                     >
                       <EntitySelectorWithActions
                         onRefresh={handleRefreshParticipants}
@@ -1249,7 +1249,7 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
                     <FormField
                       label="Role"
                       errorText={assignmentFormErrors.role}
-                      description="Select the role for this participant"
+                      constraintText="Select the role for this participant"
                     >
                       <EntitySelectorWithActions
                         onRefresh={handleRefreshRoles}
@@ -1288,7 +1288,7 @@ export function ActivityForm({ activity, onSuccess, onCancel }: ActivityFormProp
                     />
                     <FormField
                       label="Notes"
-                      description="Optional notes about this assignment"
+                      constraintText="Optional notes about this assignment"
                     >
                       <Textarea
                         value={newNotes}

@@ -41,13 +41,13 @@ export function ImportUploadStep({ catalog, rowType, onRowTypeChange, file, onFi
                 <SpaceBetween size="m">
                     <FormField
                         label="CSV file"
-                        description={
+                        constraintText={
                             <>
                                 Any spreadsheet saved as CSV, with a header row. Columns can be in any order and have any names: you
-                                choose what each one means in the next step. No IDs needed.
+                                choose what each one means in the next step. No IDs needed. Up to {MAX_MB} MB and{' '}
+                                {catalog.maxRows.toLocaleString()} rows. Comma-, semicolon- or tab-separated.
                             </>
                         }
-                        constraintText={`Up to ${MAX_MB} MB and ${catalog.maxRows.toLocaleString()} rows. Comma-, semicolon- or tab-separated.`}
                         errorText={error}
                     >
                         <FileUpload

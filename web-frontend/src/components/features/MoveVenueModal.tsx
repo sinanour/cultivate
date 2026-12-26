@@ -287,7 +287,7 @@ export function MoveVenueModal({ venue, visible, onDismiss, onMoved }: MoveVenue
 
                 <FormField
                     label="Effective start date"
-                    description="The day of the move: from this date on, they are at the new venue."
+                    constraintText="The day of the move: from this date on, they are at the new venue."
                     errorText={dateError}
                 >
                     <DatePicker

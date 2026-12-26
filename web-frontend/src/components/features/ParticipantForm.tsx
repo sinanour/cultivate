@@ -824,7 +824,7 @@ export function ParticipantForm({ participant, onSuccess, onCancel }: Participan
                     <FormField
                       label="Venue"
                       errorText={addressFormErrors.venue}
-                      description="Select the venue for this address"
+                      constraintText="Select the venue for this address"
                     >
                       <EntitySelectorWithActions
                         onRefresh={handleRefreshVenues}
@@ -866,7 +866,7 @@ export function ParticipantForm({ participant, onSuccess, onCancel }: Participan
                     <FormField
                       label="Effective Start Date"
                       errorText={addressFormErrors.effectiveFrom}
-                      description="The date when this address became effective (leave empty for initial address)"
+                      constraintText="The date when this address became effective (leave empty for initial address)"
                     >
                       <DatePicker
                         value={newAddressEffectiveFrom}

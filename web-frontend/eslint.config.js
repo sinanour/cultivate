@@ -59,6 +59,16 @@ export default defineConfig([
     },
   },
   {
+    // Helper text goes below the control, so that controls side by side line up: FormField shows a description above it.
+    files: ['**/*.tsx'],
+    rules: {
+      'no-restricted-syntax': ['error', {
+        selector: 'JSXOpeningElement[name.name="FormField"] > JSXAttribute[name.name="description"]',
+        message: 'Use constraintText, which is shown below the control and keeps controls side by side aligned.',
+      }],
+    },
+  },
+  {
     files: ['**/__tests__/**/*.{ts,tsx}', '**/*.test.{ts,tsx}'],
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',

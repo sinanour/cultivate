@@ -105,7 +105,7 @@ export function BulkEditModal<C extends object>({ visible, subject, fields, onDi
                                 Set {field.label.toLowerCase()}
                             </Checkbox>
                             {enabled[field.id] && (
-                                <FormField label={field.label} description={field.description} errorText={fieldErrors[field.id]}>
+                                <FormField label={field.label} constraintText={field.description} errorText={fieldErrors[field.id]}>
                                     {field.render(values[field.id], (v) => setValues((vs) => ({ ...vs, [field.id]: v })))}
                                 </FormField>
                             )}

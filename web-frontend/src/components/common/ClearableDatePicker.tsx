@@ -3,7 +3,6 @@ import type { DatePickerProps } from '@cloudscape-design/components/date-picker'
 
 interface ClearableDatePickerProps extends Omit<DatePickerProps, 'value' | 'onChange'> {
   label?: string;
-  description?: string;
   constraintText?: string;
   errorText?: string;
   value: string;
@@ -13,7 +12,6 @@ interface ClearableDatePickerProps extends Omit<DatePickerProps, 'value' | 'onCh
 
 export function ClearableDatePicker({
   label,
-  description,
   constraintText,
   errorText,
   value,
@@ -24,7 +22,6 @@ export function ClearableDatePicker({
   return (
     <FormField
       label={label}
-      description={description}
       constraintText={constraintText}
       errorText={errorText}
     >

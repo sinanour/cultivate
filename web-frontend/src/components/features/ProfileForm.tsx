@@ -240,7 +240,7 @@ export function ProfileForm({ user, onSuccess, onCancel }: ProfileFormProps) {
               <ColumnLayout columns={2}>
                 <FormField
                   label="Display Name"
-                  description="Optional display name shown in the interface"
+                  constraintText="Optional display name shown in the interface"
                   errorText={displayNameError}
                 >
                   <Input
@@ -252,13 +252,13 @@ export function ProfileForm({ user, onSuccess, onCancel }: ProfileFormProps) {
                   />
                 </FormField>
 
-                <FormField label="Email" description="Email address (cannot be changed)">
+                <FormField label="Email" constraintText="Email address (cannot be changed)">
                   <Box variant="p">{user.email}</Box>
                 </FormField>
               </ColumnLayout>
 
               <ColumnLayout columns={2}>
-                <FormField label="Role" description="Your system role (cannot be changed)">
+                <FormField label="Role" constraintText="Your system role (cannot be changed)">
                   <Box variant="p">{user.role}</Box>
                 </FormField>
 
@@ -279,7 +279,7 @@ export function ProfileForm({ user, onSuccess, onCancel }: ProfileFormProps) {
 
               <FormField
                 label="Current Password"
-                description="Enter your current password to verify your identity"
+                constraintText="Enter your current password to verify your identity"
                 errorText={currentPasswordError}
               >
                 <Input
@@ -297,7 +297,7 @@ export function ProfileForm({ user, onSuccess, onCancel }: ProfileFormProps) {
               <ColumnLayout columns={2}>
                 <FormField
                   label="New Password"
-                  description="Minimum 8 characters"
+                  constraintText="Minimum 8 characters"
                   errorText={newPasswordError}
                 >
                   <Input
@@ -314,7 +314,7 @@ export function ProfileForm({ user, onSuccess, onCancel }: ProfileFormProps) {
 
                 <FormField
                   label="Confirm New Password"
-                  description="Re-enter new password"
+                  constraintText="Re-enter new password"
                   errorText={confirmPasswordError}
                 >
                   <Input

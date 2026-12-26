@@ -19,7 +19,7 @@ interface ThemeSettingsProps {
 export function ThemeSettings({ value, onChange }: ThemeSettingsProps) {
   return (
     <Container header={<Header variant="h2">Appearance</Header>}>
-      <FormField label="Theme" description="System default follows your device's light or dark setting.">
+      <FormField label="Theme" constraintText="System default follows your device's light or dark setting.">
         <SegmentedControl
           label="Theme"
           selectedId={value}

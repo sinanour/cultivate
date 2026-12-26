@@ -128,7 +128,7 @@ export function BackupPolicyForm({ settings, nextBackupAt }: BackupPolicyFormPro
               )}
               <FormField
                 label="Keep backups for (days)"
-                description="After each automatic backup, older ones of every kind are deleted. The newest is always kept."
+                constraintText="After each automatic backup, older ones of every kind are deleted. The newest is always kept."
                 errorText={retentionValid ? undefined : `Enter a whole number from 1 to ${MAX_RETENTION_DAYS}`}
               >
                 <Input

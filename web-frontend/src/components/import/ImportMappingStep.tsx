@@ -144,7 +144,7 @@ export function ImportMappingStep({
                     <ColumnLayout columns={2}>
                         <FormField
                             label="Dates are written as"
-                            description={
+                            constraintText={
                                 parsed.dateOrder
                                     ? 'Detected from the file.'
                                     : 'The file does not make it clear. ISO dates like 2024-03-31 are read correctly either way.'

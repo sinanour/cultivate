@@ -152,7 +152,7 @@ export const AddressHistoryForm: React.FC<AddressHistoryFormProps> = ({
         <FormField
           label="Venue"
           errorText={errors.venue}
-          description="Select the venue for this address"
+          constraintText="Select the venue for this address"
         >
           <EntitySelectorWithActions
             onRefresh={handleRefreshVenues}
@@ -196,7 +196,7 @@ export const AddressHistoryForm: React.FC<AddressHistoryFormProps> = ({
         <FormField
           label="Effective Start Date"
           errorText={errors.effectiveFrom}
-          description="The date when this address became effective (leave empty for initial address)"
+          constraintText="The date when this address became effective (leave empty for initial address)"
         >
           <DatePicker
             value={effectiveFrom}

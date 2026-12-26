@@ -3,7 +3,6 @@ import type { SelectProps } from '@cloudscape-design/components/select';
 
 interface ClearableSelectProps extends Omit<SelectProps, 'selectedOption' | 'onChange'> {
   label?: string;
-  description?: string;
   constraintText?: string;
   errorText?: string;
   selectedOption: SelectProps.Option | null;
@@ -13,7 +12,6 @@ interface ClearableSelectProps extends Omit<SelectProps, 'selectedOption' | 'onC
 
 export function ClearableSelect({
   label,
-  description,
   constraintText,
   errorText,
   selectedOption,
@@ -24,7 +22,6 @@ export function ClearableSelect({
   return (
     <FormField
       label={label}
-      description={description}
       constraintText={constraintText}
       errorText={errorText}
     >

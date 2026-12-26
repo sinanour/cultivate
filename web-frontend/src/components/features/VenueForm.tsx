@@ -526,7 +526,7 @@ export function VenueForm({ venue, onSuccess, onCancel }: VenueFormProps) {
                   </FormField>
                   <FormField 
                     label="Coordinates" 
-                    description="Optional - can be geocoded from address or adjusted on map"
+                    constraintText="Optional - can be geocoded from address or adjusted on map"
                     info={!isOnline ? 'Geocoding requires internet connection' : undefined}
                   >
                     <SpaceBetween direction="vertical" size="xs">

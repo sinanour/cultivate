@@ -180,7 +180,7 @@ export function MergeInitiationModal({
             </Alert>
           )}
 
-          <FormField label="Source Record" description="This record will be deleted after merge">
+          <FormField label="Source Record" constraintText="This record will be deleted after merge">
             <AsyncEntitySelect
               value={sourceId}
               onChange={handleSourceChange}
@@ -206,7 +206,7 @@ export function MergeInitiationModal({
 
           <FormField
             label="Destination Record"
-            description="This record will be kept and updated"
+            constraintText="This record will be kept and updated"
           >
             <AsyncEntitySelect
               value={destinationId}

@@ -67,7 +67,7 @@ export function PopulationMembershipManager({
   return (
     <FormField
       label="Populations"
-      description="Select one or more populations for this participant"
+      constraintText="Select one or more populations for this participant"
     >
       <EntitySelectorWithActions
         onRefresh={handleRefreshPopulations}
