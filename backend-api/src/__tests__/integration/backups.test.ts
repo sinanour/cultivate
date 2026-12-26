@@ -1,5 +1,8 @@
 import type { Application } from 'express';
-import { mkdtemp, rm } from 'fs/promises';
+import { randomBytes } from 'crypto';
+import { mkdtemp, readdir, rm } from 'fs/promises';
+import { request as httpRequest } from 'http';
+import type { AddressInfo } from 'net';
 import { tmpdir } from 'os';
 import path from 'path';
 import * as jwt from 'jsonwebtoken';
@@ -66,7 +69,8 @@ describe('Backups API', () => {
     });
 
     it('is for administrators only', async () => {
-        const routes = [['get', '/backups'], ['post', '/backups'], ['put', '/backups/settings'], ['delete', '/backups/x'], ['post', '/backups/x/restore']] as const;
+        const routes = [['get', '/backups'], ['post', '/backups'], ['put', '/backups/settings'], ['delete', '/backups/x'], ['post', '/backups/x/restore'],
+            ['get', '/backups/x/archive'], ['post', '/backups/import']] as const;
         for (const [method, route] of routes) {
             expect((await request(app)[method](`/api/v1${route}`)).status).toBe(401);
         }
@@ -87,6 +91,9 @@ describe('Backups API', () => {
         expect((await api('get', '/venues', token)).status).toBe(200);
         const response = await api('get', '/backups', token);
         expect([response.status, response.body.code]).toEqual([403, 'SESSION_REQUIRED']);
+        for (const refused of [await api('get', '/backups/x/archive', token), await api('post', '/backups/import', token)]) {
+            expect([refused.status, refused.body.code]).toEqual([403, 'SESSION_REQUIRED']);
+        }
     });
 
     it('shows the default policy, and changes it', async () => {
@@ -164,6 +171,134 @@ describe('Backups API', () => {
         expect(await roles()).toEqual(['After', 'Before']);
         await new Promise((resolve) => setTimeout(resolve, 1000));
         admin = (await login('admin@example.com')).accessToken;
+    });
+
+    describe('moving a backup to another installation', () => {
+        const download = (id: string) =>
+            api('get', `/backups/${id}/archive`).buffer(true).parse((res, callback) => {
+                const chunks: Buffer[] = [];
+                res.on('data', (chunk) => chunks.push(chunk));
+                res.on('end', () => callback(null, Buffer.concat(chunks)));
+            });
+        const upload = (file: Buffer, type = 'application/gzip') => api('post', '/backups/import').set('Content-Type', type).send(file);
+        const volume = async () => (await readdir(directory)).sort();
+        /** Another installation: a database without this one's data, and a volume without its backups. */
+        const reset = async (id: string) => {
+            await api('delete', `/backups/${id}`).expect(204);
+            await query(url, `DELETE FROM roles`);
+            await query(url, `INSERT INTO roles (id, name, "updatedAt") VALUES ('theirs', 'Theirs', now())`);
+            await query(url, `DELETE FROM users WHERE id = 'editor'`);
+        };
+
+        it('downloads, uploads, and restores it there', async () => {
+            await api('post', '/roles').send({ name: 'Moved' }).expect(201);
+            const id = await backUp();
+            const downloaded = await download(id);
+            expect(downloaded.status).toBe(200);
+            expect(downloaded.headers).toMatchObject({
+                'content-type': 'application/gzip',
+                'content-disposition': `attachment; filename="cultivate-backup-${id}.tar.gz"`,
+                'cache-control': expect.stringContaining('no-store'),
+            });
+
+            await reset(id);
+            const imported = await upload(downloaded.body);
+            expect(imported.status).toBe(201);
+            expect(imported.body).toMatchObject({
+                success: true, data: { id, kind: 'MANUAL', compatibility: { status: 'CURRENT' }, imported: { by: 'admin@example.com' } },
+            });
+            const listed = (await api('get', '/backups')).body.data.backups;
+            expect(listed.find((b: { id: string }) => b.id === id)).toEqual(imported.body.data);
+            // Nothing is restored yet
+            expect(await query(url, `SELECT name FROM roles`)).toEqual([{ name: 'Theirs' }]);
+
+            const again = await upload(downloaded.body);
+            expect([again.status, again.body.code]).toEqual([409, 'BACKUP_EXISTS']);
+
+            const started = await api('post', `/backups/${id}/restore`);
+            expect(await finished(started.body.data.id)).toMatchObject({ state: 'SUCCEEDED', backupId: id });
+            const names = (await query<{ name: string }>(url, `SELECT name FROM roles`)).map((r) => r.name);
+            expect(names).toContain('Moved');
+            expect(names).not.toContain('Theirs');
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+            // An account that only the backup has
+            await login('editor@example.com');
+            admin = (await login('admin@example.com')).accessToken;
+
+            const log = await query<{ actionType: string; entityId: string }>(url, `SELECT "actionType", "entityId" FROM audit_logs WHERE "actionType" = 'RESTORE_BACKUP' AND "entityId" = $1`, [id]);
+            expect(log).toHaveLength(1);
+        });
+
+        it('says what is wrong with a file, and keeps nothing of it', async () => {
+            const before = await volume();
+            const refused = await upload(Buffer.from('not a backup'));
+            expect([refused.status, refused.body.code]).toEqual([400, 'INVALID_BACKUP_ARCHIVE']);
+            expect(refused.body.message).toContain('not a gzipped tarball');
+            // Large enough that most of it arrives after it is refused
+            const large = await upload(randomBytes(20 * 1024 * 1024));
+            expect([large.status, large.body.code]).toEqual([400, 'INVALID_BACKUP_ARCHIVE']);
+            for (const type of ['application/json', 'text/csv']) expect((await upload(Buffer.from('{}'), type)).status).toBe(415);
+            expect(await volume()).toEqual(before);
+            expect(await query(url, `SELECT 1 FROM audit_logs WHERE "actionType" = 'IMPORT_BACKUP' AND timestamp > now() - interval '1 second'`)).toEqual([]);
+        });
+
+        it('deletes an upload that is cancelled, and goes on working', async () => {
+            const before = await volume();
+            const server = app.listen(0);
+            try {
+                const { port } = server.address() as AddressInfo;
+                const id = (await api('get', '/backups')).body.data.backups[0].id;
+                const file: Buffer = (await download(id)).body;
+                const req = httpRequest({
+                    port, method: 'POST', path: '/api/v1/backups/import',
+                    headers: { Authorization: `Bearer ${admin}`, 'Content-Type': 'application/gzip', 'Content-Length': file.length },
+                });
+                req.on('error', () => undefined);
+                req.write(file.subarray(0, 100));
+                while ((await volume()).length === before.length) await new Promise((resolve) => setTimeout(resolve, 10));
+                req.destroy();
+                while ((await volume()).length > before.length) await new Promise((resolve) => setTimeout(resolve, 10));
+            } finally {
+                server.close();
+            }
+            expect(await volume()).toEqual(before);
+            expect((await api('get', '/backups')).status).toBe(200);
+        });
+
+        it('refuses a file that is too large without waiting for it', async () => {
+            const server = app.listen(0);
+            try {
+                const { port } = server.address() as AddressInfo;
+                const response = await new Promise<{ status?: number; body: string }>((resolve, reject) => {
+                    const req = httpRequest({
+                        port, method: 'POST', path: '/api/v1/backups/import',
+                        headers: { Authorization: `Bearer ${admin}`, 'Content-Type': 'application/gzip', 'Content-Length': 2 * 1024 ** 3 },
+                    }, (res) => {
+                        let body = '';
+                        res.on('data', (chunk) => (body += chunk));
+                        res.on('end', () => {
+                            resolve({ status: res.statusCode, body });
+                            req.destroy();
+                        });
+                    });
+                    req.on('error', reject);
+                    req.write('x');
+                });
+                expect(response.status).toBe(413);
+                expect(JSON.parse(response.body)).toMatchObject({ code: 'BACKUP_TOO_LARGE', message: expect.stringContaining('1024 MB') });
+            } finally {
+                server.close();
+            }
+        });
+
+        it('does not send a damaged or unknown backup', async () => {
+            const id = await backUp();
+            await rm(path.join(directory, id, 'tables', 'roles.parquet'));
+            const damaged = await api('get', `/backups/${id}/archive`);
+            expect([damaged.status, damaged.body.code]).toEqual([409, 'BACKUP_DAMAGED']);
+            expect(damaged.headers['content-disposition']).toBeUndefined();
+            expect((await api('get', '/backups/nope/archive')).status).toBe(404);
+        });
     });
 
     it('refuses to restore an unknown backup', async () => {

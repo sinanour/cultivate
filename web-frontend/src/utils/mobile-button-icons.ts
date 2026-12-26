@@ -22,6 +22,7 @@ export const MOBILE_BUTTON_ICONS: Record<string, IconProps['name']> = {
   'reset': 'undo',
   
   // CSV actions (already have icons, just hide text)
+  'import': 'upload',
   'import csv': 'upload',
   'export csv': 'download',
   

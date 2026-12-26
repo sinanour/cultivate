@@ -171,7 +171,8 @@ any time under **My Profile → Connected apps**. See [Connecting an AI Agent](d
 ### 11. Backups
 
 Cultivate backs itself up every day and keeps backups for a week. Administrators can change this, take a backup at any time,
-and return all data to an earlier backup, under **Administration → Backups**. See [Backups](docs/BACKUPS.md).
+and return all data to an earlier backup, under **Administration → Backups**. A backup can also be downloaded, and imported into
+another installation. See [Backups](docs/BACKUPS.md).
 
 ## Getting Started
 

@@ -1,6 +1,6 @@
 import { FileHandle, open } from 'fs/promises';
 import { gunzipSync, gzipSync } from 'zlib';
-import { parquetMetadataAsync, parquetReadObjects, SchemaElement } from 'hyparquet';
+import { AsyncBuffer, FileMetaData, parquetMetadataAsync, parquetReadObjects, SchemaElement } from 'hyparquet';
 import { ByteWriter, ParquetWriter } from 'hyparquet-writer';
 import { BackupColumn, Cell, ColumnType, RowBatches } from './backup.types';
 
@@ -75,21 +75,24 @@ export async function writeParquetTable(path: string, columns: BackupColumn[], r
     }
 }
 
+/** What a Parquet file says of itself, without reading its rows. */
+export async function describeParquetTable(path: string): Promise<{ columns: string[]; rows: number }> {
+    const handle = await open(path, 'r');
+    try {
+        const metadata = await parquetMetadataAsync(await asyncBuffer(handle));
+        return { columns: columnNames(metadata), rows: Number(metadata.num_rows) };
+    } finally {
+        await handle.close();
+    }
+}
+
 /** Reads the rows of a Parquet file, one batch per row group. */
 export async function* readParquetTable(path: string, columns: BackupColumn[]): RowBatches & AsyncGenerator<Cell[][]> {
     const handle = await open(path, 'r');
     try {
-        const { size } = await handle.stat();
-        const file = {
-            byteLength: size,
-            async slice(start: number, end = size): Promise<ArrayBuffer> {
-                const bytes = new Uint8Array(end - start);
-                await handle.read(bytes, 0, bytes.length, start);
-                return bytes.buffer;
-            },
-        };
+        const file = await asyncBuffer(handle);
         const metadata = await parquetMetadataAsync(file);
-        const names = metadata.schema.slice(1).map((element) => element.name);
+        const names = columnNames(metadata);
         const missing = columns.filter((column) => !names.includes(column.name));
         if (missing.length > 0) throw new Error(`The file has no column ${missing.map((c) => c.name).join(', ')}`);
 
@@ -107,6 +110,21 @@ export async function* readParquetTable(path: string, columns: BackupColumn[]): 
     } finally {
         await handle.close();
     }
+}
+
+const columnNames = (metadata: FileMetaData): string[] => metadata.schema.slice(1).map((element) => element.name);
+
+/** The file as the library reads it: piece by piece. */
+async function asyncBuffer(handle: FileHandle): Promise<AsyncBuffer> {
+    const { size } = await handle.stat();
+    return {
+        byteLength: size,
+        async slice(start: number, end = size): Promise<ArrayBuffer> {
+            const bytes = new Uint8Array(end - start);
+            await handle.read(bytes, 0, bytes.length, start);
+            return bytes.buffer;
+        },
+    };
 }
 
 /** Moves what the writer has buffered to the file. Its `offset`, which the format refers to, keeps counting. */

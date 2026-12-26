@@ -85,6 +85,7 @@ import { OAuthRoutes } from './routes/oauth.routes';
 import { McpRoutes } from './routes/mcp.routes';
 import { MaintenanceMiddleware } from './middleware/maintenance.middleware';
 import { BackupService } from './services/backup/backup.service';
+import { parseMaxArchiveBytes } from './services/backup/backup-archive';
 import { BackupStore } from './services/backup/backup-store';
 import { PostgresDatabase } from './services/backup/postgres-database';
 import { BackupRoutes } from './routes/backup.routes';
@@ -178,7 +179,7 @@ const oauthService = new OAuthService(prisma, authService, geographicAuthorizati
 
 const maintenanceMiddleware = new MaintenanceMiddleware();
 const backupService = new BackupService(
-  new BackupStore(path.resolve(process.env.BACKUP_DIR || 'backups')),
+  new BackupStore(path.resolve(process.env.BACKUP_DIR || 'backups'), parseMaxArchiveBytes(process.env.BACKUP_IMPORT_MAX_MB)),
   new PostgresDatabase(process.env.DATABASE_URL ?? ''),
   prisma,
   maintenanceMiddleware
@@ -371,10 +372,13 @@ process.on('SIGTERM', async () => {
 
 // Start server only if not in test environment
 if (process.env.NODE_ENV !== 'test') {
-  app.listen(PORT, () => {
+  const server = app.listen(PORT, () => {
     logger.info(`Server is running on port ${PORT}`);
     void backupService.start();
   });
+  // Node allows 5 minutes for a request to arrive, which is short for importing a large backup over a slow connection.
+  // Headers still have a minute.
+  server.requestTimeout = 60 * 60 * 1000;
 }
 
 export { mcpRoutes };

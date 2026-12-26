@@ -8,6 +8,9 @@ export const BACKUP_KINDS: Record<Backup['kind'], string> = {
     PRE_RESTORE: 'Before a restore',
 };
 
+/** The name of a downloaded backup: the server's own, which another origin would not get to see. */
+export const backupFileName = (id: string): string => `cultivate-backup-${id}.tar.gz`;
+
 export function formatBytes(bytes: number): string {
     const units = ['B', 'KB', 'MB', 'GB', 'TB'];
     let value = bytes;

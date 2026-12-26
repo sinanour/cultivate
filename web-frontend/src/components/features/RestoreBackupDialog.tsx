@@ -114,9 +114,17 @@ export function RestoreBackupDialog({ backup, onClose }: RestoreBackupDialogProp
         {!operation && (
           <>
             <Alert type="warning">
-              Everything entered or changed since {taken} is replaced, including users and their passwords.
+              {backup.imported
+                ? 'All data of this system is replaced with the data of the imported backup, including users and their passwords.'
+                : `Everything entered or changed since ${taken} is replaced, including users and their passwords.`}
             </Alert>
             <ul>
+              {backup.imported && (
+                <li>
+                  This backup was imported. If it is from another system, signing in afterwards takes an account of that
+                  system.
+                </li>
+              )}
               <li>The current data is backed up first, so that you can return to it.</li>
               <li>Nobody can use Cultivate until the restore is finished.</li>
               <li>Everyone, including you, then has to sign in again, with the password they had at that time. Connected apps have to be connected again.</li>

@@ -1,11 +1,13 @@
 import { mkdtemp, rm } from 'fs/promises';
 import { tmpdir } from 'os';
 import path from 'path';
+import { Readable, Writable } from 'stream';
 import { PrismaClient } from '@prisma/client';
 import { MaintenanceMiddleware } from '../../../middleware/maintenance.middleware';
 import { BackupStore } from '../../../services/backup/backup-store';
 import { BackupService } from '../../../services/backup/backup.service';
-import { BackupDatabase, BackupOperation } from '../../../services/backup/backup.types';
+import { BackupDatabase, BackupKind, BackupOperation, TableSource } from '../../../services/backup/backup.types';
+import { exported } from '../../helpers/backup-archive.helper';
 
 const MINUTE = 60 * 1000;
 const NOON = new Date('2026-12-25T12:00:00Z');
@@ -130,7 +132,7 @@ describe('BackupService', () => {
                 lastFailure: null,
                 operation: null,
                 backups: [{
-                    id, kind: 'SCHEDULED', createdAt: later(-1).toISOString(), createdBy: null, tables: 0, rows: 0, bytes: 0,
+                    id, kind: 'SCHEDULED', createdAt: later(-1).toISOString(), createdBy: null, imported: null, tables: 0, rows: 0, bytes: 0,
                     compatibility: { status: 'UPGRADE', pendingMigrations: 1 },
                 }],
             });
@@ -178,6 +180,102 @@ describe('BackupService', () => {
             await expect(service.startRestore(id, actor)).rejects.toMatchObject({ code: 'BACKUP_INCOMPATIBLE', statusCode: 409 });
             await expect(service.startRestore('nope', actor)).rejects.toMatchObject({ statusCode: 404 });
             expect((await service.overview()).operation).toBeNull();
+        });
+
+        describe('moving backups between installations', () => {
+            let elsewhere: BackupStore;
+
+            /** A backup of another installation, as a file. */
+            async function archive({ kind = 'MANUAL' as BackupKind, now = NOON, ran = ['1'] } = {}): Promise<{ id: string; file: Buffer }> {
+                const manifest = await elsewhere.create({ kind, createdBy: 'them@example.com', now }, async (add) => {
+                    async function* rows(): TableSource['rows'] & AsyncGenerator<string[][]> {
+                        yield [['a']];
+                    }
+                    await add({ name: 't', columns: [{ name: 'c', type: 'string', nullable: false, nativeType: 'text' }], rows: rows() });
+                    return { engine: { name: 'postgresql', version: '16' }, migrations: ran };
+                });
+                return { id: manifest.id, file: await exported(elsewhere, manifest) };
+            }
+            const importing = (file: Buffer) => service.importBackup(Readable.from([file]), actor);
+
+            beforeEach(() => {
+                elsewhere = new BackupStore(path.join(directory, 'elsewhere'));
+            });
+
+            it('adds an imported backup, records it, and changes no data', async () => {
+                const { id, file } = await archive();
+                const summary = await importing(file);
+                expect(summary).toMatchObject({
+                    id, kind: 'MANUAL', createdBy: 'them@example.com', tables: 1, rows: 1, compatibility: { status: 'CURRENT' },
+                    imported: { by: actor.email, at: expect.any(String) },
+                });
+                expect((await service.overview()).backups).toEqual([summary]);
+                expect(database.calls).toEqual([]);
+                expect(auditLog.create).toHaveBeenCalledWith({
+                    data: { userId: 'u1', actionType: 'IMPORT_BACKUP', entityType: 'BACKUP', entityId: id, details: { email: actor.email } },
+                });
+            });
+
+            it('lists one that this version cannot restore, with the reason', async () => {
+                const { id, file } = await archive({ ran: ['1', '2_future'] });
+                expect((await importing(file)).compatibility).toMatchObject({ status: 'INCOMPATIBLE', reason: expect.stringContaining('2_future') });
+                await expect(service.startRestore(id, actor)).rejects.toMatchObject({ code: 'BACKUP_INCOMPATIBLE' });
+            });
+
+            it('records nothing for one that is refused', async () => {
+                await expect(importing(Buffer.from('?'))).rejects.toMatchObject({ code: 'INVALID_BACKUP_ARCHIVE' });
+                expect(auditLog.create).not.toHaveBeenCalled();
+            });
+
+            it('says when the volume is full', async () => {
+                jest.spyOn(store, 'import').mockRejectedValue(Object.assign(new Error('ENOSPC: no space left'), { code: 'ENOSPC' }));
+                await expect(importing(Buffer.from(''))).rejects.toMatchObject({ code: 'STORAGE_FULL', statusCode: 507 });
+            });
+
+            it('still takes its own scheduled backup after importing one', async () => {
+                await importing((await archive({ kind: 'SCHEDULED', now: later(1) })).file);
+                expect((await service.overview(later(2))).nextBackupAt).toBe('2026-12-25T00:00:00.000Z');
+                await service.runIfDue(later(2));
+                expect((await store.list()).filter((b) => !b.imported).map((b) => b.kind)).toEqual(['SCHEDULED']);
+            });
+
+            it('keeps an old imported backup when the next scheduled one is taken', async () => {
+                const { id, file } = await archive({ now: later(-400 * 24 * 60) });
+                await importing(file);
+                await service.runIfDue(new Date());
+                expect((await store.list()).map((b) => b.id)).toContain(id);
+            });
+
+            it('imports while a backup runs', async () => {
+                let release = () => { };
+                database.gate = new Promise((resolve) => (release = resolve));
+                const operation = service.startBackup(actor);
+                await importing((await archive()).file);
+                release();
+                expect((await finished(operation)).state).toBe('SUCCEEDED');
+                expect(await kinds()).toHaveLength(2);
+            });
+
+            it('exports a backup, recording it first', async () => {
+                const { id, file } = await archive();
+                await importing(file);
+                const { fileName, write } = await service.exportBackup(id, actor);
+                expect(fileName).toBe(`cultivate-backup-${id}.tar.gz`);
+                expect(auditLog.create).toHaveBeenLastCalledWith({ data: expect.objectContaining({ actionType: 'EXPORT_BACKUP', entityId: id }) });
+                let bytes = 0;
+                await write(new Writable({ write: (chunk, _encoding, callback) => ((bytes += chunk.length), callback()) }));
+                expect(bytes).toBeGreaterThan(0);
+            });
+
+            it('does not export a damaged or unknown backup', async () => {
+                const { id, file } = await archive();
+                await importing(file);
+                auditLog.create.mockClear();
+                await rm(path.join(directory, id, 'tables', 't.parquet'));
+                await expect(service.exportBackup(id, actor)).rejects.toMatchObject({ code: 'BACKUP_DAMAGED', statusCode: 409 });
+                await expect(service.exportBackup('nope', actor)).rejects.toMatchObject({ statusCode: 404 });
+                expect(auditLog.create).not.toHaveBeenCalled();
+            });
         });
 
         it('forgets operations it does not know', () => {

@@ -15,6 +15,8 @@ PostgreSQL itself.
 - **Migration_History**: the `_prisma_migrations` table, which says which schema version the data belongs to
 - **Safety_Backup**: the backup taken automatically just before a restore
 - **Staging_Database**: a temporary database in which a restore rebuilds and upgrades a backup
+- **Archive**: one Backup as a single `.tar.gz` file, for moving it to another installation
+- **Imported_Backup**: a Backup that came to this Backup_Volume in an Archive
 - **Maintenance_Mode**: the state in which the API refuses requests because a restore is replacing the data
 
 ## Requirements
@@ -56,7 +58,7 @@ PostgreSQL itself.
 2. Administrators SHALL be able to take a Backup at any time and delete a Backup, after confirming
 3. THE web app SHALL show when the next automatic backup is due
 4. ONLY administrators signed in to the web app SHALL use backups; connected apps (MCP) SHALL NOT, whatever their scopes
-5. Policy changes, manual backups, deletions and restores SHALL be recorded in the audit log
+5. Policy changes, manual backups, deletions, restores, exports and imports SHALL be recorded in the audit log
 6. ONLY one backup or restore SHALL run at a time; a second request SHALL be refused with 409
 
 ### Requirement 4: Restore
@@ -90,3 +92,22 @@ PostgreSQL itself.
 2. THE volume SHALL be a directory on the host, so that it can be copied elsewhere
 3. THE backend container SHALL be able to write to the volume without manual set-up, and SHALL still run the application as `apiuser`
 4. `BACKUP_DIR` SHALL set the directory outside containers
+5. THE reverse proxy SHALL let Archives through without storing them or limiting their size itself
+
+### Requirement 7: Moving backups between installations
+
+**User Story:** As an administrator, I want to download a backup from one installation and upload it to another, so that I can move or copy a system without access to its servers.
+
+1. Administrators SHALL be able to download any listed Backup as an Archive, a gzipped tarball that extracts to the Backup's directory as it is on the Backup_Volume
+2. A Backup whose files do not match its manifest SHALL NOT be exported
+3. Administrators SHALL be able to upload an Archive, which SHALL be extracted and verified before it can appear in the list
+4. AN import SHALL be refused unless the Archive is a whole gzipped tarball holding exactly one Backup: a valid manifest of a format this version can read, every file the manifest names, with its size, SHA-256, columns and row count, and nothing else
+5. WHEN an import is refused, fails or is cancelled, THE System SHALL delete all that was received of it, and SHALL say what is wrong
+6. AN Archive SHALL NOT be able to write outside the directory it is extracted to, replace an existing Backup, or change the Policy
+7. THE size of an Archive, as uploaded and as extracted, SHALL be limited, by default to 1 GiB. Operators SHALL be able to change the limit
+8. Importing SHALL only add the Backup to the list. Restoring it remains a separate step, with its own confirmation
+9. AN Imported_Backup that this version cannot restore, but can read, SHALL be listed as not restorable, with the reason
+10. THE retention period of an Imported_Backup SHALL count from its import, so that an old one is not deleted before it can be restored
+11. AN Imported_Backup SHALL NOT count as a scheduled backup of the installation it was imported to
+12. THE web app SHALL show which Backups were imported, and SHALL say before restoring one that its users and passwords replace those of this installation
+13. Exports and imports SHALL be streamed, so that the server's memory use does not grow with the size of the Backup
