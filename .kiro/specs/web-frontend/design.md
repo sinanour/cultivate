@@ -620,6 +620,12 @@ src/
 - Uses FilterGroupingPanel component for server-side filtering
 - Configures FilterGroupingPanel without grouping controls (filtering only, no grouping)
 - Configures FilterGroupingPanel with filter properties: Name, Address, Geographic Area, Venue Type
+- Configures FilterGroupingPanel with a date range picker (includeDateRange), which decides the venues listed:
+  - No date range, "Today (current snapshot)": venues with an ongoing activity or a current resident
+  - An absolute or relative range: venues that had an activity or a resident at some time during it
+  - "All time": all venues, even if they never had either
+- Resolves the date range with resolveDateRange and sends its days as filter[activeFrom] and filter[activeUntil]; sends neither for "All time"
+- Leaves the date range out of the CSV export, as the other list pages do, and out of the venue pickers of forms, so that a new venue can be chosen before it is in use
 - Implements lazy loading of filter property values with 300ms debouncing
 - When "Update" button clicked on FilterGroupingPanel: sends filter criteria to backend as query parameters
 - Applies OR logic within filter dimensions (e.g., multiple geographic areas, multiple venue types)
@@ -1699,7 +1705,7 @@ interface PropertyFilterOption {
 - Growth Dashboard: `<FilterGroupingPanel filterProperties={growthFilterProps} groupingMode="exclusive" groupingDimensions={['All', 'Activity Type', 'Activity Category']} includeDateRange={true} hideUpdateButton={true} onUpdate={handleFilterUpdate} />`
 - Map View: `<FilterGroupingPanel filterProperties={mapFilterProps} groupingMode="exclusive" groupingDimensions={['Activities by Type', 'Activities by Category', 'Participant Homes', 'Venues']} includeDateRange={true} onUpdate={handleFilterUpdate} disablePopulationFilter={mapMode === 'Venues'} />`
 - ParticipantList: `<FilterGroupingPanel filterProperties={participantFilterProps} groupingMode="none" includeDateRange={false} onUpdate={handleFilterUpdate} />`
-- VenueList: `<FilterGroupingPanel filterProperties={venueFilterProps} groupingMode="none" includeDateRange={false} onUpdate={handleFilterUpdate} />`
+- VenueList: `<FilterGroupingPanel filterProperties={venueFilterProps} groupingMode="none" includeDateRange={true} onUpdate={handleFilterUpdate} />`
 - ActivityList: `<FilterGroupingPanel filterProperties={activityFilterProps} groupingMode="none" includeDateRange={true} onUpdate={handleFilterUpdate} />`
 
 **NavigationGuard (useFormNavigationGuard hook)**
@@ -3361,6 +3367,12 @@ All entities support optimistic locking via the `version` field. When updating a
 *For any* venue displayed in the venue list, the geographic area name should be rendered as a hyperlink that navigates to the geographic area detail page.
 
 **Validates: Requirements 6A.1a**
+
+### Property 54d: Venue List Date Range
+
+*For any* date range, the venue list should request the venues in use from its first to its last day; today for no date range, and without limit by date for "All time".
+
+**Validates: Requirements 5B.34a, 5B.34b, 5B.34c, 5B.34d, 5B.34e**
 
 ### Property 55: Venue Required Field Validation
 

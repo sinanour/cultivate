@@ -4457,6 +4457,26 @@ These GIN (Generalized Inverted Index) indexes with trigram operators enable fas
 - Database indexes ensure sub-second query performance at scale
 - No breaking changes to existing API contract
 
+## Venue Occupancy
+
+`GET /venues` filters by when venues were in use (Requirement 32) with `filter[activeFrom]` and `filter[activeUntil]`, the names `GET /activities` uses for the same purpose.
+
+Address and venue history records only say since when they apply. Until when follows from the next record of the same participant or activity, which a Prisma where clause cannot express. The database view `venue_occupancies` works it out, with one row for each stay of a participant or an activity at a venue:
+
+| Column | Meaning |
+|---|---|
+| `historyId` | The address or venue history record |
+| `venueId` | The venue |
+| `firstDay` | The first day there; null since ever |
+| `lastDay` | The last day there; null if still there |
+
+- For activities, the stay is confined to the activity's start and end dates. Its status matters only without an end date: a completed or cancelled activity is then counted on its first day there alone. A recorded end date is trusted even if it is in the future, as moving out of a venue completes or cancels activities as of a later date.
+- For participants, the stay ends with their death.
+- On the day of a move the participant or activity is at the new venue, not the old one.
+- Stays that would end before they begin are left out: a venue replaced before the activity started, or on the day it was recorded.
+
+`Venue` has a relation to the view, so that the filter is one more Prisma condition, `occupancies: { some: ... }`, next to the column filters, area scope, sorting and pagination. Like the `*_current_venues` views, it is created by hand in a migration.
+
 ## Query Parameter Array Normalization
 
 ### Problem Statement

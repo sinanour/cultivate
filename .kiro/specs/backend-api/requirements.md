@@ -1375,6 +1375,24 @@ The Backend API package provides the RESTful API service that implements all bus
 14. THE API SHALL apply the move in a single transaction, changing nothing if any part fails
 15. THE API SHALL record the move in the audit log and SHALL make it undoable as one change, restoring the status, start date and end date of the activities it completed or cancelled
 
+### Requirement 32: Filter Venues by When They Were in Use
+
+**User Story:** As a client developer, I want to list the venues that were in use during a period, so that the venue list can show the current ones by default and earlier ones on request.
+
+#### Acceptance Criteria
+
+1. THE API SHALL accept filter[activeFrom] and filter[activeUntil], each a day (YYYY-MM-DD), on GET /api/v1/venues
+2. WHEN both are given, THE API SHALL return only the venues where at least one activity took place, or at least one participant lived, on at least one day from activeFrom to activeUntil, both included; the current venues are those for which both are today
+3. WHEN only one of them is given, THE API SHALL not limit the period on the other side
+4. WHEN neither is given, THE API SHALL return venues regardless of use, including those that never had an activity or a resident
+5. THE API SHALL take an activity to be at a venue from the effective date of its venue history record, or its start date if that is later or the record is undated, until the day before its next venue history record takes effect, or its end date if that is earlier
+6. WHEN an activity has no end date, THE API SHALL take it to be ongoing, unless its status is COMPLETED or CANCELLED; as it is then unknown when it ended, THE API SHALL count only its first day at its last venue
+7. THE API SHALL take a participant to live at a venue from the effective date of their address history record, or since ever if it is undated, until the day before their next address history record takes effect, or their date of death if that is earlier
+8. THE API SHALL compare days in UTC, as the lists show dates, whatever the time of day of a history record
+9. THE API SHALL combine this filter with column filters, the geographic area filter and the user's geographic authorization using AND logic, and reflect it in the total count
+10. THE API SHALL paginate the response whenever the filter is given, even without page or limit
+11. THE API SHALL return 400 Bad Request when either is not a day, or activeFrom is after activeUntil
+
 ## Performance Optimization Cross-References
 
 The Backend API package has three performance optimization specifications that detail database-level query optimizations using raw SQL, CTEs, and advanced PostgreSQL features:

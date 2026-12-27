@@ -763,7 +763,7 @@ This implementation plan covers the React-based web application built with TypeS
     - Import FilterGroupingPanel component
     - Remove existing client-side search controls
     - Configure FilterGroupingPanel with groupingMode="none" (no grouping controls)
-    - Configure FilterGroupingPanel with includeDateRange=false (no date range needed)
+    - Configure FilterGroupingPanel with includeDateRange=false (superseded by 8.1c)
     - Set filterProperties with lazy loading callbacks for each property:
       - Name: loadItems callback fetches matching venues from VenueService with search parameter
       - Address: loadItems callback fetches matching venues from VenueService with search parameter
@@ -787,6 +787,13 @@ This implementation plan covers the React-based web application built with TypeS
     - **Property 208: VenueList URL Synchronization**
     - **Property 209: VenueList Multi-Dimensional Filtering Logic**
     - **Validates: Requirements 5B.2, 5B.4, 5B.5, 5B.6, 5B.7, 5B.8, 5B.9, 5B.23, 5B.24, 5B.25, 5B.26, 5B.27, 5B.28, 5B.29, 5B.30, 5B.31, 5B.32, 5B.33, 5B.34**
+
+  - [x] 8.1c Add a date range filter to VenueList
+    - Configure FilterGroupingPanel with includeDateRange=true, as on ActivityList and ParticipantList
+    - Send the resolved days as filter[activeFrom] and filter[activeUntil], and neither for "All time"
+    - Tell an empty list with filters from one without, which offers to create a venue
+    - Test the request for today, an absolute range, a relative range and "All time", chosen or restored from the URL
+    - _Requirements: 5B.34a, 5B.34b, 5B.34c, 5B.34d, 5B.34e, 5B.34f, 5B.34g, 5B.34h, 5B.34i_
 
   - [x] 8.2 Create VenueFormPage component
     - Dedicated full-page form for create/edit (not a modal)
