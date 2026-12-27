@@ -3370,3 +3370,13 @@ The original implementation incorrectly included siblings and their descendants 
   - Fixed foreign key constraint violations during cleanup
   - Tests properly scoped to avoid interference from other test data
   - Note: Some other integration tests may still have isolation issues requiring sequential execution
+
+- [x] 49. Filter venues by when they were in use
+  - [x] 49.1 Add the venue_occupancies view in a migration, and its Prisma view with a relation from Venue
+    - _Requirements: 32.5, 32.6, 32.7, 32.8_
+  - [x] 49.2 Accept filter[activeFrom] and filter[activeUntil] on GET /api/v1/venues
+    - Validate the days, and paginate the response whenever the filter is given
+    - _Requirements: 32.1, 32.2, 32.3, 32.4, 32.9, 32.10, 32.11_
+  - [x] 49.3 Document the filter in the API contract and the MCP tool catalog
+  - [x] 49.4 Write integration tests for stays of activities and participants, and for the filter with other filters, authorization and pagination
+    - _Requirements: 32.1 to 32.11_

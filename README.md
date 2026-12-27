@@ -55,6 +55,7 @@ Cultivate is a multi-platform application that helps community organizers:
 - Track participant home addresses as venues
 - View venue history for activities and participants
 - Search and filter venues by location
+- See the venues in use today by default, or those used in any period, or all of them
 
 **How to Use:**
 1. Navigate to the Venues section

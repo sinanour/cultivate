@@ -7,6 +7,7 @@ import { AppError } from '../types/errors.types';
 import { buildWhereClause, buildSelectClause, getValidFieldNames, FlexibleFilter } from '../utils/query-builder.util';
 import { ListSort } from '../utils/list-sort';
 import { columnFiltersOf, FilterValuesScope, suggestFilterValues, VENUE_FILTERS } from '../utils/list-filters';
+import { splitOccupancyFilter } from '../utils/venue-occupancy.utils';
 import { transformParticipantResponses } from '../utils/participant.utils';
 import { GeographicFilteringService } from './geographic-filtering.service';
 import { PrismaClient } from '@prisma/client';
@@ -85,13 +86,17 @@ export class VenueService {
     async getVenuesFlexible(query: FlexibleVenueQuery): Promise<PaginatedResponse<Venue>> {
         const { page, limit, geographicAreaId, fields, sort, authorizedAreaIds = [], hasGeographicRestrictions = false } = query;
         // Filters on any column, filter[<column>][<operator>]; the rest are the older filters
-        const { where: columnWhere, rest: filter } = columnFiltersOf(query.filter, query.columnFilters, VENUE_FILTERS);
+        const { where: columnWhere, rest: plainFilters } = columnFiltersOf(query.filter, query.columnFilters, VENUE_FILTERS);
+        // The venues in use in a period, filter[activeFrom] and filter[activeUntil]
+        const { where: occupancyWhere, rest: filter } = splitOccupancyFilter(plainFilters);
         const { page: validPage, limit: validLimit } = PaginationHelper.validateAndNormalize({ page, limit });
 
         // Removed legacy search parameter handling - use filter.name or filter.address instead
 
         // Build flexible filter where clause
-        const flexibleWhere = Object.keys(filter).length > 0 || columnWhere ? buildWhereClause<Prisma.VenueWhereInput>('venue', filter, columnWhere) : undefined;
+        const conditions = [columnWhere, occupancyWhere].filter((where) => where !== undefined);
+        const extraWhere: Prisma.VenueWhereInput | undefined = conditions.length > 1 ? { AND: conditions } : conditions[0];
+        const flexibleWhere = Object.keys(filter).length > 0 || extraWhere ? buildWhereClause<Prisma.VenueWhereInput>('venue', filter, extraWhere) : undefined;
 
         // Build select clause for attribute selection
         let select: Prisma.VenueSelect | undefined = undefined;

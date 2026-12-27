@@ -588,6 +588,12 @@ Each item of a paginated response also has `currentVenue`: the full venue, inclu
 - `sortBy` (optional): Column to sort by: `name`, `address`, `location`, `geographicArea`, `venueType`. Default order: `name`. See [Sorting](#sorting)
 - `sortOrder` (optional, default: `asc`): `asc` or `desc`; requires `sortBy`
 - `filter[<column>][<operator>]` (optional): Filter by a column: `name`, `address`, `geographicArea`, `venueType`. See [Filtering by Column](#filtering-by-column)
+- `filter[activeFrom]`, `filter[activeUntil]` (optional): Venues in use at some time in this window of days (`YYYY-MM-DD`, UTC, both included): an activity took place there, or a participant lived there. Give today for both to get the current venues. With only one of them the window is open on the other side; without either, all venues are listed, even those never used. The response is always paginated with this filter
+
+An activity is at a venue from the date of its venue history record, but not before it starts, until it moves or ends. One that is completed or cancelled without an end date counts only on its first day at its last venue. A participant lives at a venue until they move or die. On the day of a move they are at the new venue.
+
+**Errors**:
+- 400: `activeFrom` or `activeUntil` is not a day, or `activeFrom` is after `activeUntil` (code: VALIDATION_ERROR)
 
 **Response** (200 OK):
 

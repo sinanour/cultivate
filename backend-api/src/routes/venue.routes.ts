@@ -21,6 +21,8 @@ import {
     FilterValuesQuerySchema,
 } from '../utils/validation.schemas';
 import { AuthenticatedRequest } from '../types/express.types';
+import { ValidationError } from '../types/errors.types';
+import { hasOccupancyFilter } from '../utils/venue-occupancy.utils';
 import { parsePaginationParams, QUERY_PARAMS } from '../utils/query-params.utils';
 import { extractAuthorizationContext } from '../utils/auth.utils';
 
@@ -149,7 +151,7 @@ export class VenueRoutes {
                 }
             }
 
-            if (pagination.page !== undefined || pagination.limit !== undefined || sort) {
+            if (pagination.page !== undefined || pagination.limit !== undefined || sort || hasOccupancyFilter(filter)) {
                 const result = await this.venueService.getVenuesFlexible({
                     page: pagination.page,
                     limit: pagination.limit,
@@ -177,6 +179,10 @@ export class VenueRoutes {
                     message: error.message,
                     details: {},
                 });
+                return;
+            }
+            if (error instanceof ValidationError) {
+                res.status(error.statusCode).json({ code: error.code, message: error.message, details: error.details });
                 return;
             }
             if (error instanceof Error && error.message.includes('INVALID_FIELDS')) {

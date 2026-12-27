@@ -504,6 +504,15 @@ The Web Frontend package provides a responsive React-based web application that 
 32. THE Web_App SHALL send all venue filter parameters to GET /api/v1/venues as query parameters
 33. THE Web_App SHALL persist venue filter selections to URL query parameters (e.g., ?geographicAreaIds=uuid1,uuid2&venueTypes=COMMUNITY_CENTER,PARK)
 34. WHEN a user navigates to a VenueList URL with filter query parameters, THE Web_App SHALL restore the filters and apply them to the venue list
+34a. THE VenueList FilterGroupingPanel SHALL include CloudScape DateRangePicker for date range filtering, as on ActivityList and ParticipantList (see Requirement 7C.7 to 7C.7d)
+34b. WHEN no date range is selected on VenueList, THE Web_App SHALL list the venues in use today: those with at least one ongoing activity, or that are the current home of at least one participant
+34c. WHEN an absolute or relative date range is selected on VenueList, THE Web_App SHALL list the venues that had at least one activity or resident at some time during the range, including former ones
+34d. WHEN "All time" is selected on VenueList, THE Web_App SHALL list all venues, including those that never had an activity or a resident
+34e. THE Web_App SHALL send the first and last day of the date range to GET /api/v1/venues as filter[activeFrom] and filter[activeUntil] (YYYY-MM-DD), and neither for "All time" (see backend-api Requirement 32 for which venues are in use on a day)
+34f. THE Web_App SHALL apply the VenueList date range together with the property filters and the global geographic area filter using AND logic
+34g. WHEN the VenueList date range changes, THE Web_App SHALL return to page 1 and clear the selection of venues
+34h. WHEN VenueList is empty and any filter or date range other than "All time" is in force, THE Web_App SHALL say that no venues match the filters; otherwise it SHALL say that there are none and offer to create one
+34i. THE date range SHALL apply to the VenueList only: venue pickers and the CSV export SHALL keep offering all venues
 
 **ActivityList Filtering Enhancement:**
 
@@ -521,7 +530,7 @@ The Web Frontend package provides a responsive React-based web application that 
 43. THE FilterGroupingPanel on all list pages SHALL display human-readable display names in filter tokens instead of UUIDs
 44. THE FilterGroupingPanel on all list pages SHALL prevent duplicate values within a single property dimension
 45. THE FilterGroupingPanel on all list pages SHALL allow users to clear all filters at once using the "Clear All" button
-46. WHEN the FilterGroupingPanel is empty on any list page, THE Web_App SHALL display all records without filtering
+46. WHEN the FilterGroupingPanel is empty on any list page, THE Web_App SHALL display all records without filtering, except that without a date range the pages with a date range picker show the current snapshot of today (Requirement 7C.7a)
 47. THE FilterGroupingPanel on all list pages SHALL integrate with the global geographic area filter from the application header
 48. WHEN both FilterGroupingPanel filters and global geographic area filter are active, THE Web_App SHALL apply both filters using AND logic
 
@@ -584,7 +593,7 @@ The Web Frontend package provides a responsive React-based web application that 
 
 #### Acceptance Criteria
 
-1. THE Web_App SHALL display a list of all venues with name, address, geographic area, and venue type
+1. THE Web_App SHALL display a list of venues with name, address, geographic area, and venue type; by default those in use today, and all of them for "All time" (see Requirement 5B.34a to 5B.34i)
 1a. WHEN displaying venues in the list, THE Web_App SHALL render the geographic area name as a hyperlink to the geographic area detail page (/geographic-areas/:id)
 1b. WHEN displaying venues in the list, THE Web_App SHALL include a venue type column
 1c. WHEN a venue has a venue type specified, THE Web_App SHALL render the venue type as a CloudScape Badge component

@@ -319,10 +319,14 @@ export const TOOL_CATALOG: Record<string, ToolDefinition> = {
     // ---- Venues
     'GET /api/v1/venues': {
         name: 'list_venues', title: 'List venues', access: 'read',
-        description: 'Find venues: the places where activities happen and participants live (public buildings and private residences), each in a geographic area. Paginate with page and limit for large lists.',
+        description: 'Find venues: the places where activities happen and participants live (public buildings and private residences), each in a geographic area. Paginate with page and limit for large lists. filter[activeFrom] and filter[activeUntil] (YYYY-MM-DD) find venues in use in a period; give today for both to find the current ones.',
         query: listQuery(
             'name, address, geographicArea, venueType (PUBLIC_BUILDING, PRIVATE_RESIDENCE)',
-            'name, address, location, geographicArea, venueType'
+            'name, address, location, geographicArea, venueType',
+            {
+                'filter[activeFrom]': str('Only venues where an activity took place or a participant lived on or after this day (YYYY-MM-DD)'),
+                'filter[activeUntil]': str('Only venues where an activity took place or a participant lived on or before this day (YYYY-MM-DD)'),
+            }
         ),
     },
     'GET /api/v1/venues/filter-values': {

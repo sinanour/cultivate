@@ -21,6 +21,7 @@ import { useListSorting } from '../../hooks/useListSorting';
 import { FilterGroupingPanel, type FilterGroupingState } from '../common/FilterGroupingPanel';
 import { useColumnFilterProperties } from '../../hooks/useColumnFilterProperties';
 import { toApiColumnFilters, toFilterOptions, type ColumnFilter } from '../../utils/column-filters';
+import { resolveDateRange } from '../../utils/date-range.utils';
 import { ResponsiveButton } from '../common/ResponsiveButton';
 import { VenueDisplay } from '../common/VenueDisplay';
 import { PullToRefreshWrapper } from '../common/PullToRefreshWrapper';
@@ -71,6 +72,7 @@ export function VenueList() {
   // Batched loading state removed - using React Query pagination instead
 
   // Separate state variables (like EngagementDashboard) - NOT a single filterState object
+  const [dateRange, setDateRange] = useState<FilterGroupingState['dateRange']>(null);
   const [propertyFilterQuery, setPropertyFilterQuery] = useState<PropertyFilterProps.Query>({
     tokens: [],
     operation: 'and',
@@ -83,6 +85,7 @@ export function VenueList() {
 
   // The filters apply as soon as they change in the FilterGroupingPanel
   const handleFilterChange = (state: FilterGroupingState) => {
+    setDateRange(state.dateRange);
     setPropertyFilterQuery(state.filterTokens);
     setCurrentPageIndex(1); // Reset to page 1 when filters change
   };
@@ -92,14 +95,20 @@ export function VenueList() {
     setFiltersReady(true);
   }, []);
 
-  // Build filter params from propertyFilterQuery
+  // Build filter params from dateRange and propertyFilterQuery
   const filterParams = useMemo(() => {
-    const filter = toApiColumnFilters(propertyFilterQuery, VENUE_FILTER_COLUMNS);
+    const filter: Record<string, unknown> = toApiColumnFilters(propertyFilterQuery, VENUE_FILTER_COLUMNS);
+
+    // The venues with an activity or a resident in the date range. Without one, those that have one today.
+    const { startDate, endDate } = resolveDateRange(dateRange);
+    if (startDate) filter.activeFrom = startDate;
+    if (endDate) filter.activeUntil = endDate;
+
     return {
       geographicAreaId: selectedGeographicAreaId,
       filter: Object.keys(filter).length > 0 ? filter : undefined,
     };
-  }, [propertyFilterQuery, selectedGeographicAreaId]);
+  }, [dateRange, propertyFilterQuery, selectedGeographicAreaId]);
 
   const resetToFirstPage = useCallback(() => setCurrentPageIndex(1), []);
   const { sort, tableProps: sortingProps } = useListSorting<Venue>({
@@ -210,6 +219,10 @@ export function VenueList() {
     }
   };
 
+  const hasActiveFilters =
+    // Without a date range the list is limited to today, so only all time shows everything
+    propertyFilterQuery.tokens.length > 0 || dateRange?.type !== 'allTime';
+
   // Pull-to-refresh handler
   const handlePullToRefresh = useCallback(async () => {
     // Invalidate caches (but preserve auth tokens)
@@ -290,7 +303,8 @@ export function VenueList() {
             <FilterGroupingPanel
               filterProperties={filterProperties}
               groupingMode="none"
-              includeDateRange={false}
+              includeDateRange={true}
+              initialDateRange={dateRange}
               initialFilterTokens={propertyFilterQuery}
               onChange={handleFilterChange}
               onInitialResolutionComplete={handleInitialResolutionComplete}
@@ -419,9 +433,9 @@ export function VenueList() {
             <Box textAlign="center" color="inherit">
               <b>No venues</b>
               <Box padding={{ bottom: 's' }} variant="p" color="inherit">
-                No venues match your filters.
+                {hasActiveFilters ? 'No venues match your filters.' : 'No venues to display.'}
               </Box>
-              {canCreate() && (
+              {canCreate() && !hasActiveFilters && (
                 <ResponsiveButton 
                   onClick={handleCreate}
                   mobileIcon="add-plus"

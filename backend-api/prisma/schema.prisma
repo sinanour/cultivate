@@ -188,6 +188,7 @@ model Venue {
   geographicArea            GeographicArea              @relation(fields: [geographicAreaId], references: [id])
   activityVenueHistory      ActivityVenueHistory[]
   participantAddressHistory ParticipantAddressHistory[]
+  occupancies               VenueOccupancy[]
 
   @@index([geographicAreaId])
   @@index([name])
@@ -292,6 +293,19 @@ view ParticipantPopulationNames {
   participant   Participant @relation(fields: [participantId], references: [id])
 
   @@map("participant_population_names")
+}
+
+/// Each stay of a participant or an activity at a venue. A former home or a venue an activity has left is one too.
+view VenueOccupancy {
+  historyId String    @unique
+  venueId   String
+  /// Null: since ever.
+  firstDay  DateTime? @db.Date
+  /// Null: still there.
+  lastDay   DateTime? @db.Date
+  venue     Venue     @relation(fields: [venueId], references: [id])
+
+  @@map("venue_occupancies")
 }
 
 // Activity model
