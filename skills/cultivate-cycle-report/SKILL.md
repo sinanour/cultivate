@@ -1,11 +1,11 @@
 ---
 name: cultivate-cycle-report
-description: Creates a one or two page Word report on a cycle of growth (a "quarter") for a cluster, city, neighbourhood or any other geographic area recorded in Cultivate, with visuals, tables and a narrative on movement through children's classes, junior youth groups and study circles. Use it whenever someone asks for a quarterly report, cycle report, cluster report, reflection gathering summary, or an overview of community-building developments in an area over a period, even if they do not mention Cultivate or Word. Not for looking up single records or editing Cultivate data.
+description: Creates a two-page Word report (narrative on one page, visuals on the other) on a cycle of growth (a "quarter") for a cluster, city, neighbourhood or any other geographic area recorded in Cultivate, focused on movement through children's classes, junior youth groups and study circles. Use it whenever someone asks for a quarterly report, cycle report, cluster report, reflection gathering summary, or an overview of community-building developments in an area over a period, even if they do not mention Cultivate or Word. Not for looking up single records or editing Cultivate data.
 ---
 
 # Cultivate cycle report
 
-Produce a Word report on one cycle of growth in one geographic area. Readers know the core activities, so do not explain them. What they lack is a clear picture of what moved, what did not, and what that suggests for the next cycle.
+Produce a two-page Word report on one cycle of growth in one geographic area: the narrative fills page one, and the visuals and tables fill page two. Readers know the core activities, so do not explain them. What they lack is a clear picture of what moved, what did not, and what that suggests for the next cycle.
 
 Work in a new private folder (called WORK below). S is this skill's `scripts` folder. Needs Python with `python-docx` and `matplotlib` (`pip install --break-system-packages python-docx matplotlib` if missing); LibreOffice and `pdftoppm` for the page check.
 
@@ -62,11 +62,11 @@ Write `WORK/narrative.json`:
  "sources": ["31 December 2025", "Riḍván 2026"]}
 ```
 
-The first section sits directly under the pathway visual and its heading is supplied. Keep these three sections; the headings of the second and third may vary.
+The narrative has page one to itself, under the title and the summary. The figures, tables and charts follow on page two, so the text must make sense without them beside it. Keep these three sections; their headings may vary. A blank line (`\n\n`) in `text` starts a new paragraph: use it to keep paragraphs short.
 
-- **Length:** aim for about 160 words in the sections for one page. Allow two pages, and up to about 380 words, only when there is a lot to report, such as movement at several stages or marked change in several neighbourhoods. A large number of unchanged activities is not a reason.
+- **Length:** aim for 350 to 440 words in the sections, which fills most of page one. It must not run past that page. Use the space to interpret more fully, not to list more figures. When there is little to report, stop short and leave the space rather than pad.
 - **Lead with movement:** people entering, advancing to the next stage or book, and beginning to serve, set against the previous cycle. Then those ready for a next step. Growth in numbers comes second.
-- **Interpret, do not recite.** The tables already carry the figures. Say what a figure means and connect figures to each other.
+- **Interpret, do not recite.** Page two already carries the figures. Say what a figure means and connect figures to each other.
 - **Be truthful about gaps.** Say "none was recorded" rather than "no one moved", and mention a gap in the records when it changes how a figure should be read (see `quality` and `without_participants`). Do not attribute causes the data cannot show, and do not overstate small changes.
 - **No individuals.** No names of people, families, homes or activities, and no description that points to one person, such as "a 14-year-old in" a named neighbourhood. In a small area (`small_area` true) write "a few" for any count of people from 1 to 4.
 - **Style:** plain, warm and direct. No em dashes, and no other dash used in place of one. "Looking ahead" offers one or two possibilities for the friends to consult on, not instructions. Avoid the language of campaigns, targets and recruitment.
@@ -77,7 +77,7 @@ The first section sits directly under the pathway visual and its heading is supp
 python3 S/build_report.py --metrics WORK/metrics.json --narrative WORK/narrative.json --names WORK/private_names.json --out "WORK/AREA cycle report START to END.docx"
 ```
 
-Follow every `CHECK` line. Then open the preview images and look at each page: nothing clipped, overlapping or stranded, and no nearly empty second page. To fit, cut words; never shrink the type. For a thin report, `--charts none` leaves out the lower charts.
+Follow every `CHECK` line. Then open the preview images and look at both pages: the narrative alone on page one, the visuals alone on page two, and nothing clipped, overlapping or stranded. The build fails unless the report is exactly two pages. To fit, cut words; never shrink the type. `--charts none` leaves out the lower charts when they add nothing.
 
 ## 7. Deliver
 

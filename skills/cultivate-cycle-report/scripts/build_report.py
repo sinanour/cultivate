@@ -6,7 +6,8 @@ usage: build_report.py --metrics metrics.json --narrative narrative.json --names
 
 narrative.json: {"summary": "one sentence", "sections": [{"heading": "...", "text": "..."}],
                  "sources": ["31 December 2025", "Riḍván 2026"]}
-Fails on em dashes, on names, and above two pages. Prints numbers in the text that are not in metrics.json.
+Page one holds the narrative, page two the visuals and tables. A blank line in "text" starts a new paragraph.
+Fails on em dashes, on names, and unless each part fits its own page. Prints numbers in the text that are not in metrics.json.
 """
 import argparse, io, json, os, re, shutil, subprocess, sys, tempfile, uuid, zipfile
 from datetime import date
@@ -16,6 +17,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib import font_manager as fm
 from matplotlib.patches import FancyBboxPatch, FancyArrowPatch
+from PIL import Image
 from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT, WD_CELL_VERTICAL_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -33,6 +35,7 @@ COL = {"cc": "#c96a12", "jy": "#0a8f6c", "sc": "#2a62c4"}
 TINT = {"cc": "#fcf3ea", "jy": "#e9f6f2", "sc": "#ecf1fb"}
 EDU, DM = "#21506b", "#a9b8c1"
 LABEL = {"cc": "Children’s classes", "jy": "Junior youth groups", "sc": "Study circles", "dm": "Devotional gatherings"}
+VISUALS = "The cycle in figures"  # heading that opens page two
 WORDS = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
                                     "fifteen sixteen seventeen eighteen nineteen twenty".split())}
 
@@ -107,14 +110,15 @@ def small_charts(m):
     want = [c for c, ok in (("trend", len(hist) >= 3), ("place", len(places) >= 3)) if ok]
     out = []
     for c in want:
-        w = 3.42 if len(want) == 2 else 7.0
         rows = min(len(places), 7)
-        fig, ax = plt.subplots(figsize=(w, 1.5))
+        w, h = 7.0, (2.2 if len(want) == 2 else 3.0) if c == "trend" else .55 + .22 * rows
+        up_ = lambda inches: 1 - inches / h  # a distance from the top edge, as a fraction of the figure
+        fig, ax = plt.subplots(figsize=(w, h))
         for sp in ax.spines.values():
             sp.set_visible(False)
         ax.tick_params(length=0, labelsize=8.6, colors=SOFT)
         if c == "trend":
-            fig.subplots_adjust(.02, .16, .70 if w < 4 else .82, .80)
+            fig.subplots_adjust(.06, .36 / h, .82, up_(.30))
             xs = range(len(hist))
             series = [("Educational activities", [h["edu"]["activities"] for h in hist], EDU),
                       ("Devotional gatherings", [h["dm"]["activities"] for h in hist], "#7f929e")]
@@ -136,14 +140,13 @@ def small_charts(m):
             ax.set_ylim(0, top * 1.12); ax.set_yticks([])
             ax.axhline(0, color=RULE, lw=1)
             ax.set_xticks(list(xs)); ax.set_xticklabels([f"{date.fromisoformat(h['end']):%b}\n{h['end'][:4]}" if i in (0, len(hist) - 1) or h["end"][:4] != hist[i-1]["end"][:4] else f"{date.fromisoformat(h['end']):%b}\n" for i, h in enumerate(hist)])
-            fig.subplots_adjust(left=.09 if w < 4 else .06, bottom=.24)
             title = "Activities at the close of each cycle"
             alt = title + ". " + " ".join(f"{n}: " + ", ".join(map(str, v)) + "." for n, v, _ in series)
         else:
             if len(places) > 7:
                 rest = places[6:]
                 places = places[:6] + [dict(name="Other areas", edu=sum(p["edu"] for p in rest), dm=sum(p["dm"] for p in rest))]
-            fig.subplots_adjust(.30 if w < 4 else .18, .02, .93, .74)
+            fig.subplots_adjust(.18, .03 / h, .93, up_(.45))
             ys = list(range(len(places)))[::-1]
             peak = max(p["edu"] + p["dm"] for p in places)
             for y, p in zip(ys, places):
@@ -153,10 +156,10 @@ def small_charts(m):
             ax.set_yticks(ys); ax.set_yticklabels([p["name"] for p in places], color=INK); ax.set_xticks([])
             ax.set_xlim(0, peak * 1.08)
             title = "Where activities take place"
-            for x, col, n in ((.02, EDU, "Educational"), (.33, DM, "Devotional")):
-                fig.add_artist(plt.Rectangle((x, .775), .024, .055, fc=col, ec="none", transform=fig.transFigure)); fig.text(x + .045, .80, n, color=SOFT, fontsize=8.6, va="center")
+            for x, col, n in ((.02, EDU, "Educational"), (.18, DM, "Devotional")):
+                fig.add_artist(plt.Rectangle((x, up_(.35)), .012, .085 / h, fc=col, ec="none", transform=fig.transFigure)); fig.text(x + .022, up_(.31), n, color=SOFT, fontsize=8.6, va="center")
             alt = title + ". " + " ".join(f"{p['name']}: {p['edu']} educational, {p['dm']} devotional." for p in places)
-        fig.text(.02, .93, title, fontsize=10, weight="bold", color=INK, va="center")
+        fig.text(.02, up_(.11), title, fontsize=10, weight="bold", color=INK, va="center")
         out.append((png(fig), alt, w))
     return out
 
@@ -323,8 +326,16 @@ def main():
     doc.core_properties.title = title; doc.core_properties.author = ""; doc.core_properties.comments = ""
     doc.add_paragraph(title, style="Title")
     put(tight(doc.add_paragraph(), 1, 5), period(m["start"], m["end"]) + (" (cycle still in progress)" if m["to_date"] else ""), 11.5, color=SOFT)
-    put(tight(doc.add_paragraph(), 0, 7, 1.08), nar["summary"], 12, color=INK)
+    # page one: the narrative
+    put(tight(doc.add_paragraph(), 4, 6, 1.15), nar["summary"], 13, color=EDU)
+    for sn in nar["sections"]:
+        doc.add_paragraph(sn["heading"], style="Heading 1")
+        for text in re.split(r"\n\s*\n", sn["text"].strip()):
+            put(tight(doc.add_paragraph(), 0, 6, 1.2), text, 11.5)
 
+    # page two: the visuals and tables
+    q = doc.add_paragraph(VISUALS, style="Heading 1"); q.paragraph_format.page_break_before = True
+    q.paragraph_format.space_before, q.paragraph_format.space_after = Pt(0), Pt(5)
     now, op = m["now"], m["opening"]
     tiles = [(str(now["edu"]["activities"]), "educational activities", change(now["edu"]["activities"], op["edu"]["activities"])),
              (ppl(now["edu"]["attending"]), "participants in them", change(now["edu"]["attending"], op["edu"]["attending"], True)),
@@ -338,9 +349,7 @@ def main():
 
     doc.add_paragraph("Movement through the educational activities", style="Heading 1").paragraph_format.space_before = Pt(9)
     img, alt = pathway(m, ppl)
-    picture(tight(doc.add_paragraph(), 1, 2), img, 7.0, alt)
-    first = nar["sections"][0]
-    doc.add_paragraph(first["text"])
+    picture(tight(doc.add_paragraph(), 1, 8), img, 7.0, alt)
 
     head = ["Core activity", "Last cycle", "Started", "Ended", "Now", "Participants", "Serving"]
     t = table(doc, 5, [2.2, .8, .75, .7, .7, 1.0, .85], (35, 80, 35, 80), ("top", "bottom", "insideH"))
@@ -356,15 +365,8 @@ def main():
         for c in r.cells:
             for q in c.paragraphs: q.paragraph_format.keep_with_next = True
 
-    charts = [] if a.charts == "none" else small_charts(m)
-    for i, s in enumerate(nar["sections"][1:]):
-        doc.add_paragraph(s["heading"], style="Heading 1")
-        doc.add_paragraph(s["text"])
-        if i == 0 and charts:
-            q = tight(doc.add_paragraph(), 2, 0)
-            for j, (img, alt, w) in enumerate(charts):
-                if j: q.add_run(" ")
-                picture(q, img, w, alt)
+    for img, alt, w in [] if a.charts == "none" else small_charts(m):
+        picture(tight(doc.add_paragraph(), 9, 0), img, w, alt)
     f = tight(sec.footer.paragraphs[0])
     put(f, f"Figures from Cultivate as recorded, at the close of {nice(m['end'])}. Serving includes teachers, animators, tutors and hosts.", 8.5, color=SOFT)
     if nar.get("sources"):
@@ -385,15 +387,18 @@ def main():
     subprocess.run(["pdftoppm", "-png", "-r", "110", os.path.join(prev, stem + ".pdf"), os.path.join(prev, stem)], check=True)
     pages = sorted(x for x in os.listdir(prev) if x.startswith(stem) and x.endswith(".png"))
     print(f"{a.out}: {len(pages)} page(s). Look at: " + ", ".join(os.path.join(prev, x) for x in pages))
-    box = subprocess.run(["pdftotext", "-bbox", "-f", str(len(pages)), "-l", str(len(pages)), os.path.join(prev, stem + ".pdf"), "-"], check=True, capture_output=True, text=True).stdout
-    ws = [(float(y0), float(y1), w) for y0, y1, w in re.findall(r'yMin="([\d.]+)" xMax="[\d.]+" yMax="([\d.]+)">(.*?)</word>', box)]
-    foot = max(y0 for y0, _, w in ws if w == "Figures")
-    room = (foot - max([y1 for y0, y1, _ in ws if y0 < foot - 2] or [43])) / 72 - .08
-    print(f"Room left on the last page: {room:.2f} in.")
-    if len(pages) == 1 and room < .3: print("CHECK: very tight. Cut a line or two so that Word does not push text to a second page.")
-    if len(pages) == 2 and room > 7.5: print("CHECK: only a little text is on page two. Cut words to bring the report back to one page.")
-    if len(pages) > 2: sys.exit("Longer than two pages. Cut words, not type size.")
-
+    if len(pages) != 2: sys.exit("The narrative or the visuals run past their own page. Cut words from the narrative, not type size; if the visuals are too long, use --charts none.")
+    for n, part in ((1, "narrative"), (2, "visuals")):
+        box = subprocess.run(["pdftotext", "-bbox", "-f", str(n), "-l", str(n), os.path.join(prev, stem + ".pdf"), "-"], check=True, capture_output=True, text=True).stdout
+        ws = [(float(y0), float(y1), w) for y0, y1, w in re.findall(r'yMin="([\d.]+)" xMax="[\d.]+" yMax="([\d.]+)">(.*?)</word>', box)]
+        foot = max(y0 for y0, _, w in ws if w == "Figures")
+        dark = Image.open(os.path.join(prev, pages[n - 1])).convert("L").point(lambda v: 255 * (v < 235))  # counts pictures as well as text
+        low = dark.crop((0, 0, dark.width, int((foot - 2) / 72 * 110))).getbbox()
+        room = foot / 72 - low[3] / 110 - .08
+        print(f"Room left on page {n} ({part}): {room:.2f} in.")
+        if n == 1 and room < .3: print("CHECK: page one is very tight. Cut a line or two so that Word does not push text onto another page.")
+        if n == 1 and room > 3.5: print("CHECK: page one is more than a third empty. Develop the interpretation if the data supports it, but do not pad.")
+        if n == 2 and room < .2: print("CHECK: page two is very tight, and Word may push a chart onto a third page.")
 
 if __name__ == "__main__":
     main()
