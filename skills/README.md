@@ -5,7 +5,7 @@ tools. Each sub-folder is one skill.
 
 | Skill | What it does |
 | --- | --- |
-| [cultivate-cycle-report](cultivate-cycle-report/SKILL.md) | Writes a one or two page Word report on a cycle of growth in a cluster, neighbourhood or other geographic area, focused on movement through the educational activities. It reads from Cultivate and never changes records. |
+| [cultivate-cycle-report](cultivate-cycle-report/SKILL.md) | Writes a two-page Word report, with the narrative on one page and the visuals on the other, on a cycle of growth in a cluster, neighbourhood or other geographic area, focused on movement through the educational activities. It reads from Cultivate and never changes records. |
 
 ## Using a skill
 
