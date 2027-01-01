@@ -1,10 +1,10 @@
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import { AnalyticsService } from '../../services/analytics.service';
 import { GeographicAreaRepository } from '../../repositories/geographic-area.repository';
 import { TimePeriod } from '../../utils/constants';
 import { TestHelpers } from '../utils';
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 describe('Growth Metrics with Additional Participant Count', () => {
   let analyticsService: AnalyticsService;

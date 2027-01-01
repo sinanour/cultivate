@@ -659,7 +659,7 @@ class ImportRun {
         if (plan.errors.length > errorsBefore) return undefined;
 
         const what = SLOT_LABEL[slot].toLowerCase();
-        let existing: { id: string; name: string; address: string; geographicAreaId: string; venueType: VenueType | null; latitude: Prisma.Decimal | null; longitude: Prisma.Decimal | null } | null = null;
+        let existing: { id: string; name: string; address: string; geographicAreaId: string; venueType: VenueType | null; latitude: Prisma.Decimal | null; longitude: Prisma.Decimal | null } | null;
         let pendingKey: string | undefined;
         if (id) {
             existing = await this.tx.venue.findFirst({ where: { id, ...this.scope.venueWhere() } });

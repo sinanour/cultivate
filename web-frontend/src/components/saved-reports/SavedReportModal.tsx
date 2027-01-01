@@ -115,77 +115,76 @@ export function SavedReportModal({ report, canShare, onSave, onClose }: SavedRep
             />
           </FormField>
 
-          {canShare && (
-            <>
-              <Toggle
-                checked={isPublic}
-                onChange={({ detail }) => setIsPublic(detail.checked)}
-                description="Everyone who can sign in can view and run this report."
-              >
-                Public
-              </Toggle>
-
-              <FormField
-                label="Share with people"
-                constraintText="Everyone sees only the data they have access to. People who can edit may change the name and filters; only you can share or remove the report."
-                stretch
-              >
-                <SpaceBetween size="s">
-                  <Select
-                    selectedOption={null}
-                    placeholder="Add a person"
-                    ariaLabel="Add a person"
-                    filteringType="auto"
-                    statusType={isLoading ? 'loading' : isError ? 'error' : 'finished'}
-                    loadingText="Loading people"
-                    errorText="Could not load people"
-                    recoveryText="Try again"
-                    onLoadItems={() => {
-                      if (isError) void refetch();
-                    }}
-                    empty="No one else to share with"
-                    options={users
-                      .filter((user) => !shares.some((share) => share.userId === user.id))
-                      .map((user) => ({
-                        value: user.id,
-                        label: user.name,
-                        description: user.email === user.name ? undefined : user.email,
-                      }))}
-                    onChange={({ detail }) => {
-                      const { value, label } = detail.selectedOption;
-                      if (value) setShares((current) => [...current, { userId: value, name: label ?? '', access: 'VIEW' }]);
-                    }}
-                  />
-                  {shares.map((share) => {
-                    const viewOnly = usersById.get(share.userId)?.canEdit === false;
-                    const options = viewOnly ? ACCESS_OPTIONS.slice(0, 1) : ACCESS_OPTIONS;
-                    return (
-                      <div key={share.userId} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        <div style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{share.name}</div>
-                        <div style={{ width: 140 }}>
-                          <Select
-                            ariaLabel={`Access for ${share.name}`}
-                            selectedOption={options.find((option) => option.value === share.access) ?? options[0]}
-                            options={options}
-                            onChange={({ detail }) => setAccess(share.userId, detail.selectedOption.value as SharedAccess)}
-                          />
-                        </div>
-                        <Button
-                          variant="icon"
-                          iconName="close"
-                          ariaLabel={`Stop sharing with ${share.name}`}
-                          onClick={() => setShares((current) => current.filter(({ userId }) => userId !== share.userId))}
+          {canShare && [
+            <Toggle
+              key="public"
+              checked={isPublic}
+              onChange={({ detail }) => setIsPublic(detail.checked)}
+              description="Everyone who can sign in can view and run this report."
+            >
+              Public
+            </Toggle>,
+            <FormField
+              key="people"
+              label="Share with people"
+              constraintText="Everyone sees only the data they have access to. People who can edit may change the name and filters; only you can share or remove the report."
+              stretch
+            >
+              <SpaceBetween size="s">
+                <Select
+                  selectedOption={null}
+                  placeholder="Add a person"
+                  ariaLabel="Add a person"
+                  filteringType="auto"
+                  statusType={isLoading ? 'loading' : isError ? 'error' : 'finished'}
+                  loadingText="Loading people"
+                  errorText="Could not load people"
+                  recoveryText="Try again"
+                  onLoadItems={() => {
+                    if (isError) void refetch();
+                  }}
+                  empty="No one else to share with"
+                  options={users
+                    .filter((user) => !shares.some((share) => share.userId === user.id))
+                    .map((user) => ({
+                      value: user.id,
+                      label: user.name,
+                      description: user.email === user.name ? undefined : user.email,
+                    }))}
+                  onChange={({ detail }) => {
+                    const { value, label } = detail.selectedOption;
+                    if (value) setShares((current) => [...current, { userId: value, name: label ?? '', access: 'VIEW' }]);
+                  }}
+                />
+                {shares.map((share) => {
+                  const viewOnly = usersById.get(share.userId)?.canEdit === false;
+                  const options = viewOnly ? ACCESS_OPTIONS.slice(0, 1) : ACCESS_OPTIONS;
+                  return (
+                    <div key={share.userId} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{share.name}</div>
+                      <div style={{ width: 140 }}>
+                        <Select
+                          ariaLabel={`Access for ${share.name}`}
+                          selectedOption={options.find((option) => option.value === share.access) ?? options[0]}
+                          options={options}
+                          onChange={({ detail }) => setAccess(share.userId, detail.selectedOption.value as SharedAccess)}
                         />
                       </div>
-                    );
-                  })}
-                  {isPublic && shares.length > 0 && (
-                    <Alert type="info">The report is public, so sharing only matters for people who can edit it.</Alert>
-                  )}
-                </SpaceBetween>
-              </FormField>
-            </>
-          )}
+                      <Button
+                        variant="icon"
+                        iconName="close"
+                        ariaLabel={`Stop sharing with ${share.name}`}
+                        onClick={() => setShares((current) => current.filter(({ userId }) => userId !== share.userId))}
+                      />
+                    </div>
+                  );
+                })}
+                {isPublic && shares.length > 0 && (
+                  <Alert type="info">The report is public, so sharing only matters for people who can edit it.</Alert>
+                )}
+              </SpaceBetween>
+            </FormField>,
+          ]}
         </SpaceBetween>
       </Form>
     </Modal>

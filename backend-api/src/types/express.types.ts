@@ -7,7 +7,7 @@ export interface AuthorizationInfo {
   readOnlyAreaIds: string[];
 }
 
-export interface AuthenticatedRequest extends Request {
+export interface AuthenticatedRequest extends Request<Record<string, string>> {
   user?: TokenPayload;
   authorizationInfo?: AuthorizationInfo;
 }

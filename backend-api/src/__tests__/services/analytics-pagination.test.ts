@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import { QueryBuilder, GroupingDimension } from '../../services/analytics/query-builder';
 import { WireFormatTransformer } from '../../services/analytics/wire-format-transformer';
 import { RawQueryResult } from '../../services/analytics/query-executor';
@@ -11,7 +12,7 @@ describe('Analytics Pagination and Zero-Row Filtering', () => {
   let optimizedAnalyticsService: OptimizedAnalyticsService;
 
   beforeAll(() => {
-    prisma = new PrismaClient();
+    prisma = createPrismaClient();
     queryBuilder = new QueryBuilder(prisma);
     wireFormatTransformer = new WireFormatTransformer();
     optimizedAnalyticsService = new OptimizedAnalyticsService(prisma);

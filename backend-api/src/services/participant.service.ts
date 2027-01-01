@@ -535,7 +535,7 @@ export class ParticipantService {
             return await this.participantRepository.update(id, updateData);
         } catch (error) {
             if (error instanceof Error && error.message === 'VERSION_CONFLICT') {
-                throw new Error('VERSION_CONFLICT');
+                throw new Error('VERSION_CONFLICT', { cause: error });
             }
             throw error;
         }

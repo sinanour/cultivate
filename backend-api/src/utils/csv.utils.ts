@@ -52,7 +52,7 @@ export function parseCSV<T = Record<string, string>>(input: string | Buffer): T[
 
         return records;
     } catch (error) {
-        throw new Error(`Invalid CSV format: ${error instanceof Error ? error.message : 'Unknown error'}`);
+        throw new Error(`Invalid CSV format: ${error instanceof Error ? error.message : 'Unknown error'}`, { cause: error });
     }
 }
 

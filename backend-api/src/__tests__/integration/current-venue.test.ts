@@ -1,9 +1,9 @@
 import request from 'supertest';
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import app from '../../index';
 import { createScopeFixture, day, destroyScopeFixture, ScopeFixture } from '../helpers/scope-fixture.helper';
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 /** A row of the participant or activity list, with the fields these tests read. */
 interface ListRow {

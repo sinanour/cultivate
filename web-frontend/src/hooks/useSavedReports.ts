@@ -161,7 +161,7 @@ export function useSavedReports({ reportType, current, resolveId, rememberId, ru
             return await work();
         } catch (error) {
             if (isVersionConflict(error)) {
-                throw new Error('Someone else has changed this report since you opened it. Choose it again to see the new version, or save yours as a new report.');
+                throw new Error('Someone else has changed this report since you opened it. Choose it again to see the new version, or save yours as a new report.', { cause: error });
             }
             throw error;
         } finally {

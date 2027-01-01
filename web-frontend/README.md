@@ -1,10 +1,10 @@
 # Web Frontend Package
 
-Progressive Web Application (PWA) built with React 18+, TypeScript, and Vite that provides community organizers with a responsive interface for managing activities, participants, and viewing analytics.
+Progressive Web Application (PWA) built with React 19, TypeScript, and Vite that provides community organizers with a responsive interface for managing activities, participants, and viewing analytics.
 
 ## Technology Stack
 
-- **React 18+** with TypeScript
+- **React 19** with TypeScript
 - **Vite** for fast development and optimized builds
 - **AWS CloudScape Design System** for UI components
 - **React Query** (TanStack Query) for server state management
@@ -18,7 +18,7 @@ Progressive Web Application (PWA) built with React 18+, TypeScript, and Vite tha
 
 ### Prerequisites
 
-- Node.js 18+ and npm
+- Node.js 22.22+ or 24.15+ and npm
 
 ### Installation
 

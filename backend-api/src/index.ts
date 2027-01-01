@@ -89,11 +89,12 @@ import { parseMaxArchiveBytes } from './services/backup/backup-archive';
 import { BackupStore } from './services/backup/backup-store';
 import { PostgresDatabase } from './services/backup/postgres-database';
 import { BackupRoutes } from './routes/backup.routes';
+import { parseQueryString } from './utils/query-parser.utils';
 import { parseTrustProxy } from './utils/trust-proxy.utils';
 import { logger } from './utils/logger';
 
 // Load environment variables
-dotenv.config();
+dotenv.config({ quiet: true });
 
 const app: Application = express();
 const PORT = process.env.PORT || 3000;
@@ -102,6 +103,7 @@ const PORT = process.env.PORT || 3000;
 // X-Forwarded-For entry. Without this, every request appears to come from nginx and rate limits are shared.
 // TRUST_PROXY overrides the hop count for other topologies ("false" when nothing sits in front of the API).
 app.set('trust proxy', parseTrustProxy(process.env.TRUST_PROXY));
+app.set('query parser', parseQueryString);
 
 // Initialize Prisma client
 const prisma = getPrismaClient();
@@ -281,6 +283,11 @@ app.use('/mcp', express.json({ limit: '10mb' }));
 app.use('/api/v1/imports', express.json({ limit: '25mb' }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+// A request without a body has an empty one, so that routes can read and validate its fields
+app.use((req, _res, next) => {
+  req.body ??= {};
+  next();
+});
 
 // Add rate limit headers to all responses
 app.use(addRateLimitHeaders);

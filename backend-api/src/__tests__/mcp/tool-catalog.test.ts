@@ -87,13 +87,13 @@ describe('routeAccess', () => {
 });
 
 describe('route inspection', () => {
-    it('recovers mount paths from Express patterns', () => {
+    it('reads mount paths from the Express router', () => {
         const express = jest.requireActual('express');
         const probe = express();
         probe.use('/api/v1/activities/:id/participants', express.Router());
         probe.use('/api/v1/venues', express.Router());
         probe.use(express.Router());
-        const [first, second, third] = probe._router.stack.filter((l: { name: string }) => l.name === 'router');
+        const [first, second, third] = probe.router.stack.filter((l: { name: string }) => l.name === 'router');
         expect(mountPath(first)).toBe('/api/v1/activities/:id/participants');
         expect(mountPath(second)).toBe('/api/v1/venues');
         expect(mountPath(third)).toBe('');

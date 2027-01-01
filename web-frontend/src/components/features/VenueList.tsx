@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import Box from '@cloudscape-design/components/box';
@@ -450,39 +450,40 @@ export function VenueList() {
             <Header
               actions={
                 <SpaceBetween direction="horizontal" size="xs">
-                  {canEdit() && (
-                    <React.Fragment key="edit-actions">
-                      <BulkActions
-                        count={bulk.selectedItems.length}
-                        contextMenu={rowMenu.menu}
-                        noun={['venue', 'venues']}
-                        onEdit={() => handleEdit(bulk.selectedItems[0])}
-                        onMerge={() => setMergeItems(bulk.selectedItems)}
-                        singleRecordActions={[
-                          { id: 'move', text: 'Move to new venue', iconName: 'arrow-right', onClick: () => setMoveSource(bulk.selectedItems[0]) },
-                        ]}
-                        onSetValues={() => setBulkEditOpen(true)}
-                        onDelete={() => bulk.remove(bulk.selectedItems)}
-                        deleteWarning="Venues that are still someone's home or an activity's venue cannot be removed, and then nothing is removed."
-                      />
-                      <ResponsiveButton
-                        iconName="upload"
-                        onClick={() => navigate('/import?type=venues')}
-                        mobileAriaLabel="Import venues"
-                      >
-                        Import
-                      </ResponsiveButton>
-                      <ResponsiveButton
-                        iconName="download"
-                        onClick={handleExport}
-                        loading={isExporting}
-                        disabled={isExporting}
-                        mobileAriaLabel="Export venues to CSV"
-                      >
-                        Export CSV
-                      </ResponsiveButton>
-                    </React.Fragment>
-                  )}
+                  {canEdit() && [
+                    <BulkActions
+                      key="bulk-actions"
+                      count={bulk.selectedItems.length}
+                      contextMenu={rowMenu.menu}
+                      noun={['venue', 'venues']}
+                      onEdit={() => handleEdit(bulk.selectedItems[0])}
+                      onMerge={() => setMergeItems(bulk.selectedItems)}
+                      singleRecordActions={[
+                        { id: 'move', text: 'Move to new venue', iconName: 'arrow-right', onClick: () => setMoveSource(bulk.selectedItems[0]) },
+                      ]}
+                      onSetValues={() => setBulkEditOpen(true)}
+                      onDelete={() => bulk.remove(bulk.selectedItems)}
+                      deleteWarning="Venues that are still someone's home or an activity's venue cannot be removed, and then nothing is removed."
+                    />,
+                    <ResponsiveButton
+                      key="import"
+                      iconName="upload"
+                      onClick={() => navigate('/import?type=venues')}
+                      mobileAriaLabel="Import venues"
+                    >
+                      Import
+                    </ResponsiveButton>,
+                    <ResponsiveButton
+                      key="export"
+                      iconName="download"
+                      onClick={handleExport}
+                      loading={isExporting}
+                      disabled={isExporting}
+                      mobileAriaLabel="Export venues to CSV"
+                    >
+                      Export CSV
+                    </ResponsiveButton>,
+                  ]}
                   {canCreate() && (
                     <ResponsiveButton 
                       variant="primary" 

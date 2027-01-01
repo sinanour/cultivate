@@ -39,7 +39,7 @@ The design follows a mobile-first responsive approach where mobile-specific styl
 ### Technology Stack
 
 **Existing (No Changes):**
-- React 18+ with TypeScript
+- React 19 with TypeScript
 - CloudScape Design System
 - Vite build system
 - CSS Modules

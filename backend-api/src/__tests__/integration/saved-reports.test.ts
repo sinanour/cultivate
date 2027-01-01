@@ -1,5 +1,6 @@
 import request from 'supertest';
-import { PrismaClient, UserRole } from '@prisma/client';
+import { UserRole } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import * as bcrypt from 'bcrypt';
 import app from '../../index';
 import { createScopeFixture, destroyScopeFixture, ScopeFixture } from '../helpers/scope-fixture.helper';
@@ -11,7 +12,7 @@ jest.mock('express-rate-limit', () => ({
     default: () => (_req: unknown, _res: unknown, next: () => void) => next(),
 }));
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 describe('Saved reports', () => {
     let f: ScopeFixture;

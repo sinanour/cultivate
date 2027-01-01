@@ -1,4 +1,5 @@
 import { PrismaClient, AreaType, ActivityStatus } from '@prisma/client';
+import { createPrismaClient } from '../src/utils/prisma.client';
 import * as crypto from 'crypto';
 import * as readline from 'readline';
 
@@ -651,7 +652,7 @@ async function main() {
         }
     }
 
-    const prisma = new PrismaClient();
+    const prisma = createPrismaClient();
     const startTime = Date.now();
 
     try {

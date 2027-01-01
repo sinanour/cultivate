@@ -1,9 +1,9 @@
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import { AnalyticsService } from '../../services/analytics.service';
 import { GeographicAreaRepository } from '../../repositories/geographic-area.repository';
 import { GroupingDimension } from '../../utils/constants';
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 describe('Grouped Engagement Metrics', () => {
     // Increase timeout for slow queries with large datasets

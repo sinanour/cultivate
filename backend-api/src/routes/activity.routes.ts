@@ -25,6 +25,7 @@ import {
     FilterValuesQuerySchema,
 } from '../utils/validation.schemas';
 import { AuthenticatedRequest } from '../types/express.types';
+import { AppError } from '../types/errors.types';
 import { QUERY_PARAMS } from '../utils/query-params.utils';
 import { extractAuthorizationContext } from '../utils/auth.utils';
 
@@ -193,7 +194,6 @@ export class ActivityRoutes {
                 return;
             }
             // Handle AppError for validation errors
-            const AppError = (await import('../types/errors.types')).AppError;
             if (error instanceof AppError && error.statusCode === 400) {
                 res.status(400).json({
                     code: error.code,

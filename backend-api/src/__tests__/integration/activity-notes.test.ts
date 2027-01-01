@@ -1,9 +1,9 @@
 import request from 'supertest';
 import app from '../../index';
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import { TestHelpers } from '../utils';
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 describe('Activity Notes Field', () => {
     let authToken: string;

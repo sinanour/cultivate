@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Web Frontend package is a Progressive Web Application (PWA) built with React 18+, TypeScript, and Vite that provides community organizers with a responsive interface for managing activities, participants, and viewing analytics. The application uses AWS CloudScape Design System for all UI components and supports offline operation through IndexedDB and Service Workers.
+The Web Frontend package is a Progressive Web Application (PWA) built with React 19, TypeScript, and Vite that provides community organizers with a responsive interface for managing activities, participants, and viewing analytics. The application uses AWS CloudScape Design System for all UI components and supports offline operation through IndexedDB and Service Workers.
 
 The frontend communicates with the Backend API package for data persistence and authentication, while maintaining local caches for offline functionality. The design prioritizes user experience through clear navigation, comprehensive form validation, and real-time feedback during operations.
 
@@ -18,7 +18,7 @@ The frontend communicates with the Backend API package for data persistence and 
 ### Technology Stack
 
 **Core Framework:**
-- React 18+ with TypeScript for type safety and modern React features (concurrent rendering, automatic batching)
+- React 19 with TypeScript for type safety and modern React features (concurrent rendering, automatic batching)
 - Vite for fast development server and optimized production builds
 - React Router v6 for client-side routing and navigation
 

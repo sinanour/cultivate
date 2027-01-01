@@ -1,11 +1,11 @@
 import request from 'supertest';
 import app from '../../index';
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import { TestHelpers } from '../utils';
 import { AuthService } from '../../services/auth.service';
 import { UserRepository } from '../../repositories/user.repository';
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 describe('Activity Role and Age Cohort Filtering Integration Tests', () => {
   let adminToken: string;

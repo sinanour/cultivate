@@ -4,6 +4,7 @@ import { ParticipantAddressHistoryRepository } from '../../repositories/particip
 import { AssignmentRepository } from '../../repositories/assignment.repository';
 import { GeographicAuthorizationService } from '../../services/geographic-authorization.service';
 import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import { stub } from '../utils/stub';
 
 jest.mock('../../services/geographic-authorization.service');
@@ -17,7 +18,7 @@ describe('ParticipantService - Address History', () => {
     let assignmentRepository: AssignmentRepository;
 
     beforeEach(() => {
-        prisma = new PrismaClient();
+        prisma = createPrismaClient();
         participantRepository = new ParticipantRepository(prisma);
         addressHistoryRepository = new ParticipantAddressHistoryRepository(prisma);
         mockGeographicAuthService = new GeographicAuthorizationService(stub(), stub(), stub()) as jest.Mocked<GeographicAuthorizationService>;

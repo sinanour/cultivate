@@ -3,6 +3,7 @@
  */
 
 import request from 'supertest';
+import { parseQueryString } from '../../utils/query-parser.utils';
 import express, { Application } from 'express';
 import { parseFilterParameters, ParsedFilterRequest } from '../../middleware/filter-parser.middleware';
 
@@ -11,6 +12,7 @@ describe('Filter Parsing E2E', () => {
 
     beforeAll(() => {
         app = express();
+        app.set('query parser', parseQueryString);
         app.use(express.json());
         app.use(express.urlencoded({ extended: true }));
 

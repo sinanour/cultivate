@@ -36,7 +36,8 @@ export class ValidationMiddleware {
     return tagMiddleware((req: Request, res: Response, next: NextFunction) => {
       try {
         const parsed = schema.parse(req.query);
-        req.query = parsed as Request['query']; // Update req.query with transformed values
+        // Update req.query with transformed values. Express defines it as a getter, so it cannot be assigned
+        Object.defineProperty(req, 'query', { value: parsed, writable: true, enumerable: true, configurable: true });
         next();
       } catch (error) {
         if (error instanceof ZodError) {

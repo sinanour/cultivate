@@ -1,8 +1,8 @@
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../src/utils/prisma.client';
 import { AuthService } from '../src/services/auth.service';
 import { UserRepository } from '../src/repositories/user.repository';
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 async function main() {
     console.log('Starting database seed...');

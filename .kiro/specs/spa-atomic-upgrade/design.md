@@ -2,7 +2,7 @@
 
 ## Overview
 
-This design implements a production-grade atomic version upgrade system for a React 18 SPA using Vite, TypeScript, and Service Workers with Workbox. The system guarantees that deployments are atomic—no client ever runs a partially stale bundle, and deleted hashed chunks never cause runtime 404 failures.
+This design implements a production-grade atomic version upgrade system for a React 19 SPA using Vite, TypeScript, and Service Workers with Workbox. The system guarantees that deployments are atomic—no client ever runs a partially stale bundle, and deleted hashed chunks never cause runtime 404 failures.
 
 The core strategy relies on:
 1. **Immediate service worker activation** using skipWaiting() and clientsClaim()

@@ -4,7 +4,7 @@ AWS CDK infrastructure for the Cultivate system.
 
 ## Prerequisites
 
-- Node.js 20+
+- Node.js 22.12+
 - AWS CLI configured with appropriate credentials
 - AWS CDK CLI installed (`npm install -g aws-cdk`)
 

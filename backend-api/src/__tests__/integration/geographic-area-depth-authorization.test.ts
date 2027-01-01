@@ -1,4 +1,5 @@
 import { GeographicArea, PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import { GeographicAreaService } from '../../services/geographic-area.service';
 import { GeographicAreaRepository } from '../../repositories/geographic-area.repository';
 import { GeographicAuthorizationService } from '../../services/geographic-authorization.service';
@@ -27,7 +28,7 @@ describe('Geographic Area Authorization with Depth Parameter', () => {
     let otherProvinceId: string;
 
     beforeAll(async () => {
-        prisma = new PrismaClient();
+        prisma = createPrismaClient();
         geographicAreaRepository = new GeographicAreaRepository(prisma);
         userRepository = new UserRepository(prisma);
         authorizationRepository = new UserGeographicAuthorizationRepository(prisma);

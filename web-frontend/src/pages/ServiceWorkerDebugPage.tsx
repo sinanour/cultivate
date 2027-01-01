@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import {
     Container,
     Header,
@@ -133,19 +133,17 @@ export default function ServiceWorkerDebugPage() {
                                 <strong>Status:</strong>{' '}
                                 {loading ? 'Loading...' : registration ? '✓ Registered' : '✗ Not Registered'}
                             </Box>
-                            {registration && (
-                                <React.Fragment key="registration-info">
-                                    <Box>
-                                        <strong>State:</strong> {registration.active?.state || 'Unknown'}
-                                    </Box>
-                                    <Box>
-                                        <strong>Scope:</strong> {registration.scope}
-                                    </Box>
-                                    <Button onClick={unregisterServiceWorker} variant="primary">
-                                        Unregister Service Worker
-                                    </Button>
-                                </React.Fragment>
-                            )}
+                            {registration && [
+                                <Box key="state">
+                                    <strong>State:</strong> {registration.active?.state || 'Unknown'}
+                                </Box>,
+                                <Box key="scope">
+                                    <strong>Scope:</strong> {registration.scope}
+                                </Box>,
+                                <Button key="unregister" onClick={unregisterServiceWorker} variant="primary">
+                                    Unregister Service Worker
+                                </Button>,
+                            ]}
                         </SpaceBetween>
                     </Box>
 

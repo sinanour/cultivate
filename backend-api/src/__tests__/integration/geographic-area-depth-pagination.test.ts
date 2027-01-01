@@ -1,4 +1,5 @@
-import { GeographicArea, PrismaClient } from '@prisma/client';
+import { GeographicArea } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import { GeographicAreaService } from '../../services/geographic-area.service';
 import { GeographicAreaRepository } from '../../repositories/geographic-area.repository';
 import { GeographicAuthorizationService } from '../../services/geographic-authorization.service';
@@ -9,7 +10,7 @@ import { UserRepository } from '../../repositories/user.repository';
 type AreaNode = GeographicArea & { childCount: number; children?: AreaNode[] };
 const nodes = (areas: GeographicArea[]) => areas as AreaNode[];
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 describe('Geographic Area Depth Pagination Integration Tests', () => {
     let service: GeographicAreaService;

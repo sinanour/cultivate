@@ -101,31 +101,29 @@ export function BackupPolicyForm({ settings, nextBackupAt }: BackupPolicyFormPro
                   onChange={({ detail }) => setFrequency(detail.selectedOption.value as BackupFrequency)}
                 />
               </FormField>
-              {frequency !== 'HOURLY' && (
-                <>
-                  <FormField label="Hour" constraintText={backupTimes(frequency, hour)}>
-                    <Select
-                      selectedOption={HOURS[hour]}
-                      options={HOURS}
-                      disabled={!enabled}
-                      onChange={({ detail }) => setHour(Number(detail.selectedOption.value))}
-                    />
-                  </FormField>
-                  <FormField label="Time zone">
-                    <Select
-                      selectedOption={timeZoneOption(timeZone)}
-                      options={timeZones(settings.timeZone).map(timeZoneOption)}
-                      filteringType="auto"
-                      filteringPlaceholder="Find a time zone"
-                      filteringAriaLabel="Find a time zone"
-                      empty="No matches"
-                      virtualScroll
-                      disabled={!enabled}
-                      onChange={({ detail }) => setTimeZone(detail.selectedOption.value!)}
-                    />
-                  </FormField>
-                </>
-              )}
+              {frequency !== 'HOURLY' && [
+                <FormField key="hour" label="Hour" constraintText={backupTimes(frequency, hour)}>
+                  <Select
+                    selectedOption={HOURS[hour]}
+                    options={HOURS}
+                    disabled={!enabled}
+                    onChange={({ detail }) => setHour(Number(detail.selectedOption.value))}
+                  />
+                </FormField>,
+                <FormField key="time-zone" label="Time zone">
+                  <Select
+                    selectedOption={timeZoneOption(timeZone)}
+                    options={timeZones(settings.timeZone).map(timeZoneOption)}
+                    filteringType="auto"
+                    filteringPlaceholder="Find a time zone"
+                    filteringAriaLabel="Find a time zone"
+                    empty="No matches"
+                    virtualScroll
+                    disabled={!enabled}
+                    onChange={({ detail }) => setTimeZone(detail.selectedOption.value!)}
+                  />
+                </FormField>,
+              ]}
               <FormField
                 label="Keep backups for (days)"
                 constraintText="After each automatic backup, older ones of every kind are deleted. The newest is always kept."

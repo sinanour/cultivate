@@ -16,7 +16,7 @@ import { FilterDefinition, parseColumnFilters } from '../utils/list-filters';
  *                  req.parsedFields = ["id", "name", "email"]
  */
 
-export interface ParsedFilterRequest extends Request {
+export interface ParsedFilterRequest extends Request<Record<string, string>> {
   parsedFilter?: FlexibleFilter;
   parsedFields?: string[];
 }

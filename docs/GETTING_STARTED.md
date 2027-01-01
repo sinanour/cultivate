@@ -13,13 +13,13 @@ This guide will help you get started with developing the Cultivate system. Follo
 - Access to project management tools
 
 ### Backend Team
-- Node.js 20+ installed
+- Node.js 22.22+ or 24.15+ installed
 - PostgreSQL 15+ installed (or Docker)
 - AWS CLI configured
 - Prisma CLI installed
 
 ### Web Frontend Team
-- Node.js 20+ installed
+- Node.js 22.22+ or 24.15+ installed
 - Modern web browser (Chrome/Firefox/Safari)
 - React DevTools extension
 

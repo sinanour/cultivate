@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import { ParticipantService } from '../../services/participant.service';
 import { ParticipantRepository } from '../../repositories/participant.repository';
 import { ParticipantAddressHistoryRepository } from '../../repositories/participant-address-history.repository';
@@ -28,7 +29,7 @@ describe('Participant Population Filtering Integration Tests', () => {
 
   beforeAll(async () => {
     // Initialize Prisma client
-    prisma = new PrismaClient();
+    prisma = createPrismaClient();
 
     // Initialize repositories
     const participantRepository = new ParticipantRepository(prisma);

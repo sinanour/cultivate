@@ -141,12 +141,12 @@ export class GeocodingService {
             if (error && typeof error === 'object' && 'response' in error) {
                 const axiosError = error as { response?: { status: number; statusText: string }; request?: unknown };
                 if (axiosError.response) {
-                    throw new Error(`Geocoding failed: ${axiosError.response.status} ${axiosError.response.statusText}`);
+                    throw new Error(`Geocoding failed: ${axiosError.response.status} ${axiosError.response.statusText}`, { cause: error });
                 } else if (axiosError.request) {
-                    throw new Error('Geocoding failed: No response from Nominatim API');
+                    throw new Error('Geocoding failed: No response from Nominatim API', { cause: error });
                 }
             }
-            throw new Error('Geocoding failed: Network error');
+            throw new Error('Geocoding failed: Network error', { cause: error });
         }
     }
 

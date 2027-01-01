@@ -1,4 +1,4 @@
-import React, {
+import {
   useState,
   useMemo,
   useEffect,
@@ -696,43 +696,42 @@ export function ActivityList() {
               <Header
                 actions={
                   <SpaceBetween direction="horizontal" size="xs">
-                    {canEdit() && (
-                      <React.Fragment key="edit-actions">
-                        <BulkActions
-                          count={bulk.selectedItems.length}
-                          contextMenu={rowMenu.menu}
-                          noun={["activity", "activities"]}
-                          onEdit={() => handleEdit(bulk.selectedItems[0])}
-                          onMerge={() => setMergeItems(bulk.selectedItems)}
-                          onSetValues={() => setBulkEditOpen(true)}
-                          onDelete={() => bulk.remove(bulk.selectedItems)}
-                          deleteWarning="Their venue history and participation records are removed with them."
-                        />
-                        <ResponsiveButton
-                          key="import-btn"
-                          iconName="upload"
-                          onClick={() => navigate("/import?type=activities")}
-                          mobileAriaLabel="Import activities"
-                        >
-                          Import
-                        </ResponsiveButton>
-                        <ButtonDropdown
-                          key="export-csv-btn"
-                          loading={isExporting}
-                          disabled={isExporting}
-                          expandToViewport
-                          mainAction={{
-                            text: "Export CSV",
-                            iconName: "download",
-                            onClick: handleExport,
-                            ariaLabel: "Export activities to CSV",
-                          }}
-                          items={[{ id: "participation", text: "Export participation CSV", iconName: "download" }]}
-                          onItemClick={handleExportParticipation}
-                          ariaLabel="More export options"
-                        />
-                      </React.Fragment>
-                    )}
+                    {canEdit() && [
+                      <BulkActions
+                        key="bulk-actions"
+                        count={bulk.selectedItems.length}
+                        contextMenu={rowMenu.menu}
+                        noun={["activity", "activities"]}
+                        onEdit={() => handleEdit(bulk.selectedItems[0])}
+                        onMerge={() => setMergeItems(bulk.selectedItems)}
+                        onSetValues={() => setBulkEditOpen(true)}
+                        onDelete={() => bulk.remove(bulk.selectedItems)}
+                        deleteWarning="Their venue history and participation records are removed with them."
+                      />,
+                      <ResponsiveButton
+                        key="import-btn"
+                        iconName="upload"
+                        onClick={() => navigate("/import?type=activities")}
+                        mobileAriaLabel="Import activities"
+                      >
+                        Import
+                      </ResponsiveButton>,
+                      <ButtonDropdown
+                        key="export-csv-btn"
+                        loading={isExporting}
+                        disabled={isExporting}
+                        expandToViewport
+                        mainAction={{
+                          text: "Export CSV",
+                          iconName: "download",
+                          onClick: handleExport,
+                          ariaLabel: "Export activities to CSV",
+                        }}
+                        items={[{ id: "participation", text: "Export participation CSV", iconName: "download" }]}
+                        onItemClick={handleExportParticipation}
+                        ariaLabel="More export options"
+                      />,
+                    ]}
                     {canCreate() && (
                       <ResponsiveButton
                         key="create-activity-btn"

@@ -685,35 +685,36 @@ export function GeographicAreaList() {
               <Header
                 actions={
                   <SpaceBetween direction="horizontal" size="xs">
-                    {canEdit() && (
-                      <React.Fragment key="edit-actions">
-                        <input
-                          ref={fileInputRef}
-                          type="file"
-                          accept=".csv"
-                          style={{ display: "none" }}
-                          onChange={handleFileSelect}
-                        />
-                        <ResponsiveButton
-                          iconName="upload"
-                          onClick={() => fileInputRef.current?.click()}
-                          loading={isImporting}
-                          disabled={isImporting}
-                          mobileAriaLabel="Import geographic areas from CSV"
-                        >
-                          Import CSV
-                        </ResponsiveButton>
-                        <ResponsiveButton
-                          iconName="download"
-                          onClick={handleExport}
-                          loading={isExporting}
-                          disabled={isExporting}
-                          mobileAriaLabel="Export geographic areas to CSV"
-                        >
-                          Export CSV
-                        </ResponsiveButton>
-                      </React.Fragment>
-                    )}
+                    {canEdit() && [
+                      <input
+                        key="import-file"
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".csv"
+                        style={{ display: "none" }}
+                        onChange={handleFileSelect}
+                      />,
+                      <ResponsiveButton
+                        key="import"
+                        iconName="upload"
+                        onClick={() => fileInputRef.current?.click()}
+                        loading={isImporting}
+                        disabled={isImporting}
+                        mobileAriaLabel="Import geographic areas from CSV"
+                      >
+                        Import CSV
+                      </ResponsiveButton>,
+                      <ResponsiveButton
+                        key="export"
+                        iconName="download"
+                        onClick={handleExport}
+                        loading={isExporting}
+                        disabled={isExporting}
+                        mobileAriaLabel="Export geographic areas to CSV"
+                      >
+                        Export CSV
+                      </ResponsiveButton>,
+                    ]}
                     {canCreate() && (
                       <ResponsiveButton
                         key="create-button"

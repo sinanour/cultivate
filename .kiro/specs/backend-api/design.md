@@ -17,10 +17,10 @@ The API follows a layered architecture with clear separation between routing, bu
 
 ### Technology Stack
 
-- **Runtime**: Node.js 18+
+- **Runtime**: Node.js 22.22+ or 24.15+
 - **Framework**: Express.js 4.x
-- **Language**: TypeScript 5.x
-- **ORM**: Prisma 5.x
+- **Language**: TypeScript 6.x
+- **ORM**: Prisma 7.x
 - **Database**: PostgreSQL 14+
 - **Authentication**: JWT (jsonwebtoken library)
 - **Validation**: Zod

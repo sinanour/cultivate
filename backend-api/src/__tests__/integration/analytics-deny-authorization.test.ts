@@ -1,4 +1,5 @@
 import { PrismaClient, AuthorizationRuleType } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import { AnalyticsService, TimePeriod } from '../../services/analytics.service';
 import { GeographicAreaRepository } from '../../repositories/geographic-area.repository';
 import { GeographicAuthorizationService } from '../../services/geographic-authorization.service';
@@ -31,7 +32,7 @@ describe('Analytics with DENY Authorization Rules', () => {
     jest.setTimeout(15000);
 
     beforeAll(async () => {
-        prisma = new PrismaClient();
+        prisma = createPrismaClient();
         geographicAreaRepository = new GeographicAreaRepository(prisma);
         const userRepository = new UserRepository(prisma);
         const authRepo = new UserGeographicAuthorizationRepository(prisma);

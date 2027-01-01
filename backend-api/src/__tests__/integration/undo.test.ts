@@ -1,5 +1,6 @@
 import request from 'supertest';
-import { PrismaClient } from '@prisma/client';
+import { mountPath } from '../../mcp/route-inspector';
+import { createPrismaClient } from '../../utils/prisma.client';
 import app from '../../index';
 import { findUndoRoute } from '../../middleware/undo-recorder.middleware';
 import { createScopeFixture, day, destroyScopeFixture, ScopeFixture } from '../helpers/scope-fixture.helper';
@@ -10,7 +11,7 @@ jest.mock('express-rate-limit', () => {
     return { ...jest.requireActual('express-rate-limit'), __esModule: true, default: unlimited, rateLimit: unlimited };
 });
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 /** The parts of Express's router internals this test walks to list the API's routes. */
 interface RouteInfo {
@@ -19,7 +20,8 @@ interface RouteInfo {
 }
 interface RouterLayer {
     name: string;
-    regexp: RegExp;
+    rawPath: string;
+    slash: boolean;
     handle: { stack?: RouterLayer[] };
     route?: RouteInfo;
 }
@@ -383,13 +385,8 @@ describe('Undo', () => {
         ];
         const uncovered: string[] = [];
         let covered = 0;
-        for (const layer of (app._router as { stack: RouterLayer[] }).stack.filter((l) => l.name === 'router')) {
-            const mount = layer.regexp.source
-                .replace('\\/?(?=\\/|$)', '')
-                .replace(/\(\?:\\?\/?\(\[\^\\?\/\]\+\?\)\)/g, '/some-id')
-                .replace(/[\\^]/g, '')
-                .replace(/\/\/+/g, '/')
-                .replace('/api/v1', '');
+        for (const layer of (app.router as unknown as { stack: RouterLayer[] }).stack.filter((l) => l.name === 'router')) {
+            const mount = mountPath(layer).replace('/api/v1', '').replace(/:\w+/g, 'some-id');
             for (const { route } of (layer.handle.stack ?? []).filter((l): l is RouterLayer & { route: RouteInfo } => !!l.route)) {
                 for (const method of Object.keys(route.methods).filter((m) => m !== 'get')) {
                     const path = `${mount}${route.path}`.replace(/:\w+/g, 'some-id');

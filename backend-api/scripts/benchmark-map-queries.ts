@@ -1,11 +1,11 @@
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../src/utils/prisma.client';
 import { MapDataService, MapFilters, BoundingBox } from '../src/services/map-data.service';
 import { GeographicAreaRepository } from '../src/repositories/geographic-area.repository';
 import { GeographicAuthorizationService } from '../src/services/geographic-authorization.service';
 import { UserGeographicAuthorizationRepository } from '../src/repositories/user-geographic-authorization.repository';
 import { UserRepository } from '../src/repositories/user.repository';
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 interface BenchmarkResult {
   scenario: string;

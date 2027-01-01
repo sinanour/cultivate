@@ -1,8 +1,8 @@
 import request from 'supertest';
 import app from '../../index';
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 describe('Activity Venue History Update Integration Tests', () => {
     let editorToken: string;

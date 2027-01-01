@@ -126,7 +126,7 @@ ORDER BY rc.assignment_count DESC`;
             parameters.push(startDate);
             const startDateIndex = currentIndex++;
             parameters.push(endDate);
-            const endDateIndex = currentIndex++;
+            const endDateIndex = currentIndex;
             dateRangeExprs = { start: `$${startDateIndex}`, end: `$${endDateIndex}` };
             conditions.push(`(
       DATE(a."startDate") <= DATE($${endDateIndex})
@@ -160,7 +160,6 @@ ORDER BY rc.assignment_count DESC`;
         dateRangeExprs?: { start: string; end: string }
     ): string {
         const { populationIds } = filters;
-        let currentIndex = startIndex;
 
         // Participation periods: only count assignments whose period overlaps the
         // date range (or includes today when no range is given), mirroring the
@@ -188,7 +187,7 @@ ORDER BY rc.assignment_count DESC`;
     WHERE EXISTS (
       SELECT 1 FROM participant_populations pp
       WHERE pp."participantId" = asn."participantId"
-        AND pp."populationId" = ANY($${currentIndex++})
+        AND pp."populationId" = ANY($${startIndex})
     )`;
         }
 

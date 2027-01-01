@@ -114,14 +114,14 @@ export function parseEngagementWireFormat(wireFormat: EngagementWireFormat): Par
           parsedRow.participantsAtEnd = dataRow[colIndex++];
           parsedRow.participationAtEnd = dataRow[colIndex++];
           parsedRow.activitiesStarted = dataRow[colIndex++];
-          parsedRow.activitiesCompleted = dataRow[colIndex++];
+          parsedRow.activitiesCompleted = dataRow[colIndex];
       } else {
           // Current date: 5 metrics (active snapshot + lifecycle events)
           parsedRow.activeActivities = dataRow[colIndex++];
           parsedRow.uniqueParticipants = dataRow[colIndex++];
           parsedRow.totalParticipation = dataRow[colIndex++];
           parsedRow.activitiesStarted = dataRow[colIndex++];
-          parsedRow.activitiesCompleted = dataRow[colIndex++];
+          parsedRow.activitiesCompleted = dataRow[colIndex];
       }
 
       // Check if this is the total row (all dimensions are -1 or null)

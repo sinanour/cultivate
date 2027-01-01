@@ -1,4 +1,5 @@
 import { PrismaClient, UserRole, ThemePreference } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import { UserService } from '../../services/user.service';
 import { UserRepository } from '../../repositories/user.repository';
 import { UserGeographicAuthorizationRepository } from '../../repositories/user-geographic-authorization.repository';
@@ -11,7 +12,7 @@ describe('User Profile Management Integration Tests', () => {
   let testUserId: string;
 
   beforeAll(async () => {
-    prisma = new PrismaClient();
+    prisma = createPrismaClient();
     const userRepository = new UserRepository(prisma);
     const authorizationRepository = new UserGeographicAuthorizationRepository(prisma);
     userService = new UserService(userRepository, authorizationRepository, prisma);

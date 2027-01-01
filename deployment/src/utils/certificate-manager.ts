@@ -8,9 +8,9 @@
  */
 
 import * as path from 'path';
-import { createLogger } from './logger';
-import { SSHClient } from './ssh-client';
-import { validateCertificateFile, validateCertificateKeyPair } from './certificate-validator';
+import { createLogger } from './logger.js';
+import { SSHClient } from './ssh-client.js';
+import { validateCertificateFile, validateCertificateKeyPair } from './certificate-validator.js';
 
 const logger = createLogger();
 

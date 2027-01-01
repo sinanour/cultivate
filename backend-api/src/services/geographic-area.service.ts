@@ -1115,7 +1115,7 @@ export class GeographicAreaService {
             return await this.geographicAreaRepository.update(id, updateData);
         } catch (error) {
             if (error instanceof Error && error.message === 'VERSION_CONFLICT') {
-                throw new Error('VERSION_CONFLICT');
+                throw new Error('VERSION_CONFLICT', { cause: error });
             }
             throw error;
         }
@@ -1544,7 +1544,7 @@ export class GeographicAreaService {
         try {
             records = parseCSV(fileBuffer);
         } catch (error) {
-            throw new Error(`Invalid CSV format: ${error instanceof Error ? error.message : 'Unknown error'}`);
+            throw new Error(`Invalid CSV format: ${error instanceof Error ? error.message : 'Unknown error'}`, { cause: error });
         }
 
         const result: ImportResult = {

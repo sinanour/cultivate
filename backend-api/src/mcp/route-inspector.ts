@@ -21,28 +21,14 @@ interface Layer {
     route?: { path: string | string[]; methods: Record<string, boolean>; stack: Layer[] };
     name?: string;
     handle: { stack?: Layer[] } & object;
-    regexp: RegExp & { fast_slash?: boolean };
-    keys: Array<{ name: string | number }>;
+    rawPath: string;
+    /** Mounted at the root */
+    slash: boolean;
 }
 
-/**
- * The path an Express 4 router layer is mounted at, recovered from its regular expression: `app.use(path, router)`
- * keeps only the compiled pattern.
- */
-export function mountPath(layer: Pick<Layer, 'regexp' | 'keys'>): string {
-    if (layer.regexp.fast_slash) return '';
-    let keyIndex = 0;
-    const path = layer.regexp.source
-        .replace(/^\^/, '')
-        // The end of a mount pattern: an optional trailing slash, followed by a slash or the end
-        .replace(/\\\/\?\(\?=\\\/\|\$\)$/, '')
-        .replace(/\(\?=\\\/\|\$\)$/, '')
-        // Parameters: (?:\/([^/]+?)), with or without the slash escaped inside the class
-        .replace(/\(\?:\\\/\(\[\^(?:\\)?\/\]\+\?\)\)/g, () => `/:${layer.keys[keyIndex++]?.name}`)
-        .replace(/\\\//g, '/')
-        .replace(/\\\./g, '.')
-        .replace(/\\-/g, '-');
-    return path;
+/** The path a router is mounted at: '' for `app.use(router)`. */
+export function mountPath(layer: Pick<Layer, 'rawPath' | 'slash'>): string {
+    return layer.slash ? '' : layer.rawPath;
 }
 
 export function normalizePath(path: string): string {
@@ -56,7 +42,7 @@ export const routeKey = (method: string, path: string) => `${method.toUpperCase(
 export function inspectRoutes(app: Application): InspectedRoute[] {
     const routes: InspectedRoute[] = [];
     const seen = new Set<string>();
-    const root = (app as unknown as { _router?: { stack: Layer[] } })._router;
+    const root = (app as unknown as { router?: { stack: Layer[] } }).router;
     if (!root) return routes;
 
     const walk = (stack: Layer[], prefix: string) => {

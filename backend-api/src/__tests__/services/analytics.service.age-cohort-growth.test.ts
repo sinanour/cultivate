@@ -5,12 +5,12 @@
  * and historical age cohort evaluation
  */
 
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import { AnalyticsService } from '../../services/analytics.service';
 import { GeographicAreaRepository } from '../../repositories/geographic-area.repository';
 import { TimePeriod, GroupingDimension, AgeCohort } from '../../utils/constants';
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 describe('AnalyticsService - Growth Metrics by Age Cohort', () => {
     let analyticsService: AnalyticsService;

@@ -67,7 +67,7 @@ export class RoleService {
       return this.addComputedFields(updated);
     } catch (error) {
       if (error instanceof Error && error.message === 'VERSION_CONFLICT') {
-        throw new Error('VERSION_CONFLICT');
+        throw new Error('VERSION_CONFLICT', { cause: error });
       }
       throw error;
     }

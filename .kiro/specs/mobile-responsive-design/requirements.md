@@ -213,7 +213,7 @@ This specification depends on:
 
 1. Existing Web Frontend package (`.kiro/specs/web-frontend/`)
 2. CloudScape Design System responsive capabilities
-3. React 18+ responsive patterns
+3. React 19 responsive patterns
 4. CSS media queries and flexbox/grid support in target browsers
 
 ## Success Metrics

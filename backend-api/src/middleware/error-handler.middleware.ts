@@ -3,6 +3,7 @@ import { AppError } from '../types/errors.types';
 import { Prisma } from '@prisma/client';
 import { ErrorCode, HttpStatus } from '../utils/constants';
 import { logger } from '../utils/logger';
+import { foreignKeyName, uniqueConstraintFields } from '../utils/prisma-error.utils';
 
 export interface ErrorResponse {
   code: string;
@@ -84,7 +85,7 @@ export class ErrorHandlerMiddleware {
           code: ErrorCode.DUPLICATE_NAME,
           message: 'A record with this value already exists',
           details: {
-            target: err.meta?.target,
+            target: uniqueConstraintFields(err),
           },
         });
 
@@ -93,7 +94,7 @@ export class ErrorHandlerMiddleware {
           code: ErrorCode.INVALID_REFERENCE,
           message: 'Referenced record does not exist',
           details: {
-            field: err.meta?.field_name,
+            field: foreignKeyName(err),
           },
         });
 

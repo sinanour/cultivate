@@ -1,7 +1,7 @@
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import { GeographicAreaRepository } from '../../repositories/geographic-area.repository';
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 const repository = new GeographicAreaRepository(prisma);
 
 describe('Batch Descendants Integration Tests', () => {
