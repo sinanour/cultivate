@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as awsui from '@cloudscape-design/design-tokens';
+import { LOGO_PATH } from './logoPath';
 
 interface IconAnimationProps {
   onComplete: () => void;
@@ -59,13 +60,7 @@ export default function IconAnimation({ onComplete }: IconAnimationProps) {
         }}
       >
         <path
-          d="M50 62
-              a12 12 0 1 1 0 -24
-              a12 12 0 1 1 0 24
-              a24 24 0 0 1 0 -48
-              a36 36 0 1 1 0 72
-              a36 36 0 1 1 0 -72
-              a24 24 0 0 1 0 48"
+          d={LOGO_PATH}
           fill="none"
           stroke="#D4AF37"
           strokeWidth="4"

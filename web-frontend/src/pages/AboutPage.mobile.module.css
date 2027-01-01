@@ -45,6 +45,7 @@
 
 /* Common styles */
 .aboutIcon {
+  position: relative;
   background-color: #0B1F3B;
   border-radius: 16px;
   display: flex;
@@ -52,4 +53,62 @@
   justify-content: center;
   padding: 10px;
   box-sizing: border-box;
+}
+
+/* Unlike the image it stands in for, an svg would shrink to fit inside the padding */
+.aboutIcon svg {
+  flex-shrink: 0;
+}
+
+/* Covers the logo, to replay its animation. Nested to outrank the button styles in index.css, dark theme included. */
+.aboutIcon .aboutIconButton {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: none;
+  border-radius: inherit;
+  background: none;
+  cursor: pointer;
+}
+
+.aboutIcon .aboutIconButton:focus {
+  outline: none;
+}
+
+.aboutIcon .aboutIconButton:focus-visible {
+  outline: 2px solid #D4AF37;
+  outline-offset: -6px;
+}
+
+/* Logo introduction (see useLogoIntro) */
+.aboutPage {
+  position: relative;
+}
+
+.aboutContentHidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.aboutIntroLogo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.aboutDrawnStroke {
+  stroke-dasharray: 1;
+  animation: drawLogo ease-in-out both;
+}
+
+@keyframes drawLogo {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
 }
