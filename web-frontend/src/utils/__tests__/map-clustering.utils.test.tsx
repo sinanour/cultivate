@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { MapContainer, Marker, TileLayer } from 'react-leaflet';
 import MarkerClusterGroup from 'react-leaflet-cluster';
+import * as fc from 'fast-check';
 import { Icon, type Map as LeafletMap, type Marker as LeafletMarker } from 'leaflet';
 import {
   DEFAULT_CLUSTER_COLOR,
@@ -9,6 +10,9 @@ import {
   getClusterColorSegments,
   getClusterRadius,
   getClusterBackground,
+  getClusterDiameter,
+  getClusterScale,
+  getClusterSize,
   setPinIconColor,
 } from '../map-clustering.utils';
 
@@ -180,5 +184,97 @@ describe('cluster icons on the map', () => {
     expect(style(clusters()[0])).toContain(
       `background: conic-gradient(${BLUE}a0 0% 50%, ${RED}a0 50% 75%, ${AMBER}a0 75% 100%);`
     );
+  });
+});
+
+describe('cluster sizes', () => {
+  const ORDER = { small: 0, medium: 1, large: 2 };
+  const sizes = (counts: number[]) => counts.map((count) => getClusterSize(count, getClusterScale(counts)!));
+  const countsArb = fc.array(fc.integer({ min: 2, max: 1_000_000 }), { minLength: 1, maxLength: 30 });
+
+  it.each([
+    { counts: [3, 25, 105], expected: ['small', 'medium', 'large'] },
+    { counts: [105, 3, 25], expected: ['large', 'small', 'medium'] },
+    { counts: [90, 110], expected: ['small', 'small'] }, // straddles a power of ten
+    { counts: [2], expected: ['small'] },
+    { counts: [5000], expected: ['small'] },
+    { counts: [40, 40, 40], expected: ['small', 'small', 'small'] },
+    { counts: [5, 50], expected: ['small', 'medium'] },
+    { counts: [2, 1000], expected: ['small', 'large'] },
+    { counts: [2, 15, 200, 3000, 20000], expected: ['small', 'small', 'medium', 'large', 'large'] },
+  ])('sizes $counts as $expected', ({ counts, expected }) => {
+    expect(sizes(counts)).toEqual(expected);
+  });
+
+  it('changes size at the nearest order of magnitude above the smallest cluster', () => {
+    expect(sizes([10, 31])).toEqual(['small', 'small']);
+    expect(sizes([10, 32])).toEqual(['small', 'medium']);
+    expect(sizes([10, 316])).toEqual(['small', 'medium']);
+    expect(sizes([10, 317])).toEqual(['small', 'large']);
+  });
+
+  it('has no scale without clusters', () => {
+    expect(getClusterScale([])).toBeUndefined();
+  });
+
+  it('sizes counts outside the scale as its nearest end', () => {
+    expect(getClusterSize(2, { min: 90, max: 110 })).toBe('small');
+    expect(getClusterSize(5000, { min: 90, max: 110 })).toBe('small');
+    expect(getClusterSize(5000, { min: 5, max: 50 })).toBe('medium');
+  });
+
+  // Property 63d
+  it('always makes the smallest cluster small, and never a larger count smaller', () => {
+    fc.assert(fc.property(countsArb, (counts) => {
+      const ordered = sizes([...counts].sort((a, b) => a - b)).map((size) => ORDER[size]);
+      expect(ordered[0]).toBe(0);
+      expect(ordered).toEqual([...ordered].sort((a, b) => a - b));
+    }));
+  });
+
+  it('makes all clusters small when their counts are within a factor of three', () => {
+    fc.assert(fc.property(
+      fc.integer({ min: 2, max: 100_000 }),
+      fc.array(fc.double({ min: 1, max: 3, noNaN: true }), { minLength: 1, maxLength: 20 }),
+      (min, factors) => {
+        const counts = [min, ...factors.map((factor) => Math.floor(min * factor))];
+        expect(new Set(sizes(counts))).toEqual(new Set(['small']));
+      }
+    ));
+  });
+
+  it('uses all three sizes from a ratio of 32, with the geometric middle medium', () => {
+    fc.assert(fc.property(fc.integer({ min: 2, max: 1000 }), fc.integer({ min: 32, max: 100_000 }), (min, ratio) => {
+      expect(sizes([min, Math.round(min * Math.sqrt(ratio)), min * ratio])).toEqual(['small', 'medium', 'large']);
+    }));
+  });
+
+  it('depends only on the ratios between counts', () => {
+    fc.assert(fc.property(countsArb, (counts) => {
+      // Powers of two scale without rounding, so that no count crosses a threshold
+      expect(sizes(counts.map((count) => count * 8))).toEqual(sizes(counts));
+    }));
+  });
+
+  // Property 63e
+  it('fits the count inside the border of every size', () => {
+    const fontSizes = { small: 14, medium: 16, large: 18 };
+    fc.assert(fc.property(countsArb, (counts) => {
+      const scale = getClusterScale(counts)!;
+      for (const count of counts) {
+        const size = getClusterSize(count, scale);
+        // Bold digits are about 0.6em wide and 0.75em tall; their box must fit in the inner circle
+        const textWidth = String(count).length * fontSizes[size] * 0.6;
+        const textHeight = fontSizes[size] * 0.75;
+        expect(Math.hypot(textWidth, textHeight)).toBeLessThanOrEqual(getClusterDiameter(size, scale.max) - 2 * 3);
+      }
+    }));
+  });
+
+  it('keeps the three diameters distinct', () => {
+    for (const max of [3, 9999, 10000, 1234567]) {
+      expect(getClusterDiameter('small', max)).toBeLessThan(getClusterDiameter('medium', max));
+      expect(getClusterDiameter('medium', max)).toBeLessThan(getClusterDiameter('large', max));
+    }
   });
 });

@@ -1,7 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
-import MarkerClusterGroup from 'react-leaflet-cluster';
 import { Icon, type LatLngBoundsExpression } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import '../../styles/leaflet-theme.scss';
@@ -15,10 +14,11 @@ import Alert from '@cloudscape-design/components/alert';
 import { MapDataService, type MapFilters, type ActivityMarker, type ParticipantHomeMarker, type VenueMarker, type BoundingBox } from '../../services/api/map-data.service';
 import { ActivityTypeService } from '../../services/api/activity-type.service';
 import { useGlobalGeographicFilter } from '../../hooks/useGlobalGeographicFilter';
-import { createClusterIcon, getClusterRadius, setPinIconColor } from '../../utils/map-clustering.utils';
+import { setPinIconColor } from '../../utils/map-clustering.utils';
 import { formatDate } from '../../utils/date.utils';
 import { getActivityTypeColor, getActivityCategoryColor, getVenueTypeColor, VENUE_TYPE_LEGEND, PARTICIPANT_HOME_COLOR } from '../../utils/color.utils';
 import { MapLegend } from './MapLegend';
+import { PinClusterGroup } from './PinClusterGroup';
 
 import iconShadow from 'leaflet/dist/images/marker-shadow.png';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
@@ -938,14 +938,7 @@ export function MapView({
           hasViewportFilter={viewportBoundsRef.current !== undefined}
         />
         
-        <MarkerClusterGroup
-          chunkedLoading
-          iconCreateFunction={createClusterIcon}
-          maxClusterRadius={getClusterRadius}
-          spiderfyOnMaxZoom={true}
-          showCoverageOnHover={false}
-          zoomToBoundsOnClick={true}
-        >
+        <PinClusterGroup>
           {markers.map((marker) => (
             <MapMarker
               key={marker.id}
@@ -957,7 +950,7 @@ export function MapView({
               activityCategoryId={marker.activityCategoryId}
             />
           ))}
-        </MarkerClusterGroup>
+        </PinClusterGroup>
       </MapContainer>
     </div>
   );
