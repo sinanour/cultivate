@@ -89,20 +89,7 @@ echo ""
 print_info "Step 2: Resetting test database ($TEST_DB_NAME)..."
 echo ""
 
-print_info "Checking if test database exists..."
-if PGPASSWORD="$POSTGRES_PASSWORD" psql -U "$POSTGRES_USER" -h "$POSTGRES_HOST" -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='${TEST_DB_NAME}'" | grep -q 1; then
-    print_info "Test database exists"
-else
-    print_info "Creating test database..."
-    if PGPASSWORD="$POSTGRES_PASSWORD" psql -U "$POSTGRES_USER" -h "$POSTGRES_HOST" -d postgres -c "CREATE DATABASE ${TEST_DB_NAME};"; then
-        print_success "Test database created"
-    else
-        print_error "Failed to create test database"
-        exit 1
-    fi
-fi
-
-echo ""
+# Creates the database if it does not exist, so this script does not need psql
 print_info "Running migrations on test database..."
 if DATABASE_URL="$TEST_CONNECTION_STRING" npx prisma migrate deploy; then
     print_success "Test database migrations completed"

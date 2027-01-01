@@ -1,7 +1,7 @@
+import './utils/load-env';
 import path from 'path';
 import express, { Application } from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
 import swaggerUi from 'swagger-ui-express';
 import { getPrismaClient, disconnectPrisma } from './utils/prisma.client';
 import { openApiSpec } from './utils/openapi.spec';
@@ -92,9 +92,6 @@ import { BackupRoutes } from './routes/backup.routes';
 import { parseQueryString } from './utils/query-parser.utils';
 import { parseTrustProxy } from './utils/trust-proxy.utils';
 import { logger } from './utils/logger';
-
-// Load environment variables
-dotenv.config({ quiet: true });
 
 const app: Application = express();
 const PORT = process.env.PORT || 3000;

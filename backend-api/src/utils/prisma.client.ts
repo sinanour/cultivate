@@ -1,3 +1,4 @@
+import './load-env';
 import { cpus } from 'os';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
