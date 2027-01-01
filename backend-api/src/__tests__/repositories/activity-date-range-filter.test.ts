@@ -1,4 +1,5 @@
 import { PrismaClient, ActivityStatus } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import { ActivityRepository } from '../../repositories/activity.repository';
 
 describe('ActivityRepository - Date Range Filtering', () => {
@@ -9,7 +10,7 @@ describe('ActivityRepository - Date Range Filtering', () => {
   const testSuffix = Date.now(); // Add unique suffix
 
   beforeAll(async () => {
-    prisma = new PrismaClient();
+    prisma = createPrismaClient();
     repository = new ActivityRepository(prisma);
 
     // Create test activity category and type with unique names

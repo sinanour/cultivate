@@ -22,6 +22,17 @@ export default defineConfig([
     },
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
+      // Since eslint-plugin-react-hooks 7.1 these recognize much more code that was there before. Forms loading the
+      // record they edit and maps and dashboards restoring their state work this way; restructure it with care.
+      'react-hooks/set-state-in-effect': 'warn',
+      'react-hooks/refs': 'warn',
+    },
+  },
+  {
+    // The router lists lazily loaded pages, and has no state for fast refresh to keep
+    files: ['src/routes/index.tsx'],
+    rules: {
+      'react-refresh/only-export-components': 'off',
     },
   },
   {
@@ -65,6 +76,10 @@ export default defineConfig([
       'no-restricted-syntax': ['error', {
         selector: 'JSXOpeningElement[name.name="FormField"] > JSXAttribute[name.name="description"]',
         message: 'Use constraintText, which is shown below the control and keeps controls side by side aligned.',
+      }, {
+        // Since React 19, Cloudscape lays a fragment out as one item, without space between its children
+        selector: 'JSXElement[openingElement.name.name=/^(SpaceBetween|ColumnLayout|Grid|ControlGroup)$/] > JSXExpressionContainer > :matches(LogicalExpression, ConditionalExpression) > :matches(JSXFragment, JSXElement[openingElement.name.property.name="Fragment"])',
+        message: 'Use an array of elements with keys, as the fragment would be laid out as one item.',
       }],
     },
   },

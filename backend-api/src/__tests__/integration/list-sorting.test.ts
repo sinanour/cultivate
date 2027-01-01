@@ -1,10 +1,10 @@
 import request from 'supertest';
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import app from '../../index';
 import { ACTIVITY_SORT, PARTICIPANT_SORT, VENUE_SORT } from '../../utils/list-sort';
 import { createScopeFixture, day, destroyScopeFixture, ScopeFixture } from '../helpers/scope-fixture.helper';
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 /**
  * Every record is named "<letter> <suffix>", and the lists are filtered by the suffix, so results read as letters.

@@ -1,4 +1,5 @@
-import { Router, Request, Response } from 'express';
+import { Router, Response } from 'express';
+import { AuthenticatedRequest } from '../types/express.types';
 import { PopulationService } from '../services/population.service';
 import { AuthMiddleware } from '../middleware/auth.middleware';
 import { AuthorizationMiddleware } from '../middleware/authorization.middleware';
@@ -80,7 +81,7 @@ export class PopulationRoutes {
         );
     }
 
-    private async getAllPopulations(_req: Request, res: Response) {
+    private async getAllPopulations(_req: AuthenticatedRequest, res: Response) {
         try {
             const populations = await this.populationService.getAllPopulations();
             res.json({ success: true, data: populations });
@@ -89,7 +90,7 @@ export class PopulationRoutes {
         }
     }
 
-    private async createPopulation(req: Request, res: Response) {
+    private async createPopulation(req: AuthenticatedRequest, res: Response) {
         try {
             const population = await this.populationService.createPopulation(req.body);
             res.status(201).json({ success: true, data: population });
@@ -98,7 +99,7 @@ export class PopulationRoutes {
         }
     }
 
-    private async updatePopulation(req: Request, res: Response) {
+    private async updatePopulation(req: AuthenticatedRequest, res: Response) {
         try {
             const { id } = req.params;
             const population = await this.populationService.updatePopulation(id, req.body);
@@ -108,7 +109,7 @@ export class PopulationRoutes {
         }
     }
 
-    private async deletePopulation(req: Request, res: Response) {
+    private async deletePopulation(req: AuthenticatedRequest, res: Response) {
         try {
             const { id } = req.params;
             await this.populationService.deletePopulation(id);
@@ -118,7 +119,7 @@ export class PopulationRoutes {
         }
     }
 
-    private async getParticipantPopulations(req: Request, res: Response) {
+    private async getParticipantPopulations(req: AuthenticatedRequest, res: Response) {
         try {
             const { participantId } = req.params;
             const populations = await this.populationService.getParticipantPopulations(participantId);
@@ -128,7 +129,7 @@ export class PopulationRoutes {
         }
     }
 
-    private async addParticipantToPopulation(req: Request, res: Response) {
+    private async addParticipantToPopulation(req: AuthenticatedRequest, res: Response) {
         try {
             const { participantId } = req.params;
             const { populationId } = req.body;
@@ -139,7 +140,7 @@ export class PopulationRoutes {
         }
     }
 
-    private async removeParticipantFromPopulation(req: Request, res: Response) {
+    private async removeParticipantFromPopulation(req: AuthenticatedRequest, res: Response) {
         try {
             const { participantId, populationId } = req.params;
             await this.populationService.removeParticipantFromPopulation(participantId, populationId);

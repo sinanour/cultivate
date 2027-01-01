@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import { MapDataService } from '../../services/map-data.service';
 import { GeographicAreaRepository } from '../../repositories/geographic-area.repository';
 import { GeographicAuthorizationService } from '../../services/geographic-authorization.service';
@@ -6,7 +6,7 @@ import { UserGeographicAuthorizationRepository } from '../../repositories/user-g
 import { UserRepository } from '../../repositories/user.repository';
 import { TestHelpers } from '../utils/test-helpers';
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 describe('Map Data Temporal Filtering', () => {
     const testSuffix = Date.now();

@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import { ActivityService } from '../../services/activity.service';
 import { ActivityRepository } from '../../repositories/activity.repository';
 import { ActivityTypeRepository } from '../../repositories/activity-type.repository';
@@ -11,7 +11,7 @@ import { UserRepository } from '../../repositories/user.repository';
 import { AuditLogRepository } from '../../repositories/audit-log.repository';
 import { TestHelpers } from '../utils';
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 describe('Additional Participant Count Integration', () => {
   let activityService: ActivityService;

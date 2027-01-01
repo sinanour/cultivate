@@ -39,7 +39,12 @@ class LocalStorageMock {
 }
 
 beforeAll(() => {
-  global.localStorage = new LocalStorageMock() as Storage;
+  // jsdom defines it as a getter, which cannot be assigned
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    writable: true,
+    value: new LocalStorageMock() as Storage,
+  });
 
   // Mock window.matchMedia for responsive design tests
   Object.defineProperty(window, 'matchMedia', {

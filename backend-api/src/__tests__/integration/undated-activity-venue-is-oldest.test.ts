@@ -1,9 +1,9 @@
 import request from 'supertest';
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import app from '../../index';
 import { createScopeFixture, day, destroyScopeFixture, ScopeFixture } from '../helpers/scope-fixture.helper';
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 /**
  * An activity's venue with no effectiveFrom is its initial one, so any dated venue supersedes it.

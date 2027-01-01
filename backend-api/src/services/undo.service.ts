@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'util';
 import { Prisma, PrismaClient } from '@prisma/client';
 import { AppError } from '../types/errors.types';
+import { postgresErrorCode } from '../utils/prisma-error.utils';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -387,6 +388,6 @@ function changedSince(action: UndoAction = 'undo'): AppError {
 function isConstraintViolation(error: unknown): boolean {
     return (
         error instanceof Prisma.PrismaClientKnownRequestError &&
-        (error.code === 'P2002' || error.code === 'P2003' || (error.code === 'P2010' && ['23505', '23503', '23001'].includes(String(error.meta?.code))))
+        (error.code === 'P2002' || error.code === 'P2003' || (error.code === 'P2010' && ['23505', '23503', '23001'].includes(postgresErrorCode(error) ?? '')))
     );
 }

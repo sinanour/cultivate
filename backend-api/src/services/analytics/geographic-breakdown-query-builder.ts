@@ -43,20 +43,17 @@ export class GeographicBreakdownQueryBuilder {
         pagination?: PaginationParams
     ): QueryResult {
         const parameters: unknown[] = [];
-        let paramIndex = 1;
 
         // Build CTEs
         const areaDescendantsCTE = this.buildAreaDescendantsCTE(areaIds, areaToDescendantsMap);
         const {
             cte: filteredActivitiesCTE,
             params: filterParams,
-            nextIndex,
             startDateExpr,
             endDateExpr,
             populationIdsExpr,
-        } = this.buildFilteredActivitiesCTE(filters, paramIndex);
+        } = this.buildFilteredActivitiesCTE(filters, 1);
         parameters.push(...filterParams);
-        paramIndex = nextIndex;
 
         // Participation periods: only count assignments whose period overlaps the date range
         // (reusing the date parameters already bound for the activity filter)

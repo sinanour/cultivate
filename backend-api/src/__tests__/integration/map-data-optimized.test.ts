@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import { MapDataService } from '../../services/map-data.service';
 import { GeographicAreaRepository } from '../../repositories/geographic-area.repository';
 import { GeographicAuthorizationService } from '../../services/geographic-authorization.service';
@@ -7,7 +7,7 @@ import { UserRepository } from '../../repositories/user.repository';
 import { ActivityStatus } from '../../utils/constants';
 import { TestHelpers } from '../utils';
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 describe('Map Data Optimized Implementation', () => {
     let mapDataService: MapDataService;

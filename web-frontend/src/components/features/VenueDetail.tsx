@@ -199,18 +199,16 @@ export function VenueDetail() {
               return { text: area.name, href: `/geographic-areas/${area.id}` };
             }).concat({ text: "", href: "#" })} />
           </div>
-          {venue.latitude && venue.longitude && (
-            <>
-              <div>
-                <Box variant="awsui-key-label">Latitude</Box>
-                <div>{venue.latitude}</div>
-              </div>
-              <div>
-                <Box variant="awsui-key-label">Longitude</Box>
-                <div>{venue.longitude}</div>
-              </div>
-            </>
-          )}
+          {venue.latitude && venue.longitude && [
+            <div key="latitude">
+              <Box variant="awsui-key-label">Latitude</Box>
+              <div>{venue.latitude}</div>
+            </div>,
+            <div key="longitude">
+              <Box variant="awsui-key-label">Longitude</Box>
+              <div>{venue.longitude}</div>
+            </div>,
+          ]}
           {venue.venueType && (
             <div>
               <Box variant="awsui-key-label">Venue Type</Box>

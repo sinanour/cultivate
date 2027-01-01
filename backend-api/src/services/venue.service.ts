@@ -269,7 +269,7 @@ export class VenueService {
             return await this.venueRepository.update(id, data);
         } catch (error) {
             if (error instanceof Error && error.message === 'VERSION_CONFLICT') {
-                throw new Error('VERSION_CONFLICT');
+                throw new Error('VERSION_CONFLICT', { cause: error });
             }
             throw error;
         }

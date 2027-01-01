@@ -2,7 +2,7 @@
  * Integration tests for flexible server-side filtering with customizable attribute selection
  */
 
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import { ParticipantService } from '../../services/participant.service';
 import { VenueService } from '../../services/venue.service';
 import { ActivityService } from '../../services/activity.service';
@@ -20,7 +20,7 @@ import { UserRepository } from '../../repositories/user.repository';
 import { AuditLogRepository } from '../../repositories/audit-log.repository';
 import { TestHelpers } from '../utils';
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 describe('Flexible Filtering Integration Tests', () => {
     let participantService: ParticipantService;

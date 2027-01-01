@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import { AnalyticsService } from '../../services/analytics.service';
 import { OptimizedAnalyticsService } from '../../services/analytics/optimized-analytics.service';
 import { RoleDistributionService } from '../../services/analytics/role-distribution.service';
@@ -6,7 +6,7 @@ import { GeographicAreaRepository } from '../../repositories/geographic-area.rep
 import { TestHelpers } from '../utils';
 import { stub } from '../utils/stub';
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 /**
  * Regression tests for SQL aggregation over the activities ⟕ assignments join:

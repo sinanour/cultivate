@@ -6,9 +6,9 @@
  * Requirements: 14.5
  */
 
-import { SSHClient } from './ssh-client';
-import { HealthCheck, HealthCheckResult } from './health-check';
-import { createLogger } from './logger';
+import { SSHClient } from './ssh-client.js';
+import { HealthCheck, HealthCheckResult } from './health-check.js';
+import { createLogger } from './logger.js';
 
 const logger = createLogger();
 

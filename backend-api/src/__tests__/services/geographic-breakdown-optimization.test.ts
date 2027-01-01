@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import { GeographicBreakdownQueryBuilder, GeographicBreakdownFilters } from '../../services/analytics/geographic-breakdown-query-builder';
 
 describe('GeographicBreakdownQueryBuilder', () => {
@@ -6,7 +7,7 @@ describe('GeographicBreakdownQueryBuilder', () => {
     let queryBuilder: GeographicBreakdownQueryBuilder;
 
     beforeEach(() => {
-        prisma = new PrismaClient();
+        prisma = createPrismaClient();
         queryBuilder = new GeographicBreakdownQueryBuilder(prisma);
     });
 

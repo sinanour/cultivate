@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import { MapDataService, BoundingBox } from '../../services/map-data.service';
 import { GeographicAreaRepository } from '../../repositories/geographic-area.repository';
 import { GeographicAuthorizationService } from '../../services/geographic-authorization.service';
@@ -6,7 +6,7 @@ import { UserGeographicAuthorizationRepository } from '../../repositories/user-g
 import { UserRepository } from '../../repositories/user.repository';
 import { TestHelpers } from '../utils';
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 describe('Map Data Coordinate-Based Filtering', () => {
     let mapDataService: MapDataService;

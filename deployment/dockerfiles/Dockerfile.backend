@@ -24,7 +24,7 @@ RUN npm ci
 # Copy application source code (excluding .env file)
 COPY backend-api/src ./src
 COPY backend-api/prisma ./prisma
-COPY backend-api/tsconfig.json ./
+COPY backend-api/tsconfig.json backend-api/prisma.config.ts ./
 
 # Generate Prisma client FIRST
 # This must be done before building TypeScript so the types are available

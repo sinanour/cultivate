@@ -1,4 +1,5 @@
 import { UserRole } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import { createMockTokenPayload } from '../helpers/token-payload.helper';
 import { AuthenticatedRequest } from '../../types/express.types';
 import { NextFunction, Response } from 'express';
@@ -17,7 +18,7 @@ describe('AnalyticsRoutes - Activity Lifecycle', () => {
     let geographicAreaRepository: GeographicAreaRepository;
 
     beforeAll(async () => {
-        prisma = new PrismaClient();
+        prisma = createPrismaClient();
         geographicAreaRepository = new GeographicAreaRepository(prisma);
         analyticsService = new AnalyticsService(prisma, geographicAreaRepository);
 

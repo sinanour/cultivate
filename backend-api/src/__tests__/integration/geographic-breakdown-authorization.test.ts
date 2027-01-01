@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import { AnalyticsService } from '../../services/analytics.service';
 import { GeographicAreaRepository } from '../../repositories/geographic-area.repository';
 import { GeographicAuthorizationService } from '../../services/geographic-authorization.service';
@@ -33,7 +34,7 @@ describe('Geographic Breakdown Authorization Integration Tests', () => {
     };
 
     beforeAll(async () => {
-        prisma = new PrismaClient();
+        prisma = createPrismaClient();
         geographicAreaRepository = new GeographicAreaRepository(prisma);
         userRepository = new UserRepository(prisma);
         userGeographicAuthorizationRepository = new UserGeographicAuthorizationRepository(prisma);

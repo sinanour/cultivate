@@ -1,4 +1,5 @@
 import { PrismaClient, GeographicArea } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import { MapDataService } from '../../services/map-data.service';
 import { GeographicAreaRepository } from '../../repositories/geographic-area.repository';
 import { GeographicAuthorizationService } from '../../services/geographic-authorization.service';
@@ -26,7 +27,7 @@ describe('Map Data Large Geographic Hierarchy', () => {
     };
 
     beforeAll(async () => {
-        prisma = new PrismaClient();
+        prisma = createPrismaClient();
         const geoAreaRepo = new GeographicAreaRepository(prisma);
         const userRepo = new UserRepository(prisma);
         const authRepo = new UserGeographicAuthorizationRepository(prisma);

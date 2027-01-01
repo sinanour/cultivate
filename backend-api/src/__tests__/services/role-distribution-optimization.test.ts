@@ -1,9 +1,9 @@
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import { RoleDistributionQueryBuilder } from '../../services/analytics/role-distribution-query-builder';
 import { RoleDistributionService } from '../../services/analytics/role-distribution.service';
 import { GeographicAreaRepository } from '../../repositories/geographic-area.repository';
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 const geographicAreaRepository = new GeographicAreaRepository(prisma);
 
 describe('Role Distribution Optimization', () => {

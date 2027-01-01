@@ -2,7 +2,7 @@
 
 ## Introduction
 
-This document specifies the requirements for implementing a production-grade atomic version upgrade system for a React 18 Single Page Application (SPA) using Vite, TypeScript, and Service Workers with Workbox. The system guarantees that no client ever runs a partially stale bundle, eliminates runtime 404 failures from deleted hashed chunks, and ensures safe multi-tab operation without infinite reload loops.
+This document specifies the requirements for implementing a production-grade atomic version upgrade system for a React 19 Single Page Application (SPA) using Vite, TypeScript, and Service Workers with Workbox. The system guarantees that no client ever runs a partially stale bundle, eliminates runtime 404 failures from deleted hashed chunks, and ensures safe multi-tab operation without infinite reload loops.
 
 ## Glossary
 

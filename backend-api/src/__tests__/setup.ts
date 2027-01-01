@@ -1,6 +1,6 @@
 // Test setup file
 import { execSync } from 'child_process';
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../utils/prisma.client';
 
 // Set test environment variables
 process.env.JWT_SECRET = 'test-secret-key-for-testing-only';
@@ -44,7 +44,7 @@ async function globalSetup() {
         console.log('✅ Migrations completed successfully');
 
         // Verify schema
-        const prisma = new PrismaClient();
+        const prisma = createPrismaClient();
         await prisma.$connect();
 
         // Check for additionalParticipantCount column

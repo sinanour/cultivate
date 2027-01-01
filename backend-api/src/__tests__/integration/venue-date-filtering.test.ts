@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { PrismaClient } from '@prisma/client';
+import { createPrismaClient } from '../../utils/prisma.client';
 import app from '../../index';
 import { createScopeFixture, day, destroyScopeFixture, ScopeFixture } from '../helpers/scope-fixture.helper';
 
@@ -9,7 +9,7 @@ jest.mock('express-rate-limit', () => {
     return { ...jest.requireActual('express-rate-limit'), __esModule: true, default: unlimited, rateLimit: unlimited };
 });
 
-const prisma = new PrismaClient();
+const prisma = createPrismaClient();
 
 type Query = Record<string, string | string[]>;
 type ActivityData = { start: string; end?: string; status?: 'PLANNED' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED' };

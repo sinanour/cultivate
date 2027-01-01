@@ -29,7 +29,7 @@ deployment/
 
 ## Prerequisites
 
-- Node.js 18+ and npm
+- Node.js 22.12+ and npm
 - Docker or Finch (for local builds)
   - **Docker**: Standard container runtime (all platforms)
   - **Finch**: AWS's container runtime optimized for macOS (recommended for Apple Silicon)

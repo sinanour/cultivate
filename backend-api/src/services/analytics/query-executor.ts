@@ -208,7 +208,7 @@ export class QueryExecutor {
             return Number(result[0]?.total || 0);
         } catch (error) {
             logger.error('COUNT query failed:', error);
-            throw new Error(`Failed to execute COUNT query: ${(error as Error).message}`);
+            throw new Error(`Failed to execute COUNT query: ${(error as Error).message}`, { cause: error });
         }
     }
 

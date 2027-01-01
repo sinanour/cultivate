@@ -111,51 +111,47 @@ export function RestoreBackupDialog({ backup, onClose }: RestoreBackupDialogProp
             {failure} Your data is unchanged.
           </Alert>
         )}
-        {!operation && (
-          <>
-            <Alert type="warning">
-              {backup.imported
-                ? 'All data of this system is replaced with the data of the imported backup, including users and their passwords.'
-                : `Everything entered or changed since ${taken} is replaced, including users and their passwords.`}
-            </Alert>
-            <ul>
-              {backup.imported && (
-                <li>
-                  This backup was imported. If it is from another system, signing in afterwards takes an account of that
-                  system.
-                </li>
-              )}
-              <li>The current data is backed up first, so that you can return to it.</li>
-              <li>Nobody can use Cultivate until the restore is finished.</li>
-              <li>Everyone, including you, then has to sign in again, with the password they had at that time. Connected apps have to be connected again.</li>
-              {backup.compatibility.status === 'UPGRADE' && (
-                <li>
-                  The backup is from an earlier version of Cultivate. Its data is updated to this version (
-                  {backup.compatibility.pendingMigrations} database{' '}
-                  {backup.compatibility.pendingMigrations === 1 ? 'change' : 'changes'}).
-                </li>
-              )}
-            </ul>
-            <FormField label={`To confirm, type “${CONFIRMATION}”`}>
-              <Input
-                value={confirmation}
-                disabled={starting}
-                onChange={({ detail }) => setConfirmation(detail.value)}
-                onKeyDown={({ detail }) => {
-                  if (detail.key === 'Enter' && confirmed && !starting) void start();
-                }}
-              />
-            </FormField>
-          </>
-        )}
-        {running && (
-          <>
-            <StatusIndicator type="loading">
-              {operation.stage === 'BACKING_UP' ? 'Backing up the current data' : 'Restoring the backup'}
-            </StatusIndicator>
-            <Box color="text-body-secondary">Leaving this page does not stop the restore.</Box>
-          </>
-        )}
+        {!operation && [
+          <Alert key="warning" type="warning">
+            {backup.imported
+              ? 'All data of this system is replaced with the data of the imported backup, including users and their passwords.'
+              : `Everything entered or changed since ${taken} is replaced, including users and their passwords.`}
+          </Alert>,
+          <ul key="consequences">
+            {backup.imported && (
+              <li>
+                This backup was imported. If it is from another system, signing in afterwards takes an account of that
+                system.
+              </li>
+            )}
+            <li>The current data is backed up first, so that you can return to it.</li>
+            <li>Nobody can use Cultivate until the restore is finished.</li>
+            <li>Everyone, including you, then has to sign in again, with the password they had at that time. Connected apps have to be connected again.</li>
+            {backup.compatibility.status === 'UPGRADE' && (
+              <li>
+                The backup is from an earlier version of Cultivate. Its data is updated to this version (
+                {backup.compatibility.pendingMigrations} database{' '}
+                {backup.compatibility.pendingMigrations === 1 ? 'change' : 'changes'}).
+              </li>
+            )}
+          </ul>,
+          <FormField key="confirmation" label={`To confirm, type “${CONFIRMATION}”`}>
+            <Input
+              value={confirmation}
+              disabled={starting}
+              onChange={({ detail }) => setConfirmation(detail.value)}
+              onKeyDown={({ detail }) => {
+                if (detail.key === 'Enter' && confirmed && !starting) void start();
+              }}
+            />
+          </FormField>,
+        ]}
+        {running && [
+          <StatusIndicator key="progress" type="loading">
+            {operation.stage === 'BACKING_UP' ? 'Backing up the current data' : 'Restoring the backup'}
+          </StatusIndicator>,
+          <Box key="progress-note" color="text-body-secondary">Leaving this page does not stop the restore.</Box>,
+        ]}
         {succeeded && (
           <Alert type="success" header="The backup is restored">
             All data is as it was on {taken}. Sign in again to continue.

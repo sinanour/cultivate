@@ -70,7 +70,7 @@ The Web Frontend package provides a responsive React-based web application that 
 
 #### Acceptance Criteria
 
-1. THE Web_App SHALL be built with React 18+ and TypeScript
+1. THE Web_App SHALL be built with React 19 and TypeScript
 2. THE Web_App SHALL use Vite for build tooling and development server
 3. THE Web_App SHALL use CloudScape Design System components exclusively for all UI elements
 4. THE Web_App SHALL be responsive and work on screen sizes from 768px to 1920px width

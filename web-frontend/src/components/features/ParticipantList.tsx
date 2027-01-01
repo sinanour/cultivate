@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback, useEffect, useRef } from "react";
+import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import Box from "@cloudscape-design/components/box";
@@ -548,36 +548,37 @@ export function ParticipantList() {
               <Header
                 actions={
                   <SpaceBetween direction="horizontal" size="xs">
-                    {canEdit() && (
-                      <React.Fragment key="edit-actions">
-                        <BulkActions
-                          count={bulk.selectedItems.length}
-                          contextMenu={rowMenu.menu}
-                          noun={["participant", "participants"]}
-                          onEdit={() => handleEdit(bulk.selectedItems[0])}
-                          onMerge={() => setMergeItems(bulk.selectedItems)}
-                          onSetValues={() => setBulkEditOpen(true)}
-                          onDelete={() => bulk.remove(bulk.selectedItems)}
-                          deleteWarning="Their address history, population memberships and activity participation are removed with them."
-                        />
-                        <ResponsiveButton
-                          iconName="upload"
-                          onClick={() => navigate("/import?type=participants")}
-                          mobileAriaLabel="Import participants"
-                        >
-                          Import
-                        </ResponsiveButton>
-                        <ResponsiveButton
-                          iconName="download"
-                          onClick={handleExport}
-                          loading={isExporting}
-                          disabled={isExporting}
-                          mobileAriaLabel="Export participants to CSV"
-                        >
-                          Export CSV
-                        </ResponsiveButton>
-                      </React.Fragment>
-                    )}
+                    {canEdit() && [
+                      <BulkActions
+                        key="bulk-actions"
+                        count={bulk.selectedItems.length}
+                        contextMenu={rowMenu.menu}
+                        noun={["participant", "participants"]}
+                        onEdit={() => handleEdit(bulk.selectedItems[0])}
+                        onMerge={() => setMergeItems(bulk.selectedItems)}
+                        onSetValues={() => setBulkEditOpen(true)}
+                        onDelete={() => bulk.remove(bulk.selectedItems)}
+                        deleteWarning="Their address history, population memberships and activity participation are removed with them."
+                      />,
+                      <ResponsiveButton
+                        key="import"
+                        iconName="upload"
+                        onClick={() => navigate("/import?type=participants")}
+                        mobileAriaLabel="Import participants"
+                      >
+                        Import
+                      </ResponsiveButton>,
+                      <ResponsiveButton
+                        key="export"
+                        iconName="download"
+                        onClick={handleExport}
+                        loading={isExporting}
+                        disabled={isExporting}
+                        mobileAriaLabel="Export participants to CSV"
+                      >
+                        Export CSV
+                      </ResponsiveButton>,
+                    ]}
                     {canCreate() && (
                       <ResponsiveButton
                         variant="primary"

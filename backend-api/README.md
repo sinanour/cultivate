@@ -4,10 +4,10 @@ RESTful API service for the Cultivate system.
 
 ## Tech Stack
 
-- **Runtime**: Node.js 18+
+- **Runtime**: Node.js 22.22+ or 24.15+
 - **Framework**: Express.js 4.x
-- **Language**: TypeScript 5.x
-- **ORM**: Prisma 5.x
+- **Language**: TypeScript 6.x
+- **ORM**: Prisma 7.x (configured in `prisma.config.ts`)
 - **Database**: PostgreSQL 14+
 - **Authentication**: JWT (jsonwebtoken)
 - **Validation**: Zod
@@ -34,7 +34,7 @@ backend-api/
 
 ### Prerequisites
 
-- Node.js 18 or higher
+- Node.js 22.22, 24.15 or higher
 - PostgreSQL 14 or higher (or use the automated local setup script)
 - npm or yarn
 
@@ -190,7 +190,7 @@ FRONTEND_URL="http://localhost:5173"  # Frontend URL for password reset links an
 The backend backs up its own database to `BACKUP_DIR` (default `./backups`), as Parquet files, and restores them. See
 [docs/BACKUPS.md](../docs/BACKUPS.md) and `.kiro/specs/backup-and-restore/design.md`. A restore replays the migrations in
 `prisma/migrations` on the backup's data, so **never edit, remove or squash migrations that were released**: backups taken with
-them could no longer be restored. The Parquet library is an ES module, which needs Node 20.19, 22.12 or later.
+them could no longer be restored. The Parquet library is an ES module, which every supported version of Node can load.
 
 ## MCP Server and OAuth
 

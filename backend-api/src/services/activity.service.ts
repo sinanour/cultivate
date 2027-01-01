@@ -9,6 +9,7 @@ import { PaginatedResponse, PaginationHelper } from '../utils/pagination';
 import { AppError } from '../types/errors.types';
 import { buildSelectClause, getValidFieldNames, FlexibleFilter } from '../utils/query-builder.util';
 import { ListSort } from '../utils/list-sort';
+import { validateAgeCohorts } from '../utils/age-cohort.utils';
 import { ACTIVITY_FILTERS, columnFiltersOf, FilterValuesScope, suggestFilterValues } from '../utils/list-filters';
 import { GeographicFilteringService } from './geographic-filtering.service';
 import { attachCurrentVenues } from './current-venue';
@@ -245,7 +246,6 @@ export class ActivityService {
 
     // Validate ageCohorts are valid cohort names
     if (repositoryFilters.ageCohorts && repositoryFilters.ageCohorts.length > 0) {
-      const { validateAgeCohorts } = await import('../utils/age-cohort.utils');
       if (!validateAgeCohorts(repositoryFilters.ageCohorts)) {
         throw new AppError('VALIDATION_ERROR', 'Invalid age cohort name. Must be one of: Child, Junior Youth, Youth, Young Adult, Adult, Unknown', 400);
       }
@@ -479,7 +479,7 @@ export class ActivityService {
       return this.addComputedFields(updated);
     } catch (error) {
       if (error instanceof Error && error.message === 'VERSION_CONFLICT') {
-        throw new Error('VERSION_CONFLICT');
+        throw new Error('VERSION_CONFLICT', { cause: error });
       }
       throw error;
     }

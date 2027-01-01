@@ -135,7 +135,7 @@ sequenceDiagram
 
 ### Package 2: Backend API
 
-**Technology Stack**: Node.js 20, TypeScript, Express.js, Prisma ORM
+**Technology Stack**: Node.js 22+, TypeScript, Express.js, Prisma ORM
 
 **Key Components**:
 
@@ -247,7 +247,7 @@ GET    /api/v1/analytics/growth
 
 ### Package 3: Web Frontend
 
-**Technology Stack**: React 18, TypeScript, CloudScape Design System, IndexedDB, Vite, Leaflet/Mapbox
+**Technology Stack**: React 19, TypeScript, CloudScape Design System, IndexedDB, Vite, Leaflet/Mapbox
 
 **Key Components**:
 
