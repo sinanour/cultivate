@@ -1,4 +1,4 @@
-import { divIcon, point, type DivIcon } from 'leaflet';
+import { divIcon, point, type DivIcon, type Layer, type Map as LeafletMap, type Marker } from 'leaflet';
 
 /** Zoom level from which nearby pins are shown individually rather than grouped. */
 export const STREET_LEVEL_ZOOM = 16;
@@ -87,12 +87,54 @@ export function getClusterBackground(segments: ReadonlyArray<ClusterColorSegment
   return `conic-gradient(${stops.join(', ')})`;
 }
 
-/** Diameter, in pixels, of a cluster holding the given number of pins. */
-export function getClusterSize(count: number): number {
-  if (count >= 100) return 60;
-  if (count >= 50) return 50;
-  if (count >= 10) return 45;
-  return 40;
+export type ClusterSize = 'small' | 'medium' | 'large';
+
+const CLUSTER_SIZES: readonly ClusterSize[] = ['small', 'medium', 'large'];
+
+/** The range of pin counts that cluster sizes are relative to. */
+export interface ClusterScale {
+  min: number;
+  max: number;
+}
+
+/** Scale for clusters with the given pin counts, or undefined when there are none. */
+export function getClusterScale(counts: readonly number[]): ClusterScale | undefined {
+  if (counts.length === 0) return undefined;
+  let min = Infinity;
+  let max = -Infinity;
+  for (const count of counts) {
+    min = Math.min(min, count);
+    max = Math.max(max, count);
+  }
+  return { min, max };
+}
+
+/**
+ * Size of a cluster relative to the others on the scale.
+ *
+ * Each size stands for one order of magnitude (to the nearest whole one) above the smallest
+ * cluster, so counts of a similar magnitude are all small. When the scale covers more than two
+ * orders of magnitude, the sizes are spread evenly over it instead. Counts are compared by ratio
+ * rather than by number of digits, so that e.g. 90 and 110 are the same size.
+ */
+export function getClusterSize(count: number, { min, max }: ClusterScale): ClusterSize {
+  const span = Math.log10(max / min);
+  const clamped = Math.min(Math.max(count, min), max);
+  const magnitudesPerSize = Math.max(1, span / (CLUSTER_SIZES.length - 1));
+  return CLUSTER_SIZES[Math.round(Math.log10(clamped / min) / magnitudesPerSize)];
+}
+
+const CLUSTER_BORDER_PX = 3;
+const CLUSTER_DIAMETER_PX: Record<ClusterSize, number> = { small: 44, medium: 56, large: 68 };
+const CLUSTER_FONT_PX: Record<ClusterSize, number> = { small: 14, medium: 16, large: 18 };
+/** Digits that fit in the small circle; for longer counts, all circles grow. */
+const CLUSTER_DIGITS = 4;
+const CLUSTER_EXTRA_DIGIT_PX = 9;
+
+/** Diameter in pixels, border included, of a cluster on a scale with the given largest count. */
+export function getClusterDiameter(size: ClusterSize, maxCount: number): number {
+  const extraDigits = Math.max(0, String(maxCount).length - CLUSTER_DIGITS);
+  return CLUSTER_DIAMETER_PX[size] + extraDigits * CLUSTER_EXTRA_DIGIT_PX;
 }
 
 /** The parts of a marker cluster (from leaflet.markercluster) that the cluster icon needs. */
@@ -104,35 +146,100 @@ export interface ClusterLike {
 /**
  * Icon for a cluster of pins: a white-bordered circle showing the pin count, with a translucent
  * fill in the color of its pins, or a pie chart of their colors when they differ.
+ *
+ * The icon is small: a cluster's size depends on the other clusters in view, which are not known
+ * while the clustering library is still creating icons. `sizeClusters` sizes them afterwards.
  */
 export function createClusterIcon(cluster: ClusterLike): DivIcon {
   const count = cluster.getChildCount();
-  const size = getClusterSize(count);
+  const diameter = getClusterDiameter('small', count);
   const segments = getClusterColorSegments(cluster.getAllChildMarkers().map((m) => m.options.icon));
 
   return divIcon({
     html: `
       <div style="
         background: ${getClusterBackground(segments)};
-        border: 3px solid white;
+        border: ${CLUSTER_BORDER_PX}px solid white;
         border-radius: 50%;
-        width: ${size}px;
-        height: ${size}px;
+        box-sizing: border-box;
+        width: 100%;
+        height: 100%;
         display: flex;
         align-items: center;
         justify-content: center;
         box-shadow: 0 2px 8px rgba(0,0,0,0.3);
         cursor: pointer;
+        font-size: ${CLUSTER_FONT_PX.small}px;
       ">
         <span style="
           color: white;
           font-weight: bold;
-          font-size: ${size >= 50 ? '18px' : '14px'};
           text-shadow: 0 1px 2px rgba(0,0,0,0.3);
         ">${count}</span>
       </div>
     `,
     className: 'pin-cluster',
-    iconSize: point(size, size, true),
+    iconSize: point(diameter, diameter, true),
   });
+}
+
+/** Resizes a cluster's existing element, keeping it centered on the cluster's position. */
+function resizeClusterElement(element: HTMLElement, diameter: number, fontSize: number): void {
+  element.style.width = element.style.height = `${diameter}px`;
+  element.style.marginLeft = element.style.marginTop = `${-diameter / 2}px`;
+  const circle = element.firstElementChild as HTMLElement | null;
+  if (circle) circle.style.fontSize = `${fontSize}px`;
+}
+
+/** A marker cluster as rendered on the map. `_zoom` is the zoom level it groups pins for. */
+type RenderedCluster = Marker & ClusterLike & { _zoom: number };
+
+const isCluster = (layer: Layer): layer is RenderedCluster => 'getChildCount' in layer;
+
+/**
+ * Sizes the clusters on the map relative to those in view.
+ *
+ * Clusters just outside the view are rendered too. They are sized on the same scale, but do not
+ * affect it, as nothing visible would explain the resulting sizes.
+ */
+export function sizeClusters(map: LeafletMap): void {
+  // While a zoom is animated, clusters of the previous zoom level are still on the map
+  const zoom = Math.round(map.getZoom());
+  const clusters: RenderedCluster[] = [];
+  map.eachLayer((layer) => {
+    if (isCluster(layer) && layer._zoom === zoom) clusters.push(layer);
+  });
+
+  const { x: width, y: height } = map.getSize();
+  const margin = CLUSTER_DIAMETER_PX.small / 2;
+  const inView = clusters.filter((cluster) => {
+    const { x, y } = map.latLngToContainerPoint(cluster.getLatLng());
+    return x > -margin && y > -margin && x < width + margin && y < height + margin;
+  });
+  const scale = getClusterScale(inView.map((cluster) => cluster.getChildCount()));
+  if (!scale) return;
+
+  for (const cluster of clusters) {
+    const element = cluster.getElement();
+    if (!element) continue;
+    const size = getClusterSize(cluster.getChildCount(), scale);
+    resizeClusterElement(element, getClusterDiameter(size, scale.max), CLUSTER_FONT_PX[size]);
+  }
+}
+
+/**
+ * Returns a function that schedules `sizeClusters`. One change to the map triggers many events; a
+ * microtask handles them all at once, after the clustering library is done and before the browser
+ * paints.
+ */
+export function createClusterSizer(map: LeafletMap): () => void {
+  let scheduled = false;
+  return () => {
+    if (scheduled) return;
+    scheduled = true;
+    queueMicrotask(() => {
+      scheduled = false;
+      sizeClusters(map);
+    });
+  };
 }

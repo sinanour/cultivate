@@ -900,6 +900,12 @@ The Web Frontend package provides a responsive React-based web application that 
 36b. WHEN the markers in a cluster have more than one color, THE Web_App SHALL fill the cluster circle with a pie chart that has one slice per marker color, each slice sized by the proportion of the cluster's markers drawn in that color
 36c. WHEN drawing a cluster pie chart, THE Web_App SHALL order the slices clockwise from 12 o'clock by descending marker count, breaking ties by color, so that a cluster looks the same regardless of the order its markers were loaded in
 36d. THE Web_App SHALL draw every cluster circle with a white border, a translucent fill through which the map remains visible, and the number of markers it groups
+36e. THE Web_App SHALL draw each cluster circle in one of three sizes (small, medium, or large) that shows its marker count relative to the other clusters in view
+36f. THE Web_App SHALL derive the number of sizes in use, and the counts at which they change, from the smallest and largest marker counts among the clusters in view, rather than from fixed counts
+36g. THE Web_App SHALL compare cluster counts on a logarithmic scale, so that clusters differ in size only when their counts differ by about an order of magnitude (e.g. 3, 25, and 105 are small, medium, and large, whereas 90 and 110 are both small)
+36h. THE Web_App SHALL use the small size by default, including when only one cluster is in view or all clusters in view have counts of a similar magnitude
+36i. THE Web_App SHALL make the small cluster circle, and therefore every cluster circle, large enough to contain the text of its marker count
+36j. WHEN the clusters in view change (by zooming, panning, filtering, or loading further markers), THE Web_App SHALL update the cluster sizes to suit the clusters now in view
 
 **Lazy-Loaded Popup Content:**
 

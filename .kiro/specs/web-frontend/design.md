@@ -880,8 +880,18 @@ src/
     - Each pin icon's color is recorded against the icon when it is created (`setPinIconColor`), since pin icons are shared per color; the cluster reads the colors back from its child markers' icons, so markers keep their stable props
     - Pins are tallied per color rather than per legend entry, since two legend entries can share a palette color; a pin with no recorded color counts as the default cluster green
     - A cluster whose pins share one color is filled with that color; otherwise it is filled with a pie chart with one slice per color, proportional to its pin count, running clockwise from 12 o'clock, largest slice first and ties broken by color
-    - The fill stays translucent (each color at alpha `a0`) so the map shows through, and keeps the white 3 px border, drop shadow, size steps (40/45/50/60 px at 1/10/50/100 pins) and white pin count
+    - The fill stays translucent (each color at alpha `a0`) so the map shows through, and keeps the white 3 px border, drop shadow and white pin count
     - The pie chart is drawn as a CSS `conic-gradient` background on the bordered circle, not as an SVG: Leaflet's stylesheet gives every SVG in the map pane `z-index: 200`, which would paint it over the border and count
+  - Sizes each cluster circle small, medium or large relative to the other clusters in view (`getClusterScale` and `getClusterSize` in utils/map-clustering.utils.ts):
+    - With `min` and `max` the smallest and largest pin counts in view, `span = log10(max / min)` is the number of orders of magnitude they cover, and a cluster's step above small is `round(log10(count / min) / max(1, span / 2))`: 0 is small, 1 medium, 2 large
+    - Up to a span of two, each size therefore stands for one order of magnitude above the smallest cluster, to the nearest whole order: medium starts at about 3.2 times the smallest count (√10) and large at about 32 times. So a span below 0.5 uses one size, below 1.5 two sizes, and otherwise three
+    - Beyond a span of two, the steps widen evenly so that the largest cluster is large and the geometric middle is medium, instead of most clusters being large
+    - Ratios are compared, not digit counts, so 90 and 110 are the same size although they straddle 100
+    - Examples: 3, 25, 105 → small, medium, large; 90, 110 → small, small; 5, 50 → small, medium; 2, 200, 20000 → small, medium, large
+    - Diameters are 44, 56 and 68 px, border included. The small circle fits a four-digit count; all three sizes grow by 9 px for each further digit in the largest count in view
+    - A cluster is in view when any part of a small circle at its position is inside the map. The clustering library also renders clusters up to one screen beyond the edges: these do not affect the scale, and are sized by it with their count clamped to its range
+    - The clustering library creates and caches icons one cluster at a time, when the other clusters are not yet known. So icons are created small, and `PinClusterGroup` (components/features/PinClusterGroup.tsx) then sizes all rendered clusters together (`sizeClusters`) whenever an icon is created, a layer is added or removed, or the map stops moving
+    - That pass runs in a microtask, which groups the many events of one change and finishes before the browser paints. It resizes the existing elements rather than replacing them, which would cut short the library's zoom animation; clusters of the previous zoom level, still on the map while they animate out, are ignored
 - Displays right-aligned legend showing color mapping for activity types (in "Activities by Type" mode) or activity categories (in "Activities by Category" mode)
 - Filters legend items dynamically based on markers actually visible on the map
 - Hides legend when no markers are visible or when in "Participant Homes" or "Venues" modes
@@ -3523,6 +3533,24 @@ All entities support optimistic locking via the `version` field. When updating a
 *For any* marker cluster, if all of its pins share one color the cluster should be filled with that color; otherwise it should be filled with a pie chart having exactly one slice per distinct pin color, where each slice's angle is proportional to the number of pins of that color, and the slices are ordered clockwise from 12 o'clock by descending count, ties broken by color.
 
 **Validates: Requirements 6C.36a, 6C.36b, 6C.36c**
+
+### Property 63d: Cluster Size Reflects Relative Magnitude
+
+*For any* set of clusters in view, the smallest cluster should be small; a cluster should never be drawn smaller than one with a lower count; clusters whose counts all lie within a factor of three of each other should all be small; and all three sizes should be in use whenever the largest count is at least 32 times the smallest and a cluster lies at their geometric middle. Multiplying every count by the same factor should not change any cluster's size.
+
+**Validates: Requirements 6C.36e, 6C.36f, 6C.36g, 6C.36h**
+
+### Property 63e: Cluster Count Fits Inside Circle
+
+*For any* cluster in view, the text of its count should fit inside the border of its circle.
+
+**Validates: Requirements 6C.36i**
+
+### Property 63f: Cluster Sizes Follow the View
+
+*For any* zoom, pan, or change to the markers on the map, the sizes of the clusters in view afterwards should depend only on the counts of the clusters then in view.
+
+**Validates: Requirements 6C.36j**
 
 ### Property 64: Activity Popup Information
 
